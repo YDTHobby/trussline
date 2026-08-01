@@ -475,7 +475,30 @@ if(TL_BUILD_SHADERC)
                       APP_PLATFORM=android-${TL_ANDROID_API}
                       NDK_LIBS_OUT=${TL_SUPERBUILD_OUT}/shaderc/libs
                       NDK_OUT=${TL_SHADERC_OBJ}
-                      libshaderc
+                      # ndk-build builds by LOCAL_MODULE name, and every module
+                      # is named explicitly here for two reasons.
+                      #
+                      # First, the module is 'shaderc', not 'libshaderc'.
+                      # Asking for 'libshaderc' produces 'make: Nothing to be
+                      # done', which reads as an up-to-date build rather than a
+                      # target that does not exist - so it fails silently and
+                      # installs nothing.
+                      #
+                      # Second, asking for 'shaderc' alone builds only
+                      # libshaderc.a. Its static dependencies are separate
+                      # ndk-build modules and are not pulled in transitively,
+                      # so the link would later fail on missing glslang and
+                      # SPIRV symbols. This is the full set that Spike A found
+                      # it had to link.
+                      shaderc
+                      shaderc_util
+                      glslang
+                      OSDependent
+                      OGLCompiler
+                      HLSL
+                      SPIRV
+                      SPIRV-Tools
+                      SPIRV-Tools-opt
     INSTALL_COMMAND   ${CMAKE_COMMAND} -E make_directory ${TL_SUPERBUILD_OUT}/lib
               COMMAND ${CMAKE_COMMAND} -E copy_directory
                       ${TL_SHADERC_OBJ}/local/${TL_ANDROID_ABI}
