@@ -1,3 +1,9 @@
+// This file references Shadows/managed/base_receiver but never imported it -
+// every sibling file (managed_mats.material, *_transparent, *_nicemetal) does.
+// OGRE 14's script compiler will not resolve an abstract across files without
+// the import, so the inheritance at "material managed/mesh_standard/specular"
+// silently failed to find its base object.
+import * from "shadows.material"
 import * from "texture_manager.material"
 
 material managed/flexmesh_standard/simple
