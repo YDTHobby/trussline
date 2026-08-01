@@ -333,7 +333,9 @@ void SurveyMap::Draw()
             if (simbuf.simbuf_actor_state == ActorState::NETWORKED_OK)
             {
                 e.caption = simbuf.simbuf_net_username;
+#ifdef USE_SOCKETW
                 e.caption_color = App::GetNetwork()->GetPlayerColor(simbuf.simbuf_net_colornum);
+#endif
                 e.draw_caption = true;
             }
 
@@ -359,7 +361,9 @@ void SurveyMap::Draw()
                 {
                     e.filename = "icon_person_networked.dds"; // blue icon
                     e.caption = simbuf.simbuf_net_username;
+#ifdef USE_SOCKETW
                     e.caption_color = App::GetNetwork()->GetPlayerColor(simbuf.simbuf_color_number);
+#endif
                     e.draw_caption = true;
                 }
 

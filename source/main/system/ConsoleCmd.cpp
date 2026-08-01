@@ -715,7 +715,9 @@ void Console::doCommand(std::string msg)
     if (msg[0] == '!')
     {
         // Server commands - pass through to multiplayer chat
+#ifdef USE_SOCKETW
         App::GetNetwork()->BroadcastChatMsg(msg.c_str());
+#endif
         return;
     }
 

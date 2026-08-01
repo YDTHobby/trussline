@@ -417,8 +417,12 @@ void ActorManager::RetryFailedStreamRegistrations(ScriptEventArgs* args)
             // Gather info needed to spawn
             RoRnet::UserInfo info;
             BitMask_t peeropts = BitMask_t(0);
+#ifdef USE_SOCKETW
             if (!App::GetNetwork()->GetUserInfo(reg.origin_sourceid, info)
                 || !App::GetNetwork()->GetUserPeerOpts(reg.origin_sourceid, peeropts))
+#else
+            if (true) // no networking build - treat every remote stream as unavailable
+#endif
             {
                 RoR::LogFormat("[RoR] Error retrying STREAM_REGISTER, user id %d does not exist", reg.origin_sourceid);
             }

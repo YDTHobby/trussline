@@ -295,7 +295,9 @@ void MpClientList::DrawPeerOptCheckbox(const BitMask_t flag, const std::string& 
     if (ImGui::Checkbox(label.c_str(), &flagval))
     {
         MsgType peeropt_msg = flagval ? MSG_NET_ADD_PEEROPTIONS_REQUESTED : MSG_NET_REMOVE_PEEROPTIONS_REQUESTED;
+#ifdef USE_SOCKETW
         App::GetGameContext()->PushMessage(Message(peeropt_msg, new PeerOptionsRequest{ uid, flag }));
+#endif
         App::GetGameContext()->ChainMessage(Message(MSG_GUI_MP_CLIENTS_REFRESH));
     }
 }

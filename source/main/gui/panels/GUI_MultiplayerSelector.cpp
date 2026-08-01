@@ -431,6 +431,7 @@ void MultiplayerSelector::SetVisible(bool visible)
 
 void MultiplayerSelector::DisplayRefreshFailed(CurlFailInfo* failinfo)
 {
+#ifdef USE_CURL
     m_show_spinner = false;
     m_serverlist_msg = failinfo->title;
     m_serverlist_msg_color = App::GetGuiManager()->GetTheme().error_text_color;
@@ -439,6 +440,12 @@ void MultiplayerSelector::DisplayRefreshFailed(CurlFailInfo* failinfo)
         m_serverlist_curlmsg = curl_easy_strerror(failinfo->curl_result);
     if (failinfo->http_response != 0)
         m_serverlist_httpmsg = fmt::format(_L("HTTP code: {}"), failinfo->http_response);
+#else
+    // CurlFailInfo is only forward-declared without curl, so its members cannot
+    // be touched. Nothing reaches here anyway - the refresh that would fail is
+    // itself curl-driven. The signature stays so callers need no guarding.
+    (void)failinfo;
+#endif // USE_CURL
 }
 
 void MultiplayerSelector::UpdateServerlist(MpServerInfoVec* data)

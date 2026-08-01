@@ -1660,6 +1660,7 @@ void RepositorySelector::NotifyRepoFileUninstalled(std::string const& filename)
 
 void RepositorySelector::ShowError(CurlFailInfo* failinfo)
 {
+#ifdef USE_CURL
     m_repolist_msg = failinfo->title;
     m_repolist_msg_color = App::GetGuiManager()->GetTheme().error_text_color;
     m_draw = false;
@@ -1668,6 +1669,11 @@ void RepositorySelector::ShowError(CurlFailInfo* failinfo)
         m_repolist_curlmsg = curl_easy_strerror(failinfo->curl_result);
     if (failinfo->http_response != 0)
         m_repolist_httpmsg = fmt::format(_L("HTTP response code: {}"), failinfo->http_response);
+#else
+    // See the matching note in GUI_MultiplayerSelector: CurlFailInfo is only
+    // forward-declared without curl, and nothing can reach here regardless.
+    (void)failinfo;
+#endif // USE_CURL
 }
 
 void RepositorySelector::SetVisible(bool visible)
@@ -1982,6 +1988,14 @@ void RepositorySelector::DrawAttachment(BBCodeDrawingContext* context, int attac
             // smart pointer - closes stream automatically
             Ogre::DataStreamPtr datastream = Ogre::ResourceGroupManager::getSingleton().createResource(filename, rg_name);
 
+#ifndef USE_CURL
+            // Without curl there is no way to fetch the image. Report failure
+            // through the same message the error path already uses, so callers
+            // and the UI behave identically to a real download failure.
+            (void)datastream;
+            App::GetGameContext()->PushMessage(Message(MSG_NET_DOWNLOAD_REPOIMAGE_FAILURE, request));
+            return;
+#else
             // The CURL* handle is not multithreaded, see https://curl.se/libcurl/c/threadsafe.html
             // For simplicity we avoid any reuse during OGRE14 migration.
             CURL *curl_th = curl_easy_init();
@@ -2010,6 +2024,7 @@ void RepositorySelector::DrawAttachment(BBCodeDrawingContext* context, int attac
                 App::GetGameContext()->PushMessage(Message(MSG_NET_DOWNLOAD_REPOIMAGE_SUCCESS, request));
                 return;
             }
+#endif // USE_CURL
         }
         catch (Ogre::Exception& oex)
         {
