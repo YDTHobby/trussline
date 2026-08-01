@@ -229,11 +229,15 @@ RoR's Conan setup targets desktop; Android cross-compiles are not provided upstr
 
 ### 2.2 Core codebase cross-compile
 
-- [ ] `[AI]` Introduce the platform abstraction layer: `#ifdef`/target-based separation so desktop and Android build from one tree. The desktop build must remain green throughout.
-- [ ] `[AI]` Compile out **OIS** for the Android target behind an input abstraction interface (the Android implementation arrives in Phase 5; a stub satisfies the linker now).
-- [ ] `[AI]` Compile out or stub every desktop-only subsystem blocking the link (file dialogs, desktop window management, etc.) — keep a running list; each stub becomes a Phase 3–5 task.
-- [ ] `[AI]` Replace any Cg-dependent code paths surviving from upstream with RTSS or stubs (informed by the 0.1 upstream check).
-- [ ] `[AI]` Resolve arm64 portability issues surfaced by the compiler (alignment, `long` size assumptions, endianness-adjacent code, char signedness).
+- [x] `[AI]` **The game configures for Android arm64.** ✅ 2026-07-31. Seams introduced in `DependenciesConfig.cmake` and `source/main/CMakeLists.txt`, all conditioned on `ANDROID` rather than forked. Also corrected the `OS_LIBS` assumption — the non-Windows branch linked X11, librt and dl; Android is not generic UNIX and needs `liblog`/`libandroid` instead.
+- [x] `[AI]` **Platform seam started:** `source/main/system/PlatformCompat.h`. Declares the two OgreBites pieces RoR uses (`WindowEventListener`, `WindowEventUtilities::messagePump`) as no-ops on Android. Deliberately a *compile* seam and labelled as such — the real event plumbing is GameActivity, in Phase 3.
+- [x] `[AI]` **OIS compiled out.** ✅ Headers installed, library never linked (D-006). Hand-writing a shim was rejected: RoR uses **152 distinct `KC_` keycodes across 25 files** because `input.map` bindings are parsed by name onto that enum, and 150 lines of hand-copied magic numbers would diverge silently. The genuine zlib-licensed headers cost nothing and cannot drift. Calls into OIS remain *link* errors on purpose, so the input abstraction cannot be quietly skipped.
+- [x] `[AI]` **MyGUI cross-compiles** — no port needed, contrary to the stub-first expectation. It builds for arm64 out of the box once static. Keeping it beat excising RoR's whole GUI, and preserves desktop/Android parity.
+- [x] `[AI]` **43 format-security defects fixed.** The NDK enables `-Werror=format-security`; MSVC accepted what clang rejects. `ImGui::TextDisabled(text.c_str())` hands user- and mod-supplied text to a printf parser — worst case the AngelScript `SetTooltip` binding, which does it with script-controlled strings. Fixed with explicit format arguments, not by suppressing the warning.
+- [ ] `[AI]` **Guard the optional subsystems — the dominant remaining item (~110 of 171 errors).** With SocketW and curl absent, the code still references their types unconditionally: `RoRnet::UiStreamsHealth` (72), `CurlFailInfo` incomplete (10), `Network` incomplete (7), `PeerOptionsRequest` (5), `CURLE_OK` (3). **These are pre-existing conditional-compilation gaps in RoR, not Android problems** — a desktop build with those options off would break the same way. Fix by honouring `USE_SOCKETW`/`USE_CURL` properly rather than by making Android build them.
+- [ ] `[AI]` Remaining genuine porting errors (~60): `OTCDocumentPtr` typedef visibility (16), `use of undeclared identifier 'Ogre'` (14), `ImVec2`/`ImVec4` unknown (5), stray `fmt` (6). Mostly missing includes that MSVC resolved transitively and clang does not.
+- [ ] `[AI]` Replace any Cg-dependent code paths surviving from upstream with RTSS or stubs (informed by the 0.1 upstream check). **Largely pre-empted** — V-17 proved the game already runs Cg-free, and the Android OGRE is built with `OGRE_BUILD_PLUGIN_CG=OFF`.
+- [ ] `[AI]` Resolve arm64 portability issues surfaced by the compiler (alignment, `long` size assumptions, endianness-adjacent code, char signedness). **None seen yet** — notable, and consistent with V-2's finding that the solver is portable scalar C++. Do not assume they are absent until the tree links.
 
 ### 2.3 Android app shell
 
