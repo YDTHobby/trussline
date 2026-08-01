@@ -44,3 +44,9 @@ Stamp
 # Out-of-tree CMake build dirs (OGRE 14 desktop reference build, Android superbuild)
 build-ogre14/
 build-android*/
+
+# Android: machine-specific SDK path, and Gradle build output
+local.properties
+android/app/.gradle/
+android/app/**/build/
+android/app/**/.cxx/

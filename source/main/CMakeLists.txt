@@ -291,6 +291,13 @@ if (ANDROID)
     # startup sequence for both platforms is the whole point of the reference
     # build; forking it would quietly let the two drift.
     add_library(${BINNAME} SHARED ${SOURCE_FILES})
+
+    # No _d suffix on Android. AndroidManifest.xml names the library once, via
+    # android.app.lib_name, and that value cannot vary by build type - so a
+    # debug build producing libRoR_d.so would install an APK whose activity
+    # looks for a library that is not in it. The failure is at runtime, in the
+    # loader, which is a poor place to discover a naming convention.
+    set_target_properties(${BINNAME} PROPERTIES DEBUG_POSTFIX "")
 else ()
     add_executable(${BINNAME} ${SOURCE_FILES})
 endif ()

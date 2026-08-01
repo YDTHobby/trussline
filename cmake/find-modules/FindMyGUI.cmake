@@ -48,7 +48,11 @@ find_library(MyGUI_MyGUIEngine_LIBRARY_REL NAMES MyGUIEngine MyGUIEngineStatic P
 find_library(MyGUI_OgrePlatform_LIBRARY_REL MyGUI.OgrePlatform PATH_SUFFIXES release relwithdebinfo minsizerel)
 
 # Find debug libraries
-find_library(MyGUI_MyGUIEngine_LIBRARY_DBG NAMES MyGUIEngine_d MyGUIEngine PATH_SUFFIXES debug)
+# MyGUIEngineStatic included so a Debug app build can fall back to a
+# Release-only MyGUI, which is what the Android superbuild produces. Without it
+# the imported target carries MyGUI_MyGUIEngine_LIBRARY_DBG-NOTFOUND into the
+# link line and fails with 'unable to find library -l...-NOTFOUND'.
+find_library(MyGUI_MyGUIEngine_LIBRARY_DBG NAMES MyGUIEngine_d MyGUIEngine MyGUIEngineStatic PATH_SUFFIXES debug)
 find_library(MyGUI_OgrePlatform_LIBRARY_DBG NAMES MyGUI.OgrePlatform_d MyGUI.OgrePlatform PATH_SUFFIXES debug)
 
 # set include directories and libraries

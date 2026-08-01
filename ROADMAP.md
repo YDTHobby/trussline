@@ -244,10 +244,14 @@ RoR's Conan setup targets desktop; Android cross-compiles are not provided upstr
 
 ### 2.3 Android app shell
 
-- [ ] `[AI]` GameActivity-based shell (from AGDK, via Prefab as a static library): SurfaceView, lifecycle callbacks wired into RoR's init/shutdown.
-- [ ] `[AI]` `externalNativeBuild` Gradle integration with the CMake tree; debug-signable APK output.
-- [ ] `[AI]` Logging bridge: RoR's logging → logcat; `ndk-stack`-symbolizable crash output configured.
-- [ ] `[AI]` First-pass lifecycle handling: clean shutdown of subsystem init on `onPause`/surface-destroyed, Vulkan surface release/recreate. (Hardened with real state in Phase 4.)
+- [x] `[AI]` **The Android target is a shared library, not an executable.** ✅ `libRoR.so`, 209 MB, ELF64/AArch64/DYN. There is no executable on Android: the OS starts a Java Activity whose process `dlopen`s our code. **`main()` is kept as the single startup path** and `android_main()` calls straight into it — forking startup per platform would let the reference build and the Android build diverge in the place hardest to debug.
+- [x] `[AI]` GameActivity-based shell (AGDK, via Prefab). ✅ `system/AndroidMain.cpp` + `AndroidMain.h`. Blocks until `APP_CMD_INIT_WINDOW` before starting anything graphical, since OGRE's Vulkan RenderSystem builds its surface from the `ANativeWindow` and starting earlier means a swapchain over `nullptr`. Exposes a deliberately narrow accessor set (`AndroidGetNativeWindow` / `AndroidGetApp` / `AndroidPumpEvents`) so host coupling stays greppable rather than spreading as `#ifdef`s. The event pump evaluates its timeout **inside** `ALooper_pollOnce` — Spike A lost time to hoisting it, which stopped the looper waking and drew zero frames.
+  - `find_package(game-activity)` is `QUIET`: the AAR only exists under Gradle, so a bare CMake configure degrades to "no entry point" with a clear message instead of failing. That path is how the tree is developed and compile-tested.
+- [x] `[AI]` `externalNativeBuild` Gradle integration; debug APK output. ✅ `android/app/`. Kept separate from `android/spike-a/`, which stays frozen as Gate 1 evidence. `local.properties` is generated and gitignored, never committed.
+- [x] `[AI]` Logging bridge → logcat. ✅ stdout/stderr are piped to logcat from `android_main`. RoR logs through OGRE to a file, but assertions, third-party complaints, and anything failing *before* that log exists would otherwise vanish without trace.
+- [ ] `[AI]` **Vulkan surface release/recreate on `APP_CMD_TERM_WINDOW` — not done.** The handler currently only logs a warning. A pause/resume cycle will not survive, and that is an explicit Phase 2.3 exit criterion, so it is marked TODO at the call site rather than left implicit.
+- [ ] `[AI]` Point `AppContext::SetUpRendering` at the `ANativeWindow` so OGRE creates its render window against the real surface. Until this lands the shell starts and then has nothing to draw into.
+- [ ] `[HUMAN]` **Device testing is blocked on you.** Wireless ADB has expired and re-pairing needs the on-screen code, which cannot be automated. Nothing below the APK can be verified without it.
 
 ### 2.4 CI extension
 
