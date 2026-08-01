@@ -257,7 +257,8 @@ RoR's Conan setup targets desktop; Android cross-compiles are not provided upstr
 
 ### 2.4 CI extension
 
-- [ ] `[AI]` Android cross-compile job in CI becomes mandatory and blocking: superbuild deps (cached) + app build → APK artifact on every push.
+- [x] `[AI]` **One-command reproducible build** — `android/build-android.ps1`. Discovers NDK/JDK/Gradle, generates `local.properties`, builds deps then APK. **Includes artifact verification, which is the part that matters:** every Android defect found on 2026-07-31 produced a build that *succeeded* — missing entry point, stripped JNI symbols, a `.so` named differently from what the manifest references. None fail the build; all fail the app. The script inspects the artifact with `llvm-nm` and fails with the actual cause named.
+- [ ] `[AI]` Wire that script into CI as a mandatory, blocking job with cached superbuild deps → APK artifact on every push. **Note R-23:** CI will run Linux while development runs Windows, so the Windows-only failures logged there will not be caught by CI and vice versa — that divergence is the reason to stand CI up early, not later.
 
 **Exit criteria:**
 - App installs and launches on the midrange device, initializes OGRE Vulkan, clears the screen, and survives a pause/resume cycle without crashing.
