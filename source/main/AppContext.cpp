@@ -21,6 +21,11 @@
 
 #include "AppContext.h"
 
+#ifdef __ANDROID__
+#    include "AndroidMain.h"
+#    include <android/native_window.h>
+#endif
+
 #include "AdvancedScreen.h"
 #include "Actor.h"
 #include "CameraManager.h"
@@ -340,9 +345,43 @@ bool AppContext::SetUpRendering()
     mode >> width;
     mode >> token; // 'x' as seperator between width and height
     mode >> height;
-    
+
     if(width < 800) width = 800;
     if(height < 600) height = 600;
+
+#ifdef __ANDROID__
+    // On Android the surface is not ours to choose. GameActivity owns the
+    // SurfaceView, and OGRE's Vulkan RenderSystem builds its swapchain from the
+    // ANativeWindow via VkAndroidSurfaceCreateInfoKHR - so the window handle
+    // has to be handed over, and the resolution comes *from* the surface rather
+    // than from a config file.
+    //
+    // The 800x600 floor above is a desktop notion and would produce a swapchain
+    // that does not match the surface, so it is overridden here rather than
+    // conditionalised above - keeping the desktop path byte-identical.
+    {
+        ANativeWindow* native_window = RoR::AndroidGetNativeWindow();
+        if (native_window == nullptr)
+        {
+            ErrorUtils::ShowError(_L("Startup error"),
+                _L("No Android surface available. The render window cannot be created "
+                   "before APP_CMD_INIT_WINDOW."));
+            return false;
+        }
+
+        width  = static_cast<Ogre::uint32>(ANativeWindow_getWidth(native_window));
+        height = static_cast<Ogre::uint32>(ANativeWindow_getHeight(native_window));
+
+        miscParams["externalWindowHandle"] =
+            Ogre::StringConverter::toString(reinterpret_cast<size_t>(native_window));
+
+        // Never full-screen-toggle on Android; the activity decides.
+        miscParams["border"] = "none";
+
+        LOG(fmt::format("[RoR|Startup|Rendering] Android surface {}x{} (ANativeWindow {})",
+                        width, height, fmt::ptr(native_window)));
+    }
+#endif // __ANDROID__
 
     if (autodetect_resolution)
     {
@@ -376,7 +415,11 @@ bool AppContext::SetUpRendering()
     // Create render window
     m_render_window = Ogre::Root::getSingleton().createRenderWindow (
         "Rigs of Rods version " + Ogre::String (ROR_VERSION_STRING),
+#ifdef __ANDROID__
+        width, height, /*fullScreen:*/false, &miscParams);
+#else
         width, height, ropts["Full Screen"].currentValue == "Yes", &miscParams);
+#endif
 #ifndef __ANDROID__
     // OgreBites is the desktop sample framework; WindowEventUtilities is a
     // pump over the host window system's message queue. Android has no such
