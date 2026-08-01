@@ -42,6 +42,14 @@ if(TL_ANDROID_ABI STREQUAL "x86_64")
     "Building for x86_64: EMULATOR/DEVELOPMENT ONLY, never shipped. "
     "The emulator cannot validate Vulkan driver behavior, thermal throttling, "
     "or frame pacing, so nothing built here counts as Gate 1 evidence (D-013).")
+  # Why x86_64 is not optional for emulator work, despite arm64 being the only
+  # shipping ABI: the Android emulator runs system images that MATCH the host
+  # architecture. On an x86_64 host an arm64 AVD fails outright with
+  #   "Avd's CPU Architecture 'arm64' is not supported by the QEMU2 emulator on
+  #    x86_64 host. System image must match the host architecture."
+  # so there is no way to exercise the shipping ABI in an emulator here at all.
+  # Any functional testing without physical hardware therefore has to be x86_64,
+  # and every result from it carries the caveat above.
 elseif(NOT TL_ANDROID_ABI STREQUAL "arm64-v8a")
   message(FATAL_ERROR
     "TL_ANDROID_ABI is '${TL_ANDROID_ABI}'. Only arm64-v8a (shipping) and "
@@ -438,16 +446,30 @@ if(TL_BUILD_SHADERC)
   # ndk-build puts static libraries under NDK_OUT/local/<abi>/, not in
   # NDK_LIBS_OUT (that is for shared libs), so the install step collects them
   # from there.
-  set(TL_SHADERC_OBJ "${CMAKE_BINARY_DIR}/shaderc-obj")
+  # Copy the sources out of the NDK before building them, rather than building
+  # in place. Two reasons, both learned the hard way:
+  #
+  #   1. BUILD_IN_SOURCE writes obj/ and libs/ into the NDK installation
+  #      itself. Polluting a shared, version-pinned toolchain directory is bad
+  #      on its own, and it is not ours to write to.
+  #   2. That state is not ABI-aware, so after an arm64 build an x86_64 build
+  #      reports "make: Nothing to be done for 'libshaderc'" and installs
+  #      nothing - a silent, confusing failure that looks like a missing
+  #      library rather than a stale-state problem.
+  #
+  # A private per-ABI copy makes each configuration independent.
+  set(TL_SHADERC_OBJ  "${CMAKE_BINARY_DIR}/shaderc-obj")
+  set(TL_SHADERC_WORK "${CMAKE_BINARY_DIR}/shaderc-src")
 
   ExternalProject_Add(shaderc
-    DOWNLOAD_COMMAND  ""
+    DOWNLOAD_COMMAND  ${CMAKE_COMMAND} -E copy_directory
+                      "${TL_SHADERC_SRC}" "${TL_SHADERC_WORK}"
     CONFIGURE_COMMAND ""
     BUILD_IN_SOURCE   TRUE
-    SOURCE_DIR        "${TL_SHADERC_SRC}"
+    SOURCE_DIR        "${TL_SHADERC_WORK}"
     BUILD_COMMAND     "${TL_NDK_BUILD}"
                       NDK_PROJECT_PATH=null
-                      APP_BUILD_SCRIPT=${TL_SHADERC_SRC}/Android.mk
+                      APP_BUILD_SCRIPT=${TL_SHADERC_WORK}/Android.mk
                       APP_STL=c++_shared
                       APP_ABI=${TL_ANDROID_ABI}
                       APP_PLATFORM=android-${TL_ANDROID_API}
@@ -459,7 +481,7 @@ if(TL_BUILD_SHADERC)
                       ${TL_SHADERC_OBJ}/local/${TL_ANDROID_ABI}
                       ${TL_SUPERBUILD_OUT}/lib
               COMMAND ${CMAKE_COMMAND} -E copy_directory
-                      ${TL_SHADERC_SRC}/libshaderc/include
+                      ${TL_SHADERC_WORK}/libshaderc/include
                       ${TL_SUPERBUILD_OUT}/include
   )
 endif()
