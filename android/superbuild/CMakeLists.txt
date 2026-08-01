@@ -89,7 +89,17 @@ set(TL_COMMON_ARGS
 # ---------------------------------------------------------------------------
 
 option(TL_BUILD_ZLIB        "Build zlib"                      ON)
-option(TL_BUILD_ZZIPLIB     "Build zziplib (OGRE zip archives)" ON)
+# OFF, and it should stay OFF. OGRE 14 does not use zziplib: it bundles its own
+# reader (kuba--/zip over miniz) at OgreMain/src/zip/ and includes <zip.h> from
+# there. The only surviving zziplib mentions in OgreZip.cpp are stale comments.
+# RoR's own sources reference zziplib nowhere; conanfile.py carries it purely as
+# an `override=True` line to pin a transitive resolution on desktop.
+#
+# Leaving it on cost two Windows-host failures before this was noticed:
+# find_package(UnixCommands REQUIRED) wanting cp/gzip/mv/rm, and then a symlink
+# install step that needs Developer Mode or elevation. Both were avoidable by
+# not building it at all. The flags below are kept for anyone who flips it on.
+option(TL_BUILD_ZZIPLIB     "Build zziplib (NOT needed - OGRE 14 bundles its own zip reader)" OFF)
 option(TL_BUILD_LIBPNG      "Build libpng"                    ON)
 option(TL_BUILD_FREETYPE    "Build FreeType"                  ON)
 option(TL_BUILD_CURL        "Build curl"                      ON)
@@ -148,8 +158,33 @@ if(TL_BUILD_ZZIPLIB)
     GIT_SHALLOW    TRUE
     DEPENDS        ${TL_DEP_ZLIB}
     CMAKE_ARGS     ${TL_COMMON_ARGS}
+                   # OGRE needs exactly one thing from zziplib: the core zzip
+                   # library, for reading .zip resource archives. Everything
+                   # else is turned off - partly to shrink the build, and
+                   # partly because several of those pieces call
+                   # find_package(UnixCommands REQUIRED) and fail outright on a
+                   # Windows host with "missing: CP GZIP MV RM". That is a
+                   # host-tooling failure, not a cross-compilation one, and it
+                   # would be an unpleasant thing to hit for the first time on
+                   # a fresh developer machine.
+                   -DZZIP_COMPAT:BOOL=OFF      # gates find_package(UnixCommands)
+                   -DZZIP_PKGCONFIG:BOOL=OFF   # ditto
+                   # ZZIP_LIBLATEST creates libzzip.a as a *symlink* to the
+                   # versioned libzzip-0.13.a. Creating a symlink on Windows
+                   # needs Developer Mode or elevation, so the build dies with
+                   # "A required privilege is not held by the client". Off, so
+                   # the versioned name is the only one produced - see the
+                   # ZZip_LIBRARY hint passed to OGRE below.
+                   -DZZIP_LIBLATEST:BOOL=OFF
+                   -DZZIP_LIBTOOL:BOOL=OFF     # also emits versioned symlinks
+                   -DZZIPDOCS:BOOL=OFF         # manpages/website; needs gzip
+                   -DZZIPBINS:BOOL=OFF
+                   -DZZIPWRAP:BOOL=OFF
+                   -DZZIPMMAPPED:BOOL=OFF
+                   -DZZIPFSEEKO:BOOL=OFF
                    -DZZIPTEST:BOOL=OFF
                    -DZZIPSDL:BOOL=OFF
+                   -DBUILD_TESTS:BOOL=OFF
   )
 endif()
 
@@ -184,9 +219,38 @@ if(TL_BUILD_FREETYPE)
 endif()
 
 
+# OPEN DECISION - curl's TLS backend on Android. Do not let this default silently.
+#
+# The scaffold's original comment ("use the NDK's system TLS") was wrong: the NDK
+# ships no TLS library for native code, and curl's CMake defaults to OpenSSL, so
+# it fails with "Could NOT find OpenSSL". curl is not optional either - RoR uses
+# it for the mod repository and the multiplayer server list, both HTTPS.
+#
+# Three ways out, none free:
+#   1. Build OpenSSL for Android and match the desktop reference (openssl/3.6.3).
+#      Consistent with the match-the-reference rule the pins follow, but OpenSSL
+#      uses its own Perl-driven build and cross-compiling it from a Windows host
+#      is the fiddliest option here.
+#   2. mbedTLS. Cross-compiles cleanly with plain CMake and is a normal choice on
+#      mobile, but it diverges from the desktop reference on a security-relevant
+#      component, which is exactly where divergence is least welcome.
+#   3. Java-side HTTP via JNI, dropping curl on Android entirely. Cleanest for
+#      Play policy and TLS maintenance, and it deletes a native dependency - but
+#      it means a second network implementation to keep in step with the first.
+#
+# Recorded rather than decided. TL_BUILD_CURL is left ON so the failure stays
+# visible; set TL_ANDROID_TLS to pick a backend once the decision is made.
+set(TL_ANDROID_TLS "undecided" CACHE STRING "curl TLS backend: openssl | mbedtls | none")
+
+if(TL_BUILD_CURL AND TL_ANDROID_TLS STREQUAL "undecided")
+  message(WARNING
+    "curl has no TLS backend chosen (TL_ANDROID_TLS=undecided) and will fail to "
+    "configure. RoR needs HTTPS for the mod repository and server list. See the "
+    "open decision above; set -DTL_ANDROID_TLS=openssl|mbedtls, or "
+    "-DTL_BUILD_CURL=OFF to build the rest of the tree meanwhile.")
+endif()
+
 if(TL_BUILD_CURL)
-  # Android has first-class curl support. Use the NDK's system TLS rather than
-  # dragging in OpenSSL unless something specifically needs it.
   ExternalProject_Add(curl
     GIT_REPOSITORY https://github.com/curl/curl.git
     GIT_TAG        curl-8_2_1   # matches conanfile.py libcurl/8.2.1 - deliberately not latest
