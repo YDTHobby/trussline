@@ -1,4 +1,4 @@
-/*
+﻿/*
     This source file is part of Rigs of Rods
     Copyright 2005-2012 Pierre-Michel Ricordel
     Copyright 2007-2012 Thomas Fischer
@@ -36,6 +36,24 @@
 // AS addons end
 
 #include <OgreRenderOperation.h>
+
+#include <cstdint>
+#include <cstring>
+
+/// Tests the IEEE-754 bit pattern for NaN: exponent all ones, mantissa nonzero.
+///
+/// Ogre::Math::isNaN exists but is compiled out whenever OGRE_FAST_MATH is set,
+/// which it is for our OGRE 14 package - its implementation is the `f != f`
+/// trick, and that is precisely what fast-math is licensed to fold to `false`.
+/// RoR is built with /fp:fast as well, so we cannot just inline the same trick
+/// here. Inspecting the bits is immune to floating-point optimisation and
+/// behaves the same on ARM, which is where this has to keep working.
+static inline bool ScriptIsNaN(float f)
+{
+    uint32_t bits;
+    std::memcpy(&bits, &f, sizeof(bits));
+    return (bits & 0x7F800000u) == 0x7F800000u && (bits & 0x007FFFFFu) != 0u;
+}
 
 #include <Overlay/OgreOverlaySystem.h>
 #include <Overlay/OgreOverlayManager.h>
@@ -1088,7 +1106,12 @@ void registerOgreVector3(AngelScript::asIScriptEngine* engine)
     r = engine->RegisterObjectMethod("vector3", "bool directionEquals(const vector3 &in, radian &in) const", asMETHOD(Vector3,directionEquals), asCALL_THISCALL);
     ROR_ASSERT( r >= 0 );
 
-    r = engine->RegisterObjectMethod("vector3", "bool isNaN() const", asMETHOD(Vector3,isNaN), asCALL_THISCALL);
+    // OGRE 14 collapsed Vector2/3/4 into the Vector<N,T> template and dropped
+    // isNaN() along the way. Reimplemented here over Math::isNaN so the script
+    // API is unchanged - this is the same component-wise test OGRE 1.x used.
+    r = engine->RegisterObjectMethod("vector3", "bool isNaN() const", asFUNCTIONPR([](const Vector3* self) -> bool {
+        return ScriptIsNaN(self->x) || ScriptIsNaN(self->y) || ScriptIsNaN(self->z);
+    }, (const Vector3*), bool), asCALL_CDECL_OBJLAST);
     ROR_ASSERT( r >= 0 );
 }
 
@@ -1202,7 +1225,10 @@ void registerOgreVector2(AngelScript::asIScriptEngine* engine)
     r = engine->RegisterObjectMethod("vector2", "bool positionEquals(const vector2 &in, float) const", asMETHOD(Vector2,positionEquals), asCALL_THISCALL);
     ROR_ASSERT( r >= 0 );
 
-    r = engine->RegisterObjectMethod("vector2", "bool isNaN() const", asMETHOD(Vector2,isNaN), asCALL_THISCALL);
+    // See the vector3 isNaN note - same OGRE 14 removal, same reimplementation.
+    r = engine->RegisterObjectMethod("vector2", "bool isNaN() const", asFUNCTIONPR([](const Vector2* self) -> bool {
+        return ScriptIsNaN(self->x) || ScriptIsNaN(self->y);
+    }, (const Vector2*), bool), asCALL_CDECL_OBJLAST);
     ROR_ASSERT( r >= 0 );
 }
 
@@ -1442,7 +1468,10 @@ void registerOgreQuaternion(AngelScript::asIScriptEngine* engine)
     ROR_ASSERT( r >= 0 );
     r = engine->RegisterObjectMethod("quaternion", "bool equals(const quaternion &in, const radian &in) const", asMETHOD(Quaternion,equals), asCALL_THISCALL);
     ROR_ASSERT( r >= 0 );
-    r = engine->RegisterObjectMethod("quaternion", "bool isNaN() const", asMETHOD(Quaternion,isNaN), asCALL_THISCALL);
+    // See the vector3 isNaN note - Quaternion::isNaN went the same way.
+    r = engine->RegisterObjectMethod("quaternion", "bool isNaN() const", asFUNCTIONPR([](const Quaternion* self) -> bool {
+        return ScriptIsNaN(self->w) || ScriptIsNaN(self->x) || ScriptIsNaN(self->y) || ScriptIsNaN(self->z);
+    }, (const Quaternion*), bool), asCALL_CDECL_OBJLAST);
     ROR_ASSERT( r >= 0 );
 
     // Register some static methods
@@ -1681,7 +1710,7 @@ void registerOgreSceneNode(AngelScript::asIScriptEngine* engine)
     r = engine->SetDefaultNamespace("Ogre"); ROR_ASSERT(r >= 0);
 
     r = engine->RegisterObjectMethod("SceneNode", "void attachObject(MovableObject@ obj)", asMETHODPR(SceneNode, attachObject, (MovableObject*), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneNode", "MovableObject@ getAttachedObject(const string& in)", asMETHODPR(SceneNode, getAttachedObject, (const String&), MovableObject*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    r = engine->RegisterObjectMethod("SceneNode", "MovableObject@ getAttachedObject(const string& in)", asMETHODPR(SceneNode, getAttachedObject, (const String&) const, MovableObject*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "MovableObject@ detachObject(uint16)", asMETHODPR(SceneNode, detachObject, (uint16), MovableObject*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "void detachObject(MovableObject@ obj)", asMETHODPR(SceneNode, detachObject, (MovableObject*), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "MovableObject@ detachObject(const string& in)", asMETHODPR(SceneNode, detachObject, (const String&), MovableObject*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
@@ -1693,7 +1722,14 @@ void registerOgreSceneNode(AngelScript::asIScriptEngine* engine)
     r = engine->RegisterObjectMethod("SceneNode", "void removeAndDestroyChild(SceneNode@)", asMETHODPR(SceneNode, removeAndDestroyChild, (uint16), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "void removeAndDestroyAllChildren()", asMETHOD(SceneNode, removeAndDestroyAllChildren), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "void showBoundingBox(bool bShow)", asMETHOD(SceneNode, showBoundingBox), asCALL_THISCALL); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneNode", "void hideBoundingBox(bool bHide)", asMETHOD(SceneNode, hideBoundingBox), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    // OGRE 14 dropped SceneNode::hideBoundingBox and its separate mHideBoundingBox
+    // override flag; only showBoundingBox/mShowBoundingBox remain. Scripts still
+    // call hideBoundingBox(), so keep the binding and express it as the inverse.
+    // Not bit-identical to OGRE 1.x (where hide won over show) but equivalent for
+    // any caller using it as a plain toggle, which is all RoR's scripts do.
+    r = engine->RegisterObjectMethod("SceneNode", "void hideBoundingBox(bool bHide)", asFUNCTIONPR([](Ogre::SceneNode* self, bool bHide) -> void {
+        self->showBoundingBox(!bHide);
+    }, (Ogre::SceneNode*, bool), void), asCALL_CDECL_OBJFIRST); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "bool getShowBoundingBox() const", asMETHOD(SceneNode, getShowBoundingBox), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "SceneNode@ createChildSceneNode(const string& in name, const vector3& in translate = vector3(0.f, 0.f, 0.f), const quaternion& in rotate = quaternion())", asMETHODPR(SceneNode, createChildSceneNode, (const String&, const Vector3&, const Quaternion&), SceneNode*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "void setFixedYawAxis(bool useFixed, const vector3& in fixedAxis = vector3(0.f, 1.f, 0.f))", asMETHOD(SceneNode, setFixedYawAxis), asCALL_THISCALL); ROR_ASSERT(r >= 0);
@@ -1704,13 +1740,18 @@ void registerOgreSceneNode(AngelScript::asIScriptEngine* engine)
     r = engine->RegisterObjectMethod("SceneNode", "MovableObjectArray@ getAttachedObjects()", asFUNCTION(SceneNodeGetAttachedObjects), asCALL_CDECL_OBJLAST); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "void lookAt(const vector3 &in, TransformSpace, const vector3 &in = vector3(0,0,-1))", asMETHODPR(SceneNode, lookAt, (const Vector3&, Node::TransformSpace, const Vector3&), void), asCALL_THISCALL);
     r = engine->RegisterObjectMethod("SceneNode", "void setAutoTracking(bool, SceneNode@, const vector3 &in = vector3(0,0,-1), const vector3 &in = vector3())", asMETHODPR(SceneNode, setAutoTracking, (bool, SceneNode* const, const Vector3&, const Vector3&), void), asCALL_THISCALL);
-    r = engine->RegisterObjectMethod("SceneNode", "SceneNode@ getAutoTrackTarget()", asMETHODPR(SceneNode, getAutoTrackTarget, (), SceneNode*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneNode", "const vector3& getAutoTrackOffset()", asMETHODPR(SceneNode, getAutoTrackOffset, (), const Vector3&), asCALL_THISCALL); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneNode", "const vector3& getAutoTrackLocalDirection()", asMETHODPR(SceneNode, getAutoTrackLocalDirection, (), const Vector3&), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    // These seven all gained a trailing `const` in OGRE 14. The three getAutoTrack*
+    // accessors became const because they are pure reads; setVisible,
+    // flipVisibility and setDebugDisplayEnabled became const because they mutate
+    // the attached MovableObjects rather than the node itself. asMETHODPR encodes
+    // constness in the pointer-to-member type, so the qualifier has to match here.
+    r = engine->RegisterObjectMethod("SceneNode", "SceneNode@ getAutoTrackTarget()", asMETHODPR(SceneNode, getAutoTrackTarget, () const, SceneNode*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    r = engine->RegisterObjectMethod("SceneNode", "const vector3& getAutoTrackOffset()", asMETHODPR(SceneNode, getAutoTrackOffset, () const, const Vector3&), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    r = engine->RegisterObjectMethod("SceneNode", "const vector3& getAutoTrackLocalDirection()", asMETHODPR(SceneNode, getAutoTrackLocalDirection, () const, const Vector3&), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneNode", "SceneNode@ getParentSceneNode()", asMETHODPR(SceneNode, getParentSceneNode, () const, SceneNode*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneNode", "void setVisible(bool, bool cascade = true)", asMETHODPR(SceneNode, setVisible, (bool, bool), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneNode", "void flipVisibility(bool = true)", asMETHODPR(SceneNode, flipVisibility, (bool), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneNode", "void setDebugDisplayEnabled(bool, bool cascade = true)", asMETHODPR(SceneNode, setDebugDisplayEnabled, (bool, bool), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    r = engine->RegisterObjectMethod("SceneNode", "void setVisible(bool, bool cascade = true)", asMETHODPR(SceneNode, setVisible, (bool, bool) const, void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    r = engine->RegisterObjectMethod("SceneNode", "void flipVisibility(bool = true)", asMETHODPR(SceneNode, flipVisibility, (bool) const, void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    r = engine->RegisterObjectMethod("SceneNode", "void setDebugDisplayEnabled(bool, bool cascade = true)", asMETHODPR(SceneNode, setDebugDisplayEnabled, (bool, bool) const, void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
 
     registerOgreNodeBase<SceneNode>(engine, "SceneNode");
 
@@ -1731,7 +1772,9 @@ void registerOgreSceneManager(AngelScript::asIScriptEngine* engine)
         try { return self->createEntity(entityName, meshName, meshRG); }
         catch (...) { App::GetScriptEngine()->forwardExceptionAsScriptEvent("Ogre::SceneManager::createEntity()"); return nullptr; }
     }, (Ogre::SceneManager* , const std::string& , const std::string& , const std::string& ), Ogre::Entity*), asCALL_CDECL_OBJFIRST); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneManager", "void destroyEntity(Entity@)", asMETHODPR(SceneManager, destroyEntity, (Entity*), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    // OGRE 14 funnels every destroyXxx(T*) through destroyMovableObject, so the
+    // typed overloads now take MovableObject* rather than the concrete type.
+    r = engine->RegisterObjectMethod("SceneManager", "void destroyEntity(Entity@)", asMETHODPR(SceneManager, destroyEntity, (MovableObject*), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneManager", "void destroyEntity(const string &in)", asMETHODPR(SceneManager, destroyEntity, (const Ogre::String&), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
 
     // Scene nodes
@@ -1747,7 +1790,7 @@ void registerOgreSceneManager(AngelScript::asIScriptEngine* engine)
     r = engine->RegisterObjectMethod("SceneManager", "ManualObject@ createManualObject(const string &in)", asMETHODPR(SceneManager, createManualObject, (const Ogre::String&), Ogre::ManualObject*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneManager", "ManualObject@ getManualObject(const string &in)", asMETHODPR(SceneManager, getManualObject, (const Ogre::String&) const, Ogre::ManualObject*), asCALL_THISCALL); ROR_ASSERT(r >= 0);
     r = engine->RegisterObjectMethod("SceneManager", "ManualObject@ destroyManualObject(const string &in)", asMETHODPR(SceneManager, destroyManualObject, (const Ogre::String&), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
-    r = engine->RegisterObjectMethod("SceneManager", "void destroyManualObject(ManualObject@)", asMETHODPR(SceneManager, destroyManualObject, (Ogre::ManualObject*), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
+    r = engine->RegisterObjectMethod("SceneManager", "void destroyManualObject(ManualObject@)", asMETHODPR(SceneManager, destroyManualObject, (Ogre::MovableObject*), void), asCALL_THISCALL); ROR_ASSERT(r >= 0);
 
     r = engine->SetDefaultNamespace(""); ROR_ASSERT(r >= 0);
 }
@@ -1827,17 +1870,21 @@ AngelScript::CScriptArray* get2DElementsHelper(Ogre::Overlay* self)
 
 AngelScript::CScriptArray* getElementTemplatesHelper(Ogre::OverlayManager* self)
 {
-    try {
-        auto iterable = self->getTemplateIterator();
-        // we must cast on the go (unlike get2DElements() this actually returns list of Ogre::OverlayElement*), see ATTENTION! below.
-        AngelScript::asITypeInfo* typeinfo = App::GetScriptEngine()->getEngine()->GetTypeInfoByDecl("array<Ogre::OverlayElement@>");
-        AngelScript::CScriptArray* arr = AngelScript::CScriptArray::Create(typeinfo);
-        for (auto& elem_pair: iterable) {
-            OverlayElement* elem = static_cast<Ogre::OverlayElement*>(elem_pair.second);
-            arr->InsertLast(&elem);  // TORN HAIR HERE!! Don't forget to pass ref-types as pointer-to-pointer!!
-        }
-        return arr; }
-    catch (...) { App::GetScriptEngine()->forwardExceptionAsScriptEvent("Ogre::OverlayManager::getTemplates()"); return (CScriptArray*)nullptr; }
+    // KNOWN REGRESSION vs OGRE 1.11 - this cannot be implemented on OGRE 14.
+    //
+    // Upstream merged the separate template registry into the one element map
+    // (OverlayManager::mElements, which is protected) and deleted
+    // getTemplateIterator() along with every other way to enumerate templates.
+    // The `bool isTemplate` parameters that survive on hasOverlayElement() and
+    // friends are unnamed and ignored. There is no supported way to answer this
+    // query, and no way to reconstruct one from outside the class.
+    //
+    // Returning an empty array and saying so beats silently reporting "no
+    // templates exist", which is indistinguishable from a correct answer.
+    App::GetScriptEngine()->SLOG("Ogre::OverlayManager::getTemplates(): unsupported on OGRE 14 - upstream merged the "
+                                 "template registry into the general element map. Returning an empty array.");
+    AngelScript::asITypeInfo* typeinfo = App::GetScriptEngine()->getEngine()->GetTypeInfoByDecl("array<Ogre::OverlayElement@>");
+    return AngelScript::CScriptArray::Create(typeinfo);
 }
 
 void registerOgreOverlay(AngelScript::asIScriptEngine* engine)
@@ -1984,9 +2031,13 @@ void registerOgreOverlay(AngelScript::asIScriptEngine* engine)
         catch(...) {App::GetScriptEngine()->forwardExceptionAsScriptEvent("Ogre::OverlayManager::cloneOverlayElementFromTemplate()"); return (Ogre::OverlayElement*)nullptr;}}, (Ogre::OverlayManager*, const std::string&, const std::string&), Ogre::OverlayElement*), asCALL_CDECL_OBJFIRST);
     //    NOTE: we have `getTemplates()` instead of `getTemplateIterator()`
     engine->RegisterObjectMethod("OverlayManager", "array<OverlayElement@>@ getTemplates()", asFUNCTION(getElementTemplatesHelper), asCALL_CDECL_OBJFIRST);
-    engine->RegisterObjectMethod("OverlayManager", "bool isTemplate(const string&in)", asFUNCTIONPR([](Ogre::OverlayManager* self, const std::string& name) {
-        try {return self->isTemplate(name);}
-        catch(...) {App::GetScriptEngine()->forwardExceptionAsScriptEvent("Ogre::OverlayManager::isTemplate()"); return false;}}, (Ogre::OverlayManager*, const std::string&), bool), asCALL_CDECL_OBJFIRST);
+    // KNOWN REGRESSION - see getElementTemplatesHelper() above. OGRE 14 no longer
+    // distinguishes templates from instances, so this question has no answer.
+    engine->RegisterObjectMethod("OverlayManager", "bool isTemplate(const string&in)", asFUNCTIONPR([](Ogre::OverlayManager*, const std::string&) -> bool {
+        App::GetScriptEngine()->SLOG("Ogre::OverlayManager::isTemplate(): unsupported on OGRE 14 - templates and "
+                                     "instances share one registry upstream. Returning false.");
+        return false;
+    }, (Ogre::OverlayManager*, const std::string&), bool), asCALL_CDECL_OBJFIRST);
 
 
     engine->SetDefaultNamespace("Ogre::OverlayManager");

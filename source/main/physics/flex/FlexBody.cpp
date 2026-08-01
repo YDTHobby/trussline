@@ -21,8 +21,7 @@
 
 #include "FlexBody.h"
 
-// Ogre::BufferUsageList lives here and is no longer reachable transitively
-// after the OGRE 14 upgrade.
+// VertexData is no longer reachable transitively after the OGRE 14 upgrade.
 #include <OgreVertexIndexData.h>
 
 #include "Application.h"
@@ -38,6 +37,47 @@
 
 using namespace Ogre;
 using namespace RoR;
+
+/// Rebinds every vertex buffer in `vertex_data` to a fresh dynamic
+/// (HBU_CPU_TO_GPU) buffer holding the same contents.
+///
+/// OGRE 14 made VertexData::reorganiseBuffers(decl, bufferUsages, mgr) private
+/// and kept only the overload that *derives* the usages from the source
+/// buffers, picking the most flexible usage among them. That derivation gives
+/// the wrong answer for a flexbody: position and normal come from the loaded
+/// .mesh, which is static (HBU_GPU_ONLY), so the reorganised buffers come out
+/// GPU-only - and then the solver locks and rewrites them with HBL_DISCARD
+/// every single frame. Silently turning that into a static buffer would be a
+/// serious performance regression, and mobile is exactly where it would hurt
+/// most, so restore the usage explicitly instead of accepting the derivation.
+///
+/// Reading the source buffers here is the same thing OGRE's own
+/// reorganiseBuffers() does internally - it locks the old buffers HBL_READ_ONLY
+/// regardless of their usage - so this imposes no constraint that upstream
+/// does not already impose.
+static void MakeVertexBuffersDynamic(Ogre::VertexData* vertex_data)
+{
+    Ogre::VertexBufferBinding* binding = vertex_data->vertexBufferBinding;
+
+    // Collect first: setBinding() mutates the map we would otherwise iterate.
+    std::vector<std::pair<unsigned short, Ogre::HardwareVertexBufferSharedPtr>> to_replace;
+    for (const auto& b : binding->getBindings())
+    {
+        if (b.second->getUsage() != Ogre::HBU_CPU_TO_GPU)
+        {
+            to_replace.emplace_back(b.first, b.second);
+        }
+    }
+
+    for (const auto& b : to_replace)
+    {
+        const Ogre::HardwareVertexBufferSharedPtr& src = b.second;
+        Ogre::HardwareVertexBufferSharedPtr dst = Ogre::HardwareBufferManager::getSingleton().createVertexBuffer(
+            src->getVertexSize(), src->getNumVertices(), Ogre::HBU_CPU_TO_GPU);
+        dst->copyData(*src, 0, 0, src->getSizeInBytes(), /*discardWholeBuffer:*/true);
+        binding->setBinding(b.first, dst);
+    }
+}
 
 FlexBody::FlexBody(
     RoR::FlexBodyCacheData* preloaded_from_cache,
@@ -150,11 +190,8 @@ FlexBody::FlexBody(
     if (m_has_texture) optimalVD->addElement(3, 0, VET_FLOAT2, VES_TEXTURE_COORDINATES);
     optimalVD->sort();
     optimalVD->closeGapsInSource();
-    BufferUsageList optimalBufferUsages;
-    for (size_t u = 0; u <= optimalVD->getMaxSource(); ++u)
-    {
-        optimalBufferUsages.push_back(HardwareBuffer::HBU_DYNAMIC_WRITE_ONLY_DISCARDABLE);
-    }
+    // (the explicit buffer-usage list that used to be built here is gone; see
+    // MakeVertexBuffersDynamic() above for why and what replaces it)
 
     //adding color buffers, well get the reference later
     if (m_has_texture_blend)
@@ -197,9 +234,10 @@ FlexBody::FlexBody(
     //LOG("FLEXBODY reorganizing buffers");
     if (mesh->sharedVertexData)
     {
-        mesh->sharedVertexData->reorganiseBuffers(optimalVD, optimalBufferUsages);
+        mesh->sharedVertexData->reorganiseBuffers(optimalVD);
         mesh->sharedVertexData->removeUnusedBuffers();
         mesh->sharedVertexData->closeGapsInBindings();
+        MakeVertexBuffersDynamic(mesh->sharedVertexData);
     }
     Mesh::SubMeshIterator smIt = mesh->getSubMeshIterator();
     while (smIt.hasMoreElements())
@@ -207,9 +245,10 @@ FlexBody::FlexBody(
         SubMesh* sm = smIt.getNext();
         if (!sm->useSharedVertices)
         {
-            sm->vertexData->reorganiseBuffers(optimalVD->clone(), optimalBufferUsages);
+            sm->vertexData->reorganiseBuffers(optimalVD->clone());
             sm->vertexData->removeUnusedBuffers();
             sm->vertexData->closeGapsInBindings();
+            MakeVertexBuffersDynamic(sm->vertexData);
         }
     }
 

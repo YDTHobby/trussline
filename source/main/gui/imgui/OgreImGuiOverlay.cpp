@@ -270,7 +270,8 @@ void ImGuiOverlay::ImGUIRenderable::initialise(void)
     mRenderOp.indexData->indexStart = 0;
     mRenderOp.operationType = RenderOperation::OT_TRIANGLE_LIST;
     mRenderOp.useIndexes = true;
-    mRenderOp.useGlobalInstancingVertexBufferIsAvailable = false;
+    // (RenderOperation::useGlobalInstancingVertexBufferIsAvailable was removed in
+    // OGRE 14 along with the global instancing buffer it gated.)
 
     VertexDeclaration* decl = mRenderOp.vertexData->vertexDeclaration;
 

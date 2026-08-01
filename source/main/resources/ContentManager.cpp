@@ -24,7 +24,9 @@
 
 #include <Overlay/OgreOverlayManager.h>
 #include <Overlay/OgreOverlay.h>
-#include <Plugins/ParticleFX/OgreBoxEmitterFactory.h>
+// (was Plugins/ParticleFX/OgreBoxEmitterFactory.h - OGRE 14 no longer ships the
+// per-emitter *Factory.h headers separately. Nothing here needs it: the only
+// BoxEmitterFactory use below has been commented out since long before this port.)
 
 
 #include "Application.h"

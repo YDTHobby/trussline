@@ -1167,7 +1167,7 @@ void DashBoard::loadLayoutRecursive(MyGUI::WidgetPtr w)
                     if (!texture.empty())
                         strncpy(ctrl.graphicalAnimation.texture, texture.c_str(), sizeof ctrl.graphicalAnimation.texture);
 
-                    String format = w->getUserString(formatNumStr);
+                    String format = String(w->getUserString(formatNumStr)); // MyGUI 3.4.3 returns string_view
                     if (!format.empty())
                         strncpy(ctrl.graphicalAnimation.format, format.c_str(), sizeof ctrl.graphicalAnimation.format);
 
@@ -1250,12 +1250,13 @@ void DashBoard::loadLayoutRecursive(MyGUI::WidgetPtr w)
                         ctrl.geometricAnimationCount++;
 
                         // parse more attributes
-                        geometricAnim.wmin = StringConverter::parseReal(w->getUserString(minNumStr));
-                        geometricAnim.wmax = StringConverter::parseReal(w->getUserString(maxNumStr));
-                        geometricAnim.vmin = StringConverter::parseReal(w->getUserString(vminNumStr));
-                        geometricAnim.vmax = StringConverter::parseReal(w->getUserString(vmaxNumStr));
+                        // MyGUI 3.4.3 returns string_view; parseReal takes const String&
+                        geometricAnim.wmin = StringConverter::parseReal(String(w->getUserString(minNumStr)));
+                        geometricAnim.wmax = StringConverter::parseReal(String(w->getUserString(maxNumStr)));
+                        geometricAnim.vmin = StringConverter::parseReal(String(w->getUserString(vminNumStr)));
+                        geometricAnim.vmax = StringConverter::parseReal(String(w->getUserString(vmaxNumStr)));
 
-                        String direction = w->getUserString(directionNumStr);
+                        String direction = String(w->getUserString(directionNumStr));
                         if (direction == "right")
                             geometricAnim.direction = DIRECTION_RIGHT;
                         else if (direction == "left")
