@@ -71,6 +71,7 @@ using namespace RoR;
     const ContentManager::ResourcePack ContentManager::ResourcePack::_FIELD_(_NAME_, _RESOURCE_GROUP_);
 
 DECLARE_RESOURCE_PACK( OGRE_CORE,             "OgreCore",             "OgreCoreRG");
+DECLARE_RESOURCE_PACK( OGRE_MEDIA,            "ogre_media",           "OgreMediaRG");
 DECLARE_RESOURCE_PACK( WALLPAPERS,            "wallpapers",           "Wallpapers");
 DECLARE_RESOURCE_PACK( AIRFOILS,              "airfoils",             "AirfoilsRG");
 DECLARE_RESOURCE_PACK( CAELUM,                "caelum",               "CaelumRG");

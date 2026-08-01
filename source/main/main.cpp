@@ -177,6 +177,11 @@ int main(int argc, char *argv[])
         App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::FONTS);
         App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::ICONS);
         App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::OGRE_CORE);
+        App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::OGRE_MEDIA);
+        // RTSS needs its shader library reachable as a resource location before
+        // ShaderGenerator::initialize() runs in GfxScene::Init(). This pack was
+        // declared years ago and never registered - see GfxScene::InitShaderGenerator.
+        App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::RTSHADER);
         App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::WALLPAPERS);
         App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::SCRIPTS);
 

@@ -43,6 +43,7 @@
 #include "imgui_internal.h"
 
 #include <Ogre.h>
+#include <RTShaderSystem/OgreRTShaderSystem.h>
 
 using namespace Ogre;
 using namespace RoR;
@@ -82,13 +83,102 @@ void GfxScene::ClearScene()
     m_gfx_freebeams_grouping_node = m_scene_manager->getRootSceneNode()->createChildSceneNode("FreeBeam Visuals");
 }
 
+/// Creates a shader-generated technique on demand for any material asked for in
+/// a scheme it does not have.
+///
+/// RTSS does not retrofit materials by itself. Setting a viewport's material
+/// scheme only *requests* shader-generated techniques; something has to answer
+/// the request. OgreBites ships SGTechniqueResolverListener for exactly this,
+/// but RoR does not use Bites, so we need our own.
+///
+/// Without it, an untouched fixed-function material is simply not found in the
+/// shader scheme and falls back to its fixed-function technique. That is
+/// survivable on Direct3D 9 and OpenGL, and fatal on Vulkan, which has no
+/// fixed-function pipeline at all:
+///
+///   InvalidStateException: RenderSystem does not support FixedFunction, but
+///   technique of '<name>' has no Vertex Shader.
+///
+/// So this listener is not a desktop nicety - it is the mechanism that converts
+/// RoR's ~350 fixed-function materials for Android, without hand-writing a
+/// single shader.
+class RoR::SchemeResolverListener : public Ogre::MaterialManager::Listener
+{
+public:
+    explicit SchemeResolverListener(Ogre::RTShader::ShaderGenerator* gen) : m_shader_generator(gen) {}
+
+    Ogre::Technique* handleSchemeNotFound(unsigned short /*index*/, const Ogre::String& scheme_name,
+        Ogre::Material* original_material, unsigned short /*lod_index*/,
+        const Ogre::Renderable* /*rend*/) override
+    {
+        if (scheme_name != Ogre::MSN_SHADERGEN)
+            return nullptr;
+
+        // createShaderBasedTechnique() searches getSupportedTechniques(), so an
+        // unloaded material yields nothing and it returns false with no
+        // diagnostic whatsoever. Load first. (Found the hard way in Spike A.)
+        if (!original_material->isLoaded())
+        {
+            original_material->load();
+        }
+
+        if (!m_shader_generator->createShaderBasedTechnique(
+                *original_material, Ogre::MaterialManager::DEFAULT_SCHEME_NAME, scheme_name))
+        {
+            return nullptr;
+        }
+
+        m_shader_generator->validateMaterial(scheme_name, *original_material);
+
+        for (Ogre::Technique* tech : original_material->getTechniques())
+        {
+            if (tech->getSchemeName() == scheme_name)
+                return tech;
+        }
+        return nullptr;
+    }
+
+private:
+    Ogre::RTShader::ShaderGenerator* m_shader_generator = nullptr;
+};
+
 void GfxScene::Init()
 {
     ROR_ASSERT(!m_scene_manager);
     m_scene_manager = App::GetAppContext()->GetOgreRoot()->createSceneManager();
+
+    this->InitShaderGenerator();
+
     m_gfx_freebeams_grouping_node = m_scene_manager->getRootSceneNode()->createChildSceneNode("FreeBeam Visuals");
 
     m_skidmark_conf.LoadDefaultSkidmarkDefs();
+}
+
+void GfxScene::InitShaderGenerator()
+{
+    // RTSS shipped with RoR as dormant content for years but was never switched
+    // on: ResourcePack::RTSHADER was declared and never registered, and
+    // ShaderGenerator::initialize() was called nowhere. Cg carried the shader
+    // load instead. Turning RTSS on is what lets Cg go, and Android has no Cg.
+    //
+    // It is also a hard requirement now rather than a future plan: OGRE 14's
+    // TerrainMaterialGeneratorA, which replaced RoR's vendored terrain fork,
+    // generates its shaders through RTSS and refuses to work without it -
+    // "Shader generation not possible: RTSS is not initialized."
+    if (!Ogre::RTShader::ShaderGenerator::initialize())
+    {
+        RoR::LogFormat("[RoR|Gfx] RTSS failed to initialize - terrain and shader-based materials will not render");
+        return;
+    }
+
+    m_shader_generator = Ogre::RTShader::ShaderGenerator::getSingletonPtr();
+    m_shader_generator->addSceneManager(m_scene_manager);
+
+    m_scheme_resolver = new SchemeResolverListener(m_shader_generator);
+    Ogre::MaterialManager::getSingleton().addListener(m_scheme_resolver);
+
+    RoR::LogFormat("[RoR|Gfx] RTSS initialized (target language: %s)",
+        m_shader_generator->getTargetLanguage().c_str());
 }
 
 void GfxScene::UpdateScene(float dt)

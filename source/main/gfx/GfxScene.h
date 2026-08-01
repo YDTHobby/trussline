@@ -36,10 +36,16 @@
 #include <string>
 #include <memory>
 
+// Forward-declared rather than including OgreRTShaderSystem.h - this header is
+// pulled in widely and the RTSS headers are heavy.
+namespace Ogre { namespace RTShader { class ShaderGenerator; } }
+
 namespace RoR {
 
 /// @addtogroup Gfx
 /// @{
+
+class SchemeResolverListener; //!< Defined in GfxScene.cpp; creates RTSS techniques on demand.
 
 /// Provides a 3D graphical representation of the simulation
 /// Idea: simulation runs at it's own constant rate, scene updates and rendering run asynchronously.
@@ -48,6 +54,7 @@ class GfxScene
 public:
 
     void           Init();
+    Ogre::RTShader::ShaderGenerator* GetShaderGenerator() { return m_shader_generator; }
 
     /// @name Particles
     /// @{
@@ -88,8 +95,12 @@ public:
 
 private:
 
+    void           InitShaderGenerator();
+
     std::map<std::string, DustPool *> m_dustpools;
     Ogre::SceneManager*               m_scene_manager = nullptr;
+    Ogre::RTShader::ShaderGenerator*  m_shader_generator = nullptr;
+    SchemeResolverListener*           m_scheme_resolver = nullptr;
     std::vector<GfxActor*>            m_all_gfx_actors;
     std::vector<GfxActor*>            m_live_gfx_actors;
     std::vector<GfxCharacter*>        m_all_gfx_characters;

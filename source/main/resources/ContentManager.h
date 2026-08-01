@@ -45,6 +45,15 @@ public:
         {}
 
         static const ResourcePack OGRE_CORE;
+        /// OGRE 14's own engine media (Media/Main + Media/Terrain), vendored
+        /// verbatim from the version we build against. Not optional: OGRE 1.11
+        /// built these materials in C++, whereas OGRE 14 loads them from script
+        /// and dereferences the result without a null check - a missing
+        /// Ogre/TextureShadowCaster is an access violation, not an error
+        /// message. Also carries OgreUnifiedShader.h (RTSS-generated shaders
+        /// #include it) and the terrain shader library.
+        /// Re-vendor this whenever the OGRE pin moves. See R-22 in RISKS.md.
+        static const ResourcePack OGRE_MEDIA;
         static const ResourcePack WALLPAPERS;
         static const ResourcePack AIRFOILS;
         static const ResourcePack BEAM_OBJECTS;
