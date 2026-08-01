@@ -422,9 +422,51 @@ endif ()
 target_link_libraries(${BINNAME} PRIVATE ${OS_LIBS} version_info)
 
 
+
+# On Android, link the OGRE components we actually use rather than the
+# ${OGRE_LIBRARIES} blob. Spike A recorded this and it holds: the blob drags in
+# optional components, and here it pulled OgreGLSupportStatic - a private
+# dependency of the GL render systems, which this build does not have, since it
+# is Vulkan-only. The result is 'unable to find library -lOgreGLSupportStatic'
+# for something nothing asked for.
+#
+# Desktop keeps the blob. It works there, and narrowing it is a change with no
+# benefit and real risk of dropping something the reference build depends on.
+if (ANDROID)
+    # cpufeatures: NDK *source*, not a prebuilt library. OGRE calls
+    # android_getCpuFamily() and android_getCpuFeatures() for ARM CPU detection.
+    # Spike A hit this too, and its note is worth repeating: the failure appears
+    # only on arm64 and is silently unnecessary on x86_64 - so it breaks the
+    # SHIPPING ABI while the emulator build stays green. A good argument for
+    # always building both.
+    # OIS link stub. See the file header: the headers are installed so shared
+    # code compiles, the library is never built, and this supplies exactly the
+    # symbols the linker still wants - loudly, so a build that silently accepts
+    # no input is impossible to mistake for a working one.
+    target_sources(${BINNAME} PRIVATE system/OISStub_Android.cpp)
+
+    if (NOT TARGET cpufeatures)
+        add_library(cpufeatures STATIC
+                ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c)
+        target_include_directories(cpufeatures PUBLIC
+                ${ANDROID_NDK}/sources/android/cpufeatures)
+    endif ()
+
+    set(ROR_OGRE_LINK_LIBS
+            cpufeatures
+            OgreMain
+            OgreOverlay
+            OgrePaging
+            OgreRTShaderSystem
+            OgreMeshLodGenerator
+            OgreTerrain)
+else ()
+    set(ROR_OGRE_LINK_LIBS ${OGRE_LIBRARIES})
+endif ()
+
 target_link_libraries(${BINNAME} PRIVATE
         Threads::Threads
-        ${OGRE_LIBRARIES}
+        ${ROR_OGRE_LINK_LIBS}
         fmt::fmt
         )
 
