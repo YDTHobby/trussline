@@ -54,7 +54,7 @@
 #include "GUI_TopMenubar.h"
 
 // Deps
-#include <Bites/OgreWindowEventUtilities.h>
+#include "PlatformCompat.h"
 #include <MyGUI.h>
 #include <MyGUI_OgrePlatform.h>
 #include <MyGUI_UString.h>

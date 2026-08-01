@@ -31,7 +31,7 @@
 
 #include <Ogre.h>
 #include <OgrePrerequisites.h>
-#include <Bites/OgreWindowEventUtilities.h>
+#include "PlatformCompat.h"
 #include <Overlay/OgreFontManager.h>
 #include <OIS.h>
 #include <MyGUI.h>

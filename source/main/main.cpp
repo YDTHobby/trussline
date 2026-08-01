@@ -21,6 +21,7 @@
 
 #include "Actor.h"
 #include "Application.h"
+#include "PlatformCompat.h"
 #include "AppContext.h"
 #include "CacheSystem.h"
 #include "CameraManager.h"

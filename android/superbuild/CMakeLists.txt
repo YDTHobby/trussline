@@ -446,6 +446,20 @@ if(TL_BUILD_OGRE)
                    # (LEGAL.md, AGENTS.md constraint 3). Verified 2026-07-31
                    # that the game runs with Cg entirely absent (V-17).
                    -DOGRE_BUILD_PLUGIN_CG:BOOL=OFF
+                   # Match the desktop reference, which has this defined in its
+                   # OgreBuildSettings.h. OGRE's CMake defaults it FALSE, so
+                   # leaving it out silently produced an OGRE whose Camera has
+                   # no setPosition/setDirection/setOrientation/getPosition -
+                   # RoR uses all four, and the Android build failed with "no
+                   # member named 'setPosition' in 'Ogre::Camera'" while
+                   # desktop was perfectly green. Precisely the divergence the
+                   # match-the-reference rule exists to prevent.
+                   #
+                   # TODO(debt): upstream marks this [DEPRECATED]. The real fix
+                   # is attaching cameras and lights to SceneNodes rather than
+                   # positioning them directly. Until then we are pinned to a
+                   # deprecated OGRE option, and it will eventually be removed.
+                   -DOGRE_NODELESS_POSITIONING:BOOL=ON
                    -DOGRE_BUILD_COMPONENT_RTSHADERSYSTEM:BOOL=ON
                    -DOGRE_BUILD_COMPONENT_TERRAIN:BOOL=ON
                    -DOGRE_BUILD_COMPONENT_OVERLAY:BOOL=ON

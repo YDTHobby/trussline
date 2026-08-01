@@ -29,7 +29,7 @@
 #include "Application.h"
 #include "ForceFeedback.h"
 
-#include <Bites/OgreWindowEventUtilities.h>
+#include "PlatformCompat.h"
 #include <Ogre.h>
 #include <OIS.h>
 

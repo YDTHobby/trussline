@@ -377,8 +377,15 @@ bool AppContext::SetUpRendering()
     m_render_window = Ogre::Root::getSingleton().createRenderWindow (
         "Rigs of Rods version " + Ogre::String (ROR_VERSION_STRING),
         width, height, ropts["Full Screen"].currentValue == "Yes", &miscParams);
+#ifndef __ANDROID__
+    // OgreBites is the desktop sample framework; WindowEventUtilities is a
+    // pump over the host window system's message queue. Android has no such
+    // queue to pump - the activity lifecycle and window events arrive through
+    // GameActivity instead - and the Android OGRE build omits the Bites
+    // component entirely.
     OgreBites::WindowEventUtilities::_addRenderWindow(m_render_window);
     OgreBites::WindowEventUtilities::addWindowEventListener(m_render_window, this);
+#endif
 
     this->SetRenderWindowIcon(m_render_window);
     m_render_window->setActive(true);
