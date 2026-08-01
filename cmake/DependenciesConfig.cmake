@@ -13,13 +13,62 @@ find_package(Threads REQUIRED)
 #
 # Requesting 14 pins us to the major version we actually target (Phase 2.0), and
 # will loudly reject a stale 1.x install rather than silently half-configuring.
-find_package(OGRE 14 REQUIRED COMPONENTS Bites Overlay Paging RTShaderSystem MeshLodGenerator Terrain)
+#
+# Bites is desktop-only for us. It is OgreBites, the sample framework, and the
+# only thing RoR takes from it is WindowEventUtilities::messagePump() - which is
+# desktop window-system plumbing with no meaning on Android, where the event
+# loop belongs to GameActivity. The Android superbuild builds OGRE with
+# OGRE_BUILD_COMPONENT_BITES=OFF, so requiring it here would fail the configure
+# outright.
+# OGRE's installed OGREConfig.cmake calls no find_dependency() at all, yet the
+# targets it exports name ZLIB::ZLIB, PNG::PNG and Freetype::Freetype in their
+# INTERFACE_LINK_LIBRARIES. Any consumer that has not already found those dies
+# inside OgreTargets.cmake with "the link interface of target Codec_STBI
+# contains ZLIB::ZLIB but the target was not found".
+#
+# On desktop this is usually masked: Conan or a system package happens to have
+# defined the targets first. Cross-compiling removes that accident, so find
+# them explicitly here. QUIET because a configuration that genuinely does not
+# pull in one of them should not be blocked by it.
+# (The Android superbuild applies the same shim to its own OGRE-coupled
+# dependencies - see android/superbuild/ogre-deps-shim.cmake.)
+find_package(ZLIB QUIET)
+find_package(PNG QUIET)
+find_package(Freetype QUIET)
+
+set(ROR_OGRE_COMPONENTS Overlay Paging RTShaderSystem MeshLodGenerator Terrain)
+if(NOT ANDROID)
+    list(APPEND ROR_OGRE_COMPONENTS Bites)
+endif()
+find_package(OGRE 14 REQUIRED COMPONENTS ${ROR_OGRE_COMPONENTS})
 
 # --- Object Oriented Input System ---
-find_package(OIS REQUIRED)
+#
+# OIS is removed on Android (D-006), not stubbed at the library level: it is a
+# desktop input library with no Android backend, and input there comes from
+# GameActivity plus the Game Controller library instead. The C++ side is
+# abstracted behind an input interface in ROADMAP § 2.2; this just stops CMake
+# from demanding a library that will never exist for the target.
+if(ANDROID)
+    set(ROR_USE_OIS OFF)
+else()
+    find_package(OIS REQUIRED)
+    set(ROR_USE_OIS ON)
+endif()
 
 # --- MyGUI - graphical user inferface ---
-find_package(MyGUI REQUIRED)
+#
+# Replacement-bound in Phase 5 (touch UI), and the Android superbuild leaves it
+# OFF under the stub-first policy. Optional on Android so the rest of the tree
+# can be brought up before the UI question is settled; still REQUIRED on
+# desktop, where the reference build genuinely depends on it.
+if(ANDROID)
+    find_package(MyGUI QUIET)
+    cmake_dependent_option(ROR_USE_MYGUI "use MyGUI" ON "TARGET MyGUI::MyGUIEngine" OFF)
+else()
+    find_package(MyGUI REQUIRED)
+    set(ROR_USE_MYGUI ON)
+endif()
 
 # --- fmt - A modern formatting library  ---
 find_package(fmt REQUIRED)

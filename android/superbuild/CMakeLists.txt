@@ -122,6 +122,7 @@ option(TL_BUILD_CURL        "Build curl"                      ON)
 option(TL_BUILD_OPENAL      "Build OpenAL Soft"               ON)
 option(TL_BUILD_ANGELSCRIPT "Build AngelScript"               ON)
 option(TL_BUILD_FMT         "Build fmt"                       ON)
+option(TL_BUILD_RAPIDJSON   "Install RapidJSON (header-only)" ON)
 option(TL_BUILD_OGRE        "Build OGRE 14.x (Vulkan)"        ON)
 option(TL_BUILD_PAGEDGEO    "Build PagedGeometry fork"        ON)
 # Replacement-bound — see the stub-first policy in ROADMAP § 2.1.
@@ -300,6 +301,30 @@ if(TL_BUILD_ANGELSCRIPT)
     # matches conanfile.py angelscript/2.35.1
     SOURCE_SUBDIR  angelscript/projects/cmake
     CMAKE_ARGS     ${TL_COMMON_ARGS}
+  )
+endif()
+
+if(TL_BUILD_RAPIDJSON)
+  # Header-only, and the only REQUIRED dependency of the game that the leaf set
+  # was missing. conanfile.py pins rapidjson/cci.20211112, which is a
+  # conan-center snapshot of upstream master rather than a tagged release -
+  # RapidJSON has not cut one since v1.1.0 in 2016, and that release is too old
+  # to build cleanly with modern compilers. Pinned to a specific commit so this
+  # cannot drift silently.
+  ExternalProject_Add(rapidjson
+    GIT_REPOSITORY https://github.com/Tencent/rapidjson.git
+    GIT_TAG        ab1842a2dae061284c0a62dca1cc6d5e7e37e346
+    # Skip submodules. RapidJSON's are gtest and a benchmark suite, needed only
+    # by the tests we disable below - and "Failed to update submodules" aborts
+    # the clone outright, so this is not merely an optimisation.
+    GIT_SUBMODULES ""
+    GIT_SUBMODULES_RECURSE FALSE
+    CMAKE_ARGS     ${TL_COMMON_ARGS}
+                   -DRAPIDJSON_BUILD_DOC:BOOL=OFF
+                   -DRAPIDJSON_BUILD_EXAMPLES:BOOL=OFF
+                   -DRAPIDJSON_BUILD_TESTS:BOOL=OFF
+                   -DRAPIDJSON_BUILD_CXX11:BOOL=OFF
+                   -DRAPIDJSON_BUILD_CXX17:BOOL=ON
   )
 endif()
 

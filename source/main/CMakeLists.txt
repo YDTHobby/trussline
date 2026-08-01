@@ -400,6 +400,11 @@ target_include_directories(${BINNAME} PRIVATE
 
 if (WIN32)
     set(OS_LIBS "Ws2_32")
+elseif (ANDROID)
+    # Android is not "generic UNIX". There is no X11, librt was folded into
+    # libc long ago, and dlopen lives in libc too. What it does need is the
+    # NDK's own logging and native-window libraries.
+    set(OS_LIBS "log" "android")
 else ()
     #  include_directories(${GTK_INCLUDE_DIRS})
     set(OS_LIBS "X11 -l${CMAKE_DL_LIBS} -lrt")
@@ -410,10 +415,21 @@ target_link_libraries(${BINNAME} PRIVATE ${OS_LIBS} version_info)
 target_link_libraries(${BINNAME} PRIVATE
         Threads::Threads
         ${OGRE_LIBRARIES}
-        ois::ois
         fmt::fmt
-        MyGUI::MyGUI
         )
+
+# OIS is desktop-only and removed on Android (D-006) - see DependenciesConfig.
+if (ROR_USE_OIS)
+    target_link_libraries(${BINNAME} PRIVATE ois::ois)
+    target_compile_definitions(${BINNAME} PRIVATE USE_OIS)
+endif ()
+
+# MyGUI is REQUIRED on desktop but optional on Android while the touch-UI
+# replacement (Phase 5) is undecided.
+if (ROR_USE_MYGUI)
+    target_link_libraries(${BINNAME} PRIVATE MyGUI::MyGUI)
+    target_compile_definitions(${BINNAME} PRIVATE USE_MYGUI)
+endif ()
 target_include_directories(${BINNAME} PRIVATE ${OGRE_INCLUDE_DIRS} ${RapidJSON_INCLUDE_DIRS})
 if (TARGET MyGUI::OgrePlatform)
     target_link_libraries(${BINNAME} PRIVATE MyGUI::OgrePlatform)
