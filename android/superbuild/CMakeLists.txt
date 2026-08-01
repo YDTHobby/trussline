@@ -77,6 +77,22 @@ set(TL_COMMON_ARGS
   -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
   -DCMAKE_INSTALL_PREFIX:PATH=${TL_SUPERBUILD_OUT}
   -DCMAKE_PREFIX_PATH:PATH=${TL_SUPERBUILD_OUT}
+  # CMAKE_PREFIX_PATH alone is not enough when cross-compiling. The NDK
+  # toolchain sets CMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY so that find_package
+  # cannot accidentally pick up host libraries - correct, but it also means our
+  # own install prefix is invisible unless it is part of the find root. Without
+  # these two lines, every OGRE-coupled dependency fails with "Could not find a
+  # package configuration file provided by OGRE" even though OGREConfig.cmake
+  # is sitting right there in the prefix.
+  # All three modes, not just PACKAGE. Setting only PACKAGE gets far enough to
+  # locate OGREConfig.cmake and then fails differently: find_package(ZLIB)
+  # returns FALSE because find_library/find_path are still restricted to the
+  # sysroot, so ZLIB::ZLIB never exists and OGRE's exported targets cannot
+  # resolve it. BOTH means "search the find root AND the normal prefixes",
+  # which is what lets CMAKE_PREFIX_PATH above actually do its job.
+  -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE:STRING=BOTH
+  -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY:STRING=BOTH
+  -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE:STRING=BOTH
   -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
   -DBUILD_SHARED_LIBS:BOOL=OFF
 )
@@ -441,15 +457,33 @@ endif()
 # ---------------------------------------------------------------------------
 # OGRE-coupled plugins — must build AFTER ogre, and against the same version
 # ---------------------------------------------------------------------------
+#
+# These all need the OGREConfig dependency shim; see ogre-deps-shim.cmake for
+# why. Anything that calls find_package(OGRE) needs it, including the Trussline
+# app itself once § 2.2 starts cross-compiling the game.
+set(TL_OGRE_CONSUMER_ARGS
+  ${TL_COMMON_ARGS}
+  -DCMAKE_PROJECT_INCLUDE:FILEPATH=${CMAKE_CURRENT_SOURCE_DIR}/ogre-deps-shim.cmake
+)
 
 if(TL_BUILD_PAGEDGEO)
   ExternalProject_Add(pagedgeometry
+    # OGRECave's, NOT RigsOfRods'. The RoR fork's master is stale against
+    # OGRE 14 - it still switches on VET_COLOUR_ARGB and VET_COLOUR_ABGR as
+    # distinct values (OGRE 14 collapsed both to 30, so the switch is a
+    # duplicate-case error) and calls the removed Ogre::Log::getLogDetail.
+    #
+    # The desktop reference resolves ogre3d-pagedgeometry/2025.10, and unpacking
+    # that package shows it is built from OGRECave/ogre-pagedgeometry - its
+    # sources contain no VET_COLOUR references at all. Matching the reference
+    # here means matching the repository too, not just the version string.
+    #
     # TODO(fork): point at the Trussline fork once it exists.
-    GIT_REPOSITORY https://github.com/RigsOfRods/ogre-pagedgeometry.git
+    GIT_REPOSITORY https://github.com/OGRECave/ogre-pagedgeometry.git
     GIT_TAG        master
     GIT_SHALLOW    TRUE
     DEPENDS        ogre
-    CMAKE_ARGS     ${TL_COMMON_ARGS}
+    CMAKE_ARGS     ${TL_OGRE_CONSUMER_ARGS}
   )
 endif()
 
@@ -459,7 +493,7 @@ if(TL_BUILD_MYGUI)
     GIT_TAG        MyGUI3.4.3   # matches conanfile.py mygui/3.4.3 - 3.4.0 does NOT build against OGRE 14
     GIT_SHALLOW    TRUE
     DEPENDS        ogre
-    CMAKE_ARGS     ${TL_COMMON_ARGS}
+    CMAKE_ARGS     ${TL_OGRE_CONSUMER_ARGS}
                    -DMYGUI_RENDERSYSTEM:STRING=3   # Ogre platform
                    -DMYGUI_BUILD_DEMOS:BOOL=OFF
                    -DMYGUI_BUILD_TOOLS:BOOL=OFF
@@ -476,7 +510,7 @@ if(TL_BUILD_CAELUM)
     GIT_TAG        master
     GIT_SHALLOW    TRUE
     DEPENDS        ogre
-    CMAKE_ARGS     ${TL_COMMON_ARGS}
+    CMAKE_ARGS     ${TL_OGRE_CONSUMER_ARGS}
   )
 endif()
 
