@@ -555,6 +555,25 @@ if(TL_BUILD_OGRE)
                    -DOGRE_BUILD_COMPONENT_TERRAIN:BOOL=ON
                    -DOGRE_BUILD_COMPONENT_OVERLAY:BOOL=ON
                    -DOGRE_BUILD_COMPONENT_BITES:BOOL=OFF
+                   # Everything below is pinned OFF so the build is
+                   # deterministic rather than a function of what happens to be
+                   # findable on the machine.
+                   #
+                   # This is not hypothetical tidiness: the arm64 and x86_64
+                   # builds silently diverged. x86_64 picked up Bullet and SDL2
+                   # that arm64 had not, which then broke PagedGeometry and
+                   # MyGUI with "Could not find a package configuration file
+                   # provided by SDL2" - a failure in a *consumer*, caused by
+                   # what OGRE happened to auto-detect. Two ABIs of the same
+                   # pinned version must produce the same OGRE.
+                   -DOGRE_BUILD_DEPENDENCIES:BOOL=OFF
+                   -DOGRE_BUILD_COMPONENT_BULLET:BOOL=OFF
+                   -DOGRE_BUILD_COMPONENT_VOLUME:BOOL=OFF
+                   -DOGRE_BUILD_COMPONENT_PROPERTY:BOOL=OFF
+                   -DOGRE_BUILD_PLUGIN_ASSIMP:BOOL=OFF
+                   -DOGRE_BUILD_PLUGIN_DOT_SCENE:BOOL=OFF
+                   -DOGRE_BUILD_PLUGIN_BSP:BOOL=OFF
+                   -DOGRE_BUILD_PLUGIN_PCZ:BOOL=OFF
                    -DOGRE_BUILD_SAMPLES:BOOL=OFF
                    -DOGRE_BUILD_TOOLS:BOOL=OFF
                    -DOGRE_BUILD_TESTS:BOOL=OFF
