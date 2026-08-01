@@ -31,7 +31,19 @@
 #include "Terrain.h"
 #include "Terrn2FileFormat.h"
 #include "ShadowManager.h"
-#include "OgreTerrainPSSMMaterialGenerator.h"
+// R-19 RESOLVED: RoR's vendored fork of TerrainMaterialGeneratorA is gone.
+//
+// The fork existed to bolt PSSM cascades onto OGRE 1.x's terrain generator, and
+// generated its shaders from C++ strings with Cg and HLSL backends - its GLSL
+// and GLSL-ES helpers were never implemented, which is why terrain had no
+// working backend on Vulkan and why RISKS.md rated this the highest-risk item
+// in the Cg work.
+//
+// It is unnecessary as of OGRE 13.6: the stock TerrainMaterialGeneratorA
+// generates its shaders through the RTSS, so it is Cg-free and works on any
+// backend RTSS supports - including Vulkan, which Spike A proved on hardware.
+// Its SM2Profile also already exposes PSSM support directly.
+#include <Terrain/OgreTerrainMaterialGeneratorA.h>
 #include "OTCFileFormat.h"
 
 #include <OgreLight.h>
@@ -40,9 +52,14 @@
 using namespace Ogre;
 using namespace RoR;
 
-#define CUSTOM_MAT_PROFILE_NAME "Terrn2CustomMat"
-
 /// @author: http://www.ogre3d.org/forums/viewtopic.php?f=5&t=72455
+///
+/// Ported to OGRE 14: the Profile system this was built around is vestigial.
+/// TerrainMaterialGenerator::Profile is now an empty tag struct, there is no
+/// mProfiles list and no setActiveProfile(), and only generate() and
+/// generateForCompositeMap() remain pure virtual. So the nested Profile is
+/// flattened into the generator itself and the members it used to reach
+/// through getParent() are now just its own.
 class Terrn2CustomMaterial : public Ogre::TerrainMaterialGenerator
 {
 public:
@@ -50,8 +67,6 @@ public:
     Terrn2CustomMaterial(Ogre::String materialName, bool addNormalmap, bool cloneMaterial) 
       : m_material_name(materialName), m_add_normal_map(addNormalmap), m_clone_material(cloneMaterial)
     {
-        mProfiles.push_back(OGRE_NEW Profile(this, CUSTOM_MAT_PROFILE_NAME, "Renders RoR terrn2 with custom material"));
-        this->setActiveProfile(CUSTOM_MAT_PROFILE_NAME);
     }
 
     void setMaterialByName(const Ogre::String materialName)
@@ -60,34 +75,24 @@ public:
         this->_markChanged();
     };
 
-    class Profile : public Ogre::TerrainMaterialGenerator::Profile
+    bool               isVertexCompressionSupported () const override { return false; }
+    void               setLightmapEnabled           (bool set) override {}
+    Ogre::MaterialPtr  generate                     (const Ogre::Terrain* terrain) override;
+    Ogre::uint8        getMaxLayers                 (const Ogre::Terrain* terrain) const override { return 0; };
+    void               updateParams                 (const Ogre::MaterialPtr& mat, const Ogre::Terrain* terrain) override {};
+    void               updateParamsForCompositeMap  (const Ogre::MaterialPtr& mat, const Ogre::Terrain* terrain) override {};
+
+    Ogre::MaterialPtr generateForCompositeMap(const Ogre::Terrain* terrain) override
     {
-    public:
-        Profile(Ogre::TerrainMaterialGenerator* parent, const Ogre::String& name, const Ogre::String& desc)
-        : Ogre::TerrainMaterialGenerator::Profile(parent, name, desc)
-        {
-        };
-        ~Profile() override {};
+        return terrain->_getCompositeMapMaterial();
+    };
 
-        bool               isVertexCompressionSupported () const { return false; }
-        void               setLightmapEnabled           (bool set) /*override*/ {} // OGRE 1.8 doesn't have this method
-        Ogre::MaterialPtr  generate                     (const Ogre::Terrain* terrain) override;
-        Ogre::uint8        getMaxLayers                 (const Ogre::Terrain* terrain) const override { return 0; };
-        void               updateParams                 (const Ogre::MaterialPtr& mat, const Ogre::Terrain* terrain) override {};
-        void               updateParamsForCompositeMap  (const Ogre::MaterialPtr& mat, const Ogre::Terrain* terrain) override {};
-
-        Ogre::MaterialPtr generateForCompositeMap(const Ogre::Terrain* terrain) override
-        {
-            return terrain->_getCompositeMapMaterial();
-        };
-
-        void requestOptions(Ogre::Terrain* terrain) override
-        {
-            terrain->_setMorphRequired(false);
-            terrain->_setNormalMapRequired(true); // enable global normal map
-            terrain->_setLightMapRequired(false);
-            terrain->_setCompositeMapRequired(false);
-        };
+    void requestOptions(Ogre::Terrain* terrain) override
+    {
+        terrain->_setMorphRequired(false);
+        terrain->_setNormalMapRequired(true); // enable global normal map
+        terrain->_setLightMapRequired(false);
+        terrain->_setCompositeMapRequired(false);
     };
 
 protected:
@@ -96,7 +101,7 @@ protected:
     bool m_add_normal_map;
 };
 
-Ogre::MaterialPtr Terrn2CustomMaterial::Profile::generate(const Ogre::Terrain* terrain)
+Ogre::MaterialPtr Terrn2CustomMaterial::generate(const Ogre::Terrain* terrain)
 {
     const Ogre::String& matName = terrain->getMaterialName();
 
@@ -104,20 +109,18 @@ Ogre::MaterialPtr Terrn2CustomMaterial::Profile::generate(const Ogre::Terrain* t
     if (mat) 
         Ogre::MaterialManager::getSingleton().remove(matName);
 
-    Terrn2CustomMaterial* parent = static_cast<Terrn2CustomMaterial*>(this->getParent());
-
-    // Set Ogre material 
-    mat = Ogre::MaterialManager::getSingleton().getByName(parent->m_material_name);
+    // Set Ogre material
+    mat = Ogre::MaterialManager::getSingleton().getByName(m_material_name);
 
     // Clone material
-    if(parent->m_clone_material)
+    if(m_clone_material)
     {
         mat = mat->clone(matName);
-        parent->m_material_name = matName;
+        m_material_name = matName;
     }
 
     // Add normalmap
-    if(parent->m_add_normal_map)
+    if(m_add_normal_map)
     {
         // Get default pass
         Ogre::Pass *p = mat->getTechnique(0)->getPass(0);
@@ -435,7 +438,7 @@ void TerrainGeometryManager::configureTerrainDefaults()
     else
     {
         terrainOptions->setDefaultMaterialGenerator(
-            Ogre::TerrainMaterialGeneratorPtr(new Ogre::TerrainPSSMMaterialGenerator()));
+            Ogre::TerrainMaterialGeneratorPtr(new Ogre::TerrainMaterialGeneratorA()));
     }
     // Configure global
     terrainOptions->setMaxPixelError(m_spec->max_pixel_error);
@@ -461,10 +464,10 @@ void TerrainGeometryManager::configureTerrainDefaults()
     defaultimp.maxBatchSize = m_spec->batch_size_max;
 
     // optimizations
-    TerrainPSSMMaterialGenerator::SM2Profile* matProfile = nullptr;
+    Ogre::TerrainMaterialGeneratorA::SM2Profile* matProfile = nullptr;
     if (custom_mat.empty())
     {
-        matProfile = static_cast<TerrainPSSMMaterialGenerator::SM2Profile*>(terrainOptions->getDefaultMaterialGenerator()->getActiveProfile());
+        matProfile = static_cast<Ogre::TerrainMaterialGeneratorA::SM2Profile*>(terrainOptions->getDefaultMaterialGenerator()->getActiveProfile());
         if (matProfile)
         {
             matProfile->setLightmapEnabled(m_spec->lightmap_enabled);
@@ -480,8 +483,13 @@ void TerrainGeometryManager::configureTerrainDefaults()
                 matProfile->setLayerSpecularMappingEnabled(m_spec->spec_map_enabled);
             }
             matProfile->setLayerParallaxMappingEnabled(m_spec->parallax_enabled);
-            matProfile->setGlobalColourMapEnabled(m_spec->global_colormap_enabled);
-            matProfile->setReceiveDynamicShadowsDepth(m_spec->recv_dyn_shadows_depth);
+
+            // setGlobalColourMapEnabled and setReceiveDynamicShadowsDepth were
+            // fork-only knobs; the stock SM2Profile has neither. The global
+            // colour map is a per-Terrain property in OGRE 14
+            // (Terrain::setGlobalColourMapEnabled), and shadow depth is handled
+            // by ShadowManager via setReceiveDynamicShadowsPSSM.
+            // TODO(Phase 3): honour m_spec->global_colormap_enabled per-terrain.
 
             terrainManager->getShadowManager()->updateTerrainMaterial(matProfile);
         }

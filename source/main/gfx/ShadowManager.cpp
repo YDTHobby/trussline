@@ -1,4 +1,4 @@
-/*
+﻿/*
     This source file is part of Rigs of Rods
     Copyright 2005-2012 Pierre-Michel Ricordel
     Copyright 2007-2012 Thomas Fischer
@@ -162,12 +162,12 @@ void ShadowManager::updatePSSM()
     //Ugh what here?
 }
 
-void ShadowManager::updateTerrainMaterial(Ogre::TerrainPSSMMaterialGenerator::SM2Profile* matProfile)
+void ShadowManager::updateTerrainMaterial(Ogre::TerrainMaterialGeneratorA::SM2Profile* matProfile)
 {
     if (App::gfx_shadow_type->getEnum<GfxShadowType>() == GfxShadowType::PSSM)
     {
         Ogre::PSSMShadowCameraSetup* pssmSetup = static_cast<Ogre::PSSMShadowCameraSetup*>(PSSM_Shadows.mPSSMSetup.get());
-        matProfile->setReceiveDynamicShadowsDepth(true);
+        // setReceiveDynamicShadowsDepth was fork-only; stock SM2Profile has no such knob.
         matProfile->setReceiveDynamicShadowsLowLod(false);
         matProfile->setReceiveDynamicShadowsEnabled(true);
         matProfile->setReceiveDynamicShadowsPSSM(pssmSetup);

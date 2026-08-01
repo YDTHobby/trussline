@@ -1,4 +1,4 @@
-/*
+﻿/*
     This source file is part of Rigs of Rods
     Copyright 2005-2012 Pierre-Michel Ricordel
     Copyright 2007-2012 Thomas Fischer
@@ -31,7 +31,9 @@
 #include "Application.h"
 #include "Application.h"
 
-#include "OgreTerrainPSSMMaterialGenerator.h"
+// (was OgreTerrainPSSMMaterialGenerator.h - the vendored fork is gone; see the
+// note in TerrainGeometryManager.cpp. OgreTerrainMaterialGeneratorA.h above
+// supplies SM2Profile now.)
 
 namespace RoR {
 
@@ -59,7 +61,7 @@ public:
 
     void updatePSSM();
 
-    void updateTerrainMaterial(Ogre::TerrainPSSMMaterialGenerator::SM2Profile* matProfile);
+    void updateTerrainMaterial(Ogre::TerrainMaterialGeneratorA::SM2Profile* matProfile);
 
 protected:
 

@@ -41,3 +41,6 @@ tmp
 Stamp
 *.tar.gz
 *.zip
+# Out-of-tree CMake build dirs (OGRE 14 desktop reference build, Android superbuild)
+build-ogre14/
+build-android*/
