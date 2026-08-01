@@ -27,6 +27,12 @@
 #pragma once
 
 #include "ForwardDeclarations.h"
+// MSVC picked all of these up through the precompiled header; clang does not,
+// and the Android build has PCH off.
+#include "imgui/imgui.h"      // ImVec2, ImVec4
+#include <OgreColourValue.h>
+#include <OgreTimer.h>        // Ogre::Timer
+#include <OgreTexture.h>      // Ogre::TexturePtr
 
 namespace RoR {
 namespace GUI {

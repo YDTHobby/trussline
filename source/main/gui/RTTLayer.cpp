@@ -8,6 +8,9 @@
 #include "MyGUI_Gui.h"
 #include "MyGUI_LayerNode.h"
 
+#include "Application.h"   // ROR_ASSERT
+#include <fmt/format.h>
+
 using namespace RoR;
 
 using namespace MyGUI;

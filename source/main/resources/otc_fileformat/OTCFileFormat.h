@@ -30,6 +30,10 @@
 #include <list>
 #include <memory>
 
+// OTCDocumentPtr is a shared_ptr alias declared in ForwardDeclarations.h. MSVC
+// happened to see it transitively; clang does not.
+#include "ForwardDeclarations.h"
+
 namespace RoR {
 
 struct OTCLayer

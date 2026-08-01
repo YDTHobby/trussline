@@ -32,6 +32,8 @@
 #include "GenericFileFormat.h"
 #include "gui/GUIManager.h"
 #include "RTTLayer.h"
+
+#include <regex>   // std::regex / std::smatch - not transitively available under libc++
 #include "ScriptEngine.h"
 #include "Utils.h"
 

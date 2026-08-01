@@ -808,6 +808,13 @@ int main(int argc, char *argv[])
                     break;
                 }
 
+#ifdef USE_SOCKETW
+                // PeerOptionsRequest and Network are declared in Network.h, whose
+                // entire body is inside #ifdef USE_SOCKETW. These two handlers sat
+                // outside the guard and only compiled because desktop always has
+                // SocketW. A desktop build with ROR_USE_SOCKETW off fails the same
+                // way - this is a pre-existing conditional-compilation gap, not an
+                // Android-specific one.
                 case MSG_NET_ADD_PEEROPTIONS_REQUESTED:
                 {
                     PeerOptionsRequest* request = static_cast<PeerOptionsRequest*>(m.payload);
@@ -893,6 +900,7 @@ int main(int argc, char *argv[])
                     delete request;
                     break;
                 }
+#endif // USE_SOCKETW
 
                 case MSG_NET_DOWNLOAD_REPOIMAGE_SUCCESS:
                 case MSG_NET_DOWNLOAD_REPOIMAGE_FAILURE: // If failed there is no file on disk so placeholder will be set instead.

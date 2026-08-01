@@ -27,6 +27,16 @@
 #include "Application.h"
 #include "CmdKeyInertia.h"
 #include "Network.h"
+// RoRnet.h defines the wire protocol's data structures and depends on nothing
+// but BitFlags.h - no SocketW, no sockets. Include it directly rather than
+// relying on Network.h, whose entire body sits inside #ifdef USE_SOCKETW.
+//
+// Several declarations below use RoRnet:: types *outside* any guard (see
+// AddStreamMismatch, CheckNetworkStreamsOk and friends), so without SocketW the
+// header simply never arrived and this file failed 72 times over. That is a
+// latent bug rather than an Android one: a desktop build with ROR_USE_SOCKETW
+// off breaks in exactly the same way.
+#include "RoRnet.h"
 #include "RigDef_Prerequisites.h"
 #include "ScriptEvents.h"
 #include "SimData.h"
