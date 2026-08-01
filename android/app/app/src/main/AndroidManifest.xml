@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Vulkan is required, not optional: D-002/D-003 make it the only render
+         backend, and the Android OGRE build has no GL render system compiled in.
+         Declaring it required keeps the Play listing honest and stops the app
+         being offered to devices it cannot possibly run on. -->
+    <uses-feature android:name="android.hardware.vulkan.version"
+                  android:version="0x400003"
+                  android:required="true" />
+
+    <application
+        android:label="Trussline"
+        android:hasCode="false"
+        android:allowBackup="false"
+        android:extractNativeLibs="false">
+
+        <!-- GameActivity, not NativeActivity. The lib name must match the
+             CMake target: libRoR.so -> "RoR". -->
+        <activity
+            android:name="com.google.androidgamesdk.GameActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode"
+            android:screenOrientation="sensorLandscape"
+            android:launchMode="singleTask"
+            android:resizeableActivity="false">
+
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="RoR" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

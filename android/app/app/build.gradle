@@ -1,0 +1,97 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Where the superbuild installed the arm64 dependencies. Override with
+//   -PtrusslineDeps=<path>
+// or by setting trusslineDeps in gradle.properties.
+def depsRoot = project.findProperty('trusslineDeps')
+        ?: "${rootDir}/../superbuild/build/out"
+
+// The game's CMake tree lives at the repository root, not under android/.
+def truss1ineRoot = "${rootDir}/../.."
+
+android {
+    namespace 'org.trussline.game'
+    compileSdk 35
+    ndkVersion '27.3.13750724'   // pinned; matches the superbuild (D-014)
+
+    defaultConfig {
+        applicationId 'org.trussline.game'
+        // API 26 matches the superbuild's ANDROID_PLATFORM. D-003 prefers 29+,
+        // and raising this is a decision about the supported device floor
+        // rather than a build setting - keep the two in step deliberately.
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1-dev'
+
+        ndk {
+            // arm64-v8a is the only SHIPPING ABI (D-003). x86_64 is allowed for
+            // the emulator but is never a release artifact - see the superbuild's
+            // matching warning.
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                // CMAKE_PREFIX_PATH alone is not enough when cross-compiling:
+                // android.toolchain.cmake sets CMAKE_FIND_ROOT_PATH_MODE_* to
+                // ONLY so find_package cannot pick up host libraries, which
+                // also hides our own install prefix. All three modes need BOTH.
+                // (Same reasoning as android/superbuild/CMakeLists.txt.)
+                arguments '-DCMAKE_PREFIX_PATH=' + depsRoot,
+                          '-DCMAKE_FIND_ROOT_PATH=' + depsRoot,
+                          '-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH',
+                          '-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH',
+                          '-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH',
+                          // PCH off: the Android build does not use it, and it
+                          // hid a pile of missing includes on desktop.
+                          '-DROR_USE_PCH=OFF',
+                          '-DANDROID_STL=c++_shared'
+                targets 'RoR'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("${truss1ineRoot}/CMakeLists.txt")
+            version '3.22.1+'
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            jniDebuggable true
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug   // dev only; real signing is Phase 9
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            // Keep the .so uncompressed and page-aligned so the loader can mmap
+            // it directly. Matters for a library this size.
+            useLegacyPackaging false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // GameActivity from the Android Game Development Kit, delivered as a Prefab
+    // static library. This is what ROADMAP 2.3 specifies over the older
+    // NativeActivity/native_app_glue path Spike A used: it owns the activity
+    // lifecycle properly and, more importantly for Phase 5, it is the supported
+    // route to text input and the Game Controller library.
+    implementation 'androidx.games:games-activity:3.0.5'
+}

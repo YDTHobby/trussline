@@ -279,7 +279,21 @@ endif ()
 #  EXECUTABLE TARGET
 ####################################################################################################
 set(BINNAME "RoR")
-add_executable(${BINNAME} ${SOURCE_FILES})
+
+if (ANDROID)
+    # Android has no place for an executable. The OS launches an Activity in a
+    # Java/Kotlin process and that process dlopen()s our native code, so the
+    # game must be a shared library - libRoR.so - with a GameActivity entry
+    # point rather than a main().
+    #
+    # main() itself is kept: it is still the real startup path, and the Android
+    # entry point in system/AndroidMain.cpp calls straight into it. Keeping one
+    # startup sequence for both platforms is the whole point of the reference
+    # build; forking it would quietly let the two drift.
+    add_library(${BINNAME} SHARED ${SOURCE_FILES})
+else ()
+    add_executable(${BINNAME} ${SOURCE_FILES})
+endif ()
 
 if (WIN32)
     set_target_properties(${BINNAME} PROPERTIES WIN32_EXECUTABLE YES)
@@ -443,7 +457,26 @@ if (ANDROID)
     # code compiles, the library is never built, and this supplies exactly the
     # symbols the linker still wants - loudly, so a build that silently accepts
     # no input is impossible to mistake for a working one.
-    target_sources(${BINNAME} PRIVATE system/OISStub_Android.cpp)
+    target_sources(${BINNAME} PRIVATE
+            system/OISStub_Android.cpp
+            system/AndroidMain.cpp)
+
+    # GameActivity, delivered as a Prefab package by the games-activity AAR.
+    # Only available when Gradle drives the build, since Gradle is what unpacks
+    # the AAR - a bare CMake configure (which is how the tree is developed and
+    # tested) has no AAR to unpack. Degrade rather than fail, so the plain
+    # cmake path keeps working for compile/link verification.
+    find_package(game-activity QUIET CONFIG)
+    if (TARGET game-activity::game-activity_static)
+        target_link_libraries(${BINNAME} PRIVATE game-activity::game-activity_static)
+        target_compile_definitions(${BINNAME} PRIVATE ROR_HAVE_GAME_ACTIVITY)
+        message(STATUS "GameActivity found - Android entry point enabled")
+    else ()
+        message(STATUS
+                "GameActivity NOT found (expected outside a Gradle build). "
+                "AndroidMain.cpp will be compiled out; the library still links "
+                "but has no entry point and cannot be packaged into an APK.")
+    endif ()
 
     if (NOT TARGET cpufeatures)
         add_library(cpufeatures STATIC

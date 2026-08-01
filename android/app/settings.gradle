@@ -1,0 +1,22 @@
+// Trussline Android app shell.
+//
+// Deliberately separate from android/spike-a/, which stays as the recorded Gate 1
+// evidence and must not be edited to keep this working.
+
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "Trussline"
+include ':app'
