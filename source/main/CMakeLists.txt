@@ -475,7 +475,22 @@ if (ANDROID)
     # cmake path keeps working for compile/link verification.
     find_package(game-activity QUIET CONFIG)
     if (TARGET game-activity::game-activity_static)
-        target_link_libraries(${BINNAME} PRIVATE game-activity::game-activity_static)
+        # --whole-archive is mandatory here, not an optimisation choice.
+        #
+        # GameActivity's Java class reaches the native side through JNI methods
+        # (Java_com_google_androidgamesdk_GameActivity_*) that *our* code never
+        # calls. A static archive only contributes the objects something
+        # references, so without this the linker discards every one of them:
+        # libRoR.so exports android_main and none of the JNI entry points, and
+        # the app dies at startup with UnsatisfiedLinkError.
+        #
+        # Verified by checking the exported symbols with llvm-nm rather than by
+        # assuming - that failure only shows up on a device, and we have none
+        # to test on.
+        target_link_libraries(${BINNAME} PRIVATE
+                -Wl,--whole-archive
+                game-activity::game-activity_static
+                -Wl,--no-whole-archive)
         target_compile_definitions(${BINNAME} PRIVATE ROR_HAVE_GAME_ACTIVITY)
         message(STATUS "GameActivity found - Android entry point enabled")
     else ()

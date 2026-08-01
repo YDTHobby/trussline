@@ -27,12 +27,16 @@
 /// compared against it, and a forked startup path would let the two drift in
 /// exactly the place that is hardest to debug.
 
-#if defined(__ANDROID__) && defined(ROR_HAVE_GAME_ACTIVITY)
+#ifdef __ANDROID__
 
 #include "AndroidMain.h"
 
 #include <android/log.h>
-#include <game-activity/native_app_glue/android_native_app_glue.h>
+#include <android/native_window.h>
+
+#ifdef ROR_HAVE_GAME_ACTIVITY
+#    include <game-activity/native_app_glue/android_native_app_glue.h>
+#endif
 
 #include <cstdio>
 #include <thread>
@@ -42,9 +46,14 @@ extern "C" int main(int argc, char* argv[]);
 
 namespace {
 
+ANativeWindow* g_native_window = nullptr;
+
+#ifdef ROR_HAVE_GAME_ACTIVITY
 android_app* g_app = nullptr;
 bool         g_window_ready = false;
+#endif
 
+#ifdef ROR_HAVE_GAME_ACTIVITY
 void HandleAppCmd(android_app* app, int32_t cmd)
 {
     switch (cmd)
@@ -54,6 +63,7 @@ void HandleAppCmd(android_app* app, int32_t cmd)
         // OGRE's Vulkan RenderSystem builds its surface from it
         // (VkAndroidSurfaceCreateInfoKHR over ANativeWindow*), so nothing
         // graphical may happen before this point.
+        g_native_window = app->window;
         g_window_ready = (app->window != nullptr);
         __android_log_print(ANDROID_LOG_INFO, "Trussline",
                             "APP_CMD_INIT_WINDOW (window=%p)", (void*)app->window);
@@ -64,6 +74,7 @@ void HandleAppCmd(android_app* app, int32_t cmd)
         // the next INIT_WINDOW. Until that is wired up, a pause/resume cycle
         // will not survive - which is precisely one of Phase 2.3's exit
         // criteria, so this must not be forgotten.
+        g_native_window = nullptr;
         g_window_ready = false;
         __android_log_print(ANDROID_LOG_WARN, "Trussline",
                             "APP_CMD_TERM_WINDOW - surface teardown not implemented yet");
@@ -97,6 +108,7 @@ void PumpEvents(int timeout_ms)
         timeout_ms = 0; // drain the rest without blocking again
     }
 }
+#endif // ROR_HAVE_GAME_ACTIVITY
 
 } // namespace
 
@@ -136,24 +148,37 @@ void AndroidRedirectStdioToLogcat()
 
 ANativeWindow* AndroidGetNativeWindow()
 {
-    return (g_app != nullptr) ? g_app->window : nullptr;
+    // Tracked separately from android_app so this stays available even in a
+    // build without GameActivity - AppContext needs it to create the render
+    // window, and gating it on the entry point would be a link error in a
+    // configuration that is otherwise perfectly buildable.
+    return g_native_window;
 }
 
 android_app* AndroidGetApp()
 {
+#ifdef ROR_HAVE_GAME_ACTIVITY
     return g_app;
+#else
+    return nullptr;
+#endif
 }
 
 void AndroidPumpEvents(int timeout_ms)
 {
+#ifdef ROR_HAVE_GAME_ACTIVITY
     if (g_app != nullptr)
     {
         PumpEvents(timeout_ms);
     }
+#else
+    (void)timeout_ms;
+#endif
 }
 
 } // namespace RoR
 
+#ifdef ROR_HAVE_GAME_ACTIVITY
 extern "C" void android_main(android_app* app)
 {
     g_app = app;
@@ -188,5 +213,6 @@ extern "C" void android_main(android_app* app)
 
     __android_log_print(ANDROID_LOG_INFO, "Trussline", "main() returned %d", rc);
 }
+#endif // ROR_HAVE_GAME_ACTIVITY
 
 #endif // __ANDROID__

@@ -40,8 +40,13 @@ android {
                 // ONLY so find_package cannot pick up host libraries, which
                 // also hides our own install prefix. All three modes need BOTH.
                 // (Same reasoning as android/superbuild/CMakeLists.txt.)
+                // Note there is deliberately NO -DCMAKE_FIND_ROOT_PATH here.
+                // AGP appends the Prefab package directories to that variable,
+                // so setting it would silently clobber them and GameActivity
+                // would never be found. MODE=BOTH is what makes
+                // CMAKE_PREFIX_PATH work under the NDK toolchain anyway, so the
+                // override buys nothing and costs Prefab.
                 arguments '-DCMAKE_PREFIX_PATH=' + depsRoot,
-                          '-DCMAKE_FIND_ROOT_PATH=' + depsRoot,
                           '-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH',
                           '-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH',
                           '-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH',
@@ -52,6 +57,15 @@ android {
                 targets 'RoR'
             }
         }
+    }
+
+    // Prefab is how the games-activity AAR hands GameActivity's native static
+    // library and headers to CMake. It needs enabling HERE as well as
+    // android.prefab=true in gradle.properties - the property alone does not
+    // turn it on for the native build, and the symptom is silent: CMake simply
+    // never finds game-activity and the library builds with no entry point.
+    buildFeatures {
+        prefab true
     }
 
     externalNativeBuild {
