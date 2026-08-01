@@ -12,8 +12,13 @@
 #   cmake -S . -B build -G Ninja -DANDROID_NDK=/path/to/ndk
 #   cmake --build build --parallel
 #
-# TODO(fork): every version pin below is marked TODO — fill from the fork's
-# conanfile.py once the OGRE 14.x upgrade (ROADMAP § 2.0) settles the versions.
+# Version pins: taken from the **green desktop reference build** (2026-07-31), not
+# from upstream's latest. That is deliberate. The entire point of ROADMAP § 2.0 was
+# to produce a reference whose behaviour Android results are compared against, and
+# that comparison is worthless if the two builds resolve different dependency
+# versions. Where Android has to differ, the difference is called out inline.
+#
+# Cross-check with `conanfile.py` whenever either side moves.
 
 cmake_minimum_required(VERSION 3.24)
 project(trussline-android-deps LANGUAGES NONE)
@@ -97,6 +102,32 @@ option(TL_BUILD_PAGEDGEO    "Build PagedGeometry fork"        ON)
 option(TL_BUILD_MYGUI       "Build MyGUI fork (replaced in Phase 5)"  OFF)
 option(TL_BUILD_CAELUM      "Build Caelum fork (replaced in Phase 6)" OFF)
 
+# ExternalProject_Add's DEPENDS takes plain target names and is evaluated at
+# configure time. It does NOT understand generator expressions - passing
+# $<$<BOOL:${TL_BUILD_ZLIB}>:zlib> makes CMake look for a target literally
+# named "$<$<BOOL:ON>:zlib>" and fail. Build the dependency lists as ordinary
+# CMake lists instead.
+set(TL_DEP_ZLIB     "")
+set(TL_DEP_ZZIPLIB  "")
+set(TL_DEP_FREETYPE "")
+set(TL_DEP_LIBPNG   "")
+set(TL_DEP_SHADERC  "")
+if(TL_BUILD_ZLIB)
+  set(TL_DEP_ZLIB zlib)
+endif()
+if(TL_BUILD_ZZIPLIB)
+  set(TL_DEP_ZZIPLIB zziplib)
+endif()
+if(TL_BUILD_FREETYPE)
+  set(TL_DEP_FREETYPE freetype)
+endif()
+if(TL_BUILD_LIBPNG)
+  set(TL_DEP_LIBPNG libpng)
+endif()
+if(TL_BUILD_SHADERC)
+  set(TL_DEP_SHADERC shaderc)
+endif()
+
 # ---------------------------------------------------------------------------
 # Leaf libraries — no OGRE coupling, safe to build first and in any order
 # ---------------------------------------------------------------------------
@@ -104,7 +135,7 @@ option(TL_BUILD_CAELUM      "Build Caelum fork (replaced in Phase 6)" OFF)
 if(TL_BUILD_ZLIB)
   ExternalProject_Add(zlib
     GIT_REPOSITORY https://github.com/madler/zlib.git
-    GIT_TAG        v1.3.1   # TODO(fork): match conanfile.py pin
+    GIT_TAG        v1.3.2   # matches conanfile.py zlib/1.3.2
     GIT_SHALLOW    TRUE
     CMAKE_ARGS     ${TL_COMMON_ARGS}
   )
@@ -113,23 +144,54 @@ endif()
 if(TL_BUILD_ZZIPLIB)
   ExternalProject_Add(zziplib
     GIT_REPOSITORY https://github.com/gdraheim/zziplib.git
-    GIT_TAG        v0.13.78  # TODO(fork): upstream pins a custom recipe — verify
+    GIT_TAG        v0.13.78  # matches conanfile.py zziplib/0.13.78
     GIT_SHALLOW    TRUE
-    DEPENDS        $<$<BOOL:${TL_BUILD_ZLIB}>:zlib>
+    DEPENDS        ${TL_DEP_ZLIB}
     CMAKE_ARGS     ${TL_COMMON_ARGS}
                    -DZZIPTEST:BOOL=OFF
                    -DZZIPSDL:BOOL=OFF
   )
 endif()
 
+if(TL_BUILD_LIBPNG)
+  ExternalProject_Add(libpng
+    GIT_REPOSITORY https://github.com/pnggroup/libpng.git
+    GIT_TAG        v1.6.58   # matches conanfile.py libpng/1.6.58
+    GIT_SHALLOW    TRUE
+    DEPENDS        ${TL_DEP_ZLIB}
+    CMAKE_ARGS     ${TL_COMMON_ARGS}
+                   -DPNG_SHARED:BOOL=OFF
+                   -DPNG_TESTS:BOOL=OFF
+                   -DPNG_TOOLS:BOOL=OFF
+  )
+endif()
+
+if(TL_BUILD_FREETYPE)
+  # Required by OGRE's Overlay component for font rendering. Note this is one of
+  # the few pins NOT fixed by the desktop reference - freetype arrives there as a
+  # transitive Conan dependency of OGRE rather than an explicit require, so there
+  # is no desktop version to match. Pinned to a recent stable release instead.
+  ExternalProject_Add(freetype
+    GIT_REPOSITORY https://github.com/freetype/freetype.git
+    GIT_TAG        VER-2-13-3
+    GIT_SHALLOW    TRUE
+    DEPENDS        ${TL_DEP_ZLIB} ${TL_DEP_LIBPNG}
+    CMAKE_ARGS     ${TL_COMMON_ARGS}
+                   -DFT_DISABLE_HARFBUZZ:BOOL=ON
+                   -DFT_DISABLE_BROTLI:BOOL=ON
+                   -DFT_DISABLE_BZIP2:BOOL=ON
+  )
+endif()
+
+
 if(TL_BUILD_CURL)
   # Android has first-class curl support. Use the NDK's system TLS rather than
   # dragging in OpenSSL unless something specifically needs it.
   ExternalProject_Add(curl
     GIT_REPOSITORY https://github.com/curl/curl.git
-    GIT_TAG        curl-8_11_0   # TODO(fork): match conanfile.py pin
+    GIT_TAG        curl-8_2_1   # matches conanfile.py libcurl/8.2.1 - deliberately not latest
     GIT_SHALLOW    TRUE
-    DEPENDS        $<$<BOOL:${TL_BUILD_ZLIB}>:zlib>
+    DEPENDS        ${TL_DEP_ZLIB}
     CMAKE_ARGS     ${TL_COMMON_ARGS}
                    -DBUILD_CURL_EXE:BOOL=OFF
                    -DCURL_USE_LIBPSL:BOOL=OFF
@@ -141,7 +203,7 @@ if(TL_BUILD_OPENAL)
   # An Oboe/AAudio sink is wired in Phase 4.2 (D-005) — not here.
   ExternalProject_Add(openal-soft
     GIT_REPOSITORY https://github.com/kcat/openal-soft.git
-    GIT_TAG        1.24.2   # TODO(fork): match conanfile.py pin (1.24.3 upstream)
+    GIT_TAG        1.24.3   # matches conanfile.py openal-soft/1.24.3
     GIT_SHALLOW    TRUE
     CMAKE_ARGS     ${TL_COMMON_ARGS}
                    -DALSOFT_EXAMPLES:BOOL=OFF
@@ -154,8 +216,8 @@ if(TL_BUILD_ANGELSCRIPT)
   # Portable interpreted bytecode — no x86 JIT dependency, compiles clean for ARM.
   # Sandboxing is the real work, and it happens in Phase 8, not here.
   ExternalProject_Add(angelscript
-    URL            https://www.angelcode.com/angelscript/sdk/files/angelscript_2.36.1.zip
-    # TODO(fork): match conanfile.py pin (2.35.1 upstream); verify URL + hash
+    URL            https://www.angelcode.com/angelscript/sdk/files/angelscript_2.35.1.zip
+    # matches conanfile.py angelscript/2.35.1
     SOURCE_SUBDIR  angelscript/projects/cmake
     CMAKE_ARGS     ${TL_COMMON_ARGS}
   )
@@ -164,9 +226,64 @@ endif()
 if(TL_BUILD_FMT)
   ExternalProject_Add(fmt
     GIT_REPOSITORY https://github.com/fmtlib/fmt.git
-    GIT_TAG        11.0.2   # TODO(fork): match conanfile.py pin (12.1.0 upstream)
+    GIT_TAG        12.1.0   # matches conanfile.py fmt/12.1.0
     GIT_SHALLOW    TRUE
     CMAKE_ARGS     ${TL_COMMON_ARGS} -DFMT_TEST:BOOL=OFF
+  )
+endif()
+
+# ---------------------------------------------------------------------------
+# shaderc / glslang — required by OGRE's GLSLang plugin, which is required by
+# Vulkan. Not optional, and easy to miss.
+# ---------------------------------------------------------------------------
+#
+# Vulkan consumes SPIR-V, not GLSL. RTSS emits GLSL, so something must compile
+# it, and that something is Plugin_GLSLangProgramManager. Without it RTSS dies
+# with "No program writer for language null" (Spike A, milestone 4).
+#
+# OGRE defaults OGRE_BUILD_PLUGIN_GLSLANG to the value of
+# OGRE_BUILD_RENDERSYSTEM_VULKAN, and its own comment admits it has "no way to
+# determine whether glslang is present" - so with Vulkan on it will simply try
+# to build the plugin and fail if shaderc is missing. Supply it first.
+#
+# NDK 27 ships shaderc *sources* but no prebuilt libraries; older NDKs shipped
+# the libs. It builds with ndk-build rather than CMake, hence the custom step.
+# Link its transitive set explicitly when consuming it - libshaderc alone is
+# not enough (libshaderc_util, libglslang, libSPIRV, libSPIRV-Tools-opt,
+# libSPIRV-Tools, libOSDependent, libOGLCompiler, libHLSL).
+option(TL_BUILD_SHADERC "Build shaderc from the NDK sources (needed for Vulkan)" ON)
+
+if(TL_BUILD_SHADERC)
+  set(TL_SHADERC_SRC "${ANDROID_NDK}/sources/third_party/shaderc")
+  if(NOT EXISTS "${TL_SHADERC_SRC}")
+    message(FATAL_ERROR
+      "shaderc sources not found at:\n  ${TL_SHADERC_SRC}\n"
+      "OGRE's GLSLang plugin cannot build without them, and Vulkan cannot run "
+      "without that plugin. Check the NDK installation, or set "
+      "-DTL_BUILD_SHADERC=OFF only if you are supplying shaderc yourself.")
+  endif()
+
+  if(CMAKE_HOST_WIN32)
+    set(TL_NDK_BUILD "${ANDROID_NDK}/ndk-build.cmd")
+  else()
+    set(TL_NDK_BUILD "${ANDROID_NDK}/ndk-build")
+  endif()
+
+  ExternalProject_Add(shaderc
+    DOWNLOAD_COMMAND  ""
+    CONFIGURE_COMMAND ""
+    BUILD_IN_SOURCE   TRUE
+    SOURCE_DIR        "${TL_SHADERC_SRC}"
+    BUILD_COMMAND     "${TL_NDK_BUILD}"
+                      NDK_PROJECT_PATH=null
+                      APP_BUILD_SCRIPT=${TL_SHADERC_SRC}/Android.mk
+                      APP_STL=c++_shared
+                      APP_ABI=${TL_ANDROID_ABI}
+                      APP_PLATFORM=android-${TL_ANDROID_API}
+                      NDK_LIBS_OUT=${TL_SUPERBUILD_OUT}/shaderc/libs
+                      NDK_OUT=${CMAKE_BINARY_DIR}/shaderc-obj
+                      libshaderc_combined
+    INSTALL_COMMAND   ""
   )
 endif()
 
@@ -180,15 +297,24 @@ if(TL_BUILD_OGRE)
   # is separate work in Phase 3.2.
   ExternalProject_Add(ogre
     GIT_REPOSITORY https://github.com/OGRECave/ogre.git
-    GIT_TAG        v14.3.4   # TODO(fork): pin the version § 2.0 settles on
+    GIT_TAG        v14.5.2   # SETTLED by § 2.0 - the version the desktop reference runs on
     GIT_SHALLOW    TRUE
-    DEPENDS        $<$<BOOL:${TL_BUILD_ZZIPLIB}>:zziplib>
-                   $<$<BOOL:${TL_BUILD_FREETYPE}>:freetype>
+    DEPENDS        ${TL_DEP_ZZIPLIB} ${TL_DEP_FREETYPE} ${TL_DEP_SHADERC}
     CMAKE_ARGS     ${TL_COMMON_ARGS}
                    -DOGRE_BUILD_RENDERSYSTEM_VULKAN:BOOL=ON
                    -DOGRE_BUILD_RENDERSYSTEM_GLES2:BOOL=OFF
                    -DOGRE_BUILD_RENDERSYSTEM_GL:BOOL=OFF
                    -DOGRE_BUILD_RENDERSYSTEM_GL3PLUS:BOOL=OFF
+                   # GLSL -> SPIR-V. Vulkan is unusable without it; stated
+                   # explicitly rather than inherited from the Vulkan default,
+                   # because the failure mode is a confusing RTSS error rather
+                   # than a missing-plugin one.
+                   -DOGRE_BUILD_PLUGIN_GLSLANG:BOOL=ON
+                   # Cg must never be built for Android. It does not exist on
+                   # ARM, and it is a GPLv3 compatibility violation besides
+                   # (LEGAL.md, AGENTS.md constraint 3). Verified 2026-07-31
+                   # that the game runs with Cg entirely absent (V-17).
+                   -DOGRE_BUILD_PLUGIN_CG:BOOL=OFF
                    -DOGRE_BUILD_COMPONENT_RTSHADERSYSTEM:BOOL=ON
                    -DOGRE_BUILD_COMPONENT_TERRAIN:BOOL=ON
                    -DOGRE_BUILD_COMPONENT_OVERLAY:BOOL=ON
@@ -200,6 +326,27 @@ if(TL_BUILD_OGRE)
                    -DOGRE_RESOURCEMANAGER_STRICT:STRING=0
   )
 endif()
+
+# ---------------------------------------------------------------------------
+# OGRE's own media — must be packaged into the APK, not just built
+# ---------------------------------------------------------------------------
+#
+# Discovered the hard way in § 2.0 (R-22). OGRE 14 no longer builds these in
+# C++; it loads them from script and, in at least one case, dereferences the
+# result **without a null check** - a missing Ogre/TextureShadowCaster is an
+# access violation inside setShadowTechnique, not an error message.
+#
+# Three directories from the OGRE install tree have to reach the device:
+#   Media/Main        - Shadow.material, OgreUnifiedShader.h (RTSS shaders
+#                       #include it), shadow extrusion programs
+#   Media/Terrain     - TerrainTransforms.glsl, TerrainSurface.glsl; the stock
+#                       terrain generator fails without them
+#   Media/RTShaderLib - the RTSS shader library, ~20 files incl.
+#                       SGXLib_IntegratedPSSM.glsl
+#
+# On desktop these ship as resources/ogre_media/ and resources/rtshader/. The
+# Android asset-delivery seam (ROADMAP § 3.1) must carry the same set, and it
+# must be re-vendored whenever the OGRE pin above moves.
 
 # ---------------------------------------------------------------------------
 # OGRE-coupled plugins — must build AFTER ogre, and against the same version
@@ -219,7 +366,7 @@ endif()
 if(TL_BUILD_MYGUI)
   ExternalProject_Add(mygui
     GIT_REPOSITORY https://github.com/MyGUI/mygui.git
-    GIT_TAG        MyGUI3.4.3   # TODO(fork): match conanfile.py pin (3.4.0 upstream)
+    GIT_TAG        MyGUI3.4.3   # matches conanfile.py mygui/3.4.3 - 3.4.0 does NOT build against OGRE 14
     GIT_SHALLOW    TRUE
     DEPENDS        ogre
     CMAKE_ARGS     ${TL_COMMON_ARGS}
