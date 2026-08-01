@@ -123,6 +123,7 @@ option(TL_BUILD_OPENAL      "Build OpenAL Soft"               ON)
 option(TL_BUILD_ANGELSCRIPT "Build AngelScript"               ON)
 option(TL_BUILD_FMT         "Build fmt"                       ON)
 option(TL_BUILD_RAPIDJSON   "Install RapidJSON (header-only)" ON)
+option(TL_BUILD_OIS_HEADERS "Install OIS headers only (no impl - see D-006)" ON)
 option(TL_BUILD_OGRE        "Build OGRE 14.x (Vulkan)"        ON)
 option(TL_BUILD_PAGEDGEO    "Build PagedGeometry fork"        ON)
 # Replacement-bound — see the stub-first policy in ROADMAP § 2.1.
@@ -301,6 +302,46 @@ if(TL_BUILD_ANGELSCRIPT)
     # matches conanfile.py angelscript/2.35.1
     SOURCE_SUBDIR  angelscript/projects/cmake
     CMAKE_ARGS     ${TL_COMMON_ARGS}
+  )
+endif()
+
+if(TL_BUILD_OIS_HEADERS)
+  # HEADERS ONLY. OIS has no Android backend and never will - D-006 removes it,
+  # with input coming from GameActivity and the Game Controller library instead.
+  #
+  # But RoR's shared code is written against OIS *types*: 152 distinct KC_
+  # keycodes across 25 files, because input.map bindings are parsed by name onto
+  # that enum. Reproducing that by hand is 150-odd lines of magic numbers that
+  # would silently diverge from the desktop build the first time anyone touched
+  # them - and a keycode that maps to the wrong key is exactly the sort of bug
+  # nobody finds by reading.
+  #
+  # So install the genuine headers and none of the implementation. They are pure
+  # declarations with no platform code; the platform-specific parts live in
+  # src/, which is not built here. OIS is zlib-licensed, which is GPLv3
+  # compatible (see LEGAL.md).
+  #
+  # This satisfies the compiler, not the linker. Anything that actually calls
+  # into OIS still has to be routed through the input abstraction - that is the
+  # remaining ROADMAP 2.2 item, and it should stay visible as a link error
+  # rather than being papered over with a stub that pretends input works.
+  set(TL_OIS_VERSION 1.5.1)
+  ExternalProject_Add(ois-headers
+    GIT_REPOSITORY https://github.com/wgois/OIS.git
+    GIT_TAG        v${TL_OIS_VERSION}
+    GIT_SHALLOW    TRUE
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND     ""
+    INSTALL_COMMAND   ${CMAKE_COMMAND} -E copy_directory
+                      <SOURCE_DIR>/includes ${TL_SUPERBUILD_OUT}/include/OIS
+              # OIS ships OISPrereqs.h.in, not OISPrereqs.h - its own CMake
+              # expands the template. Since we never run that CMake, generate it
+              # here; otherwise every OIS header fails on a missing include.
+              COMMAND ${CMAKE_COMMAND}
+                      -DTL_OIS_IN=<SOURCE_DIR>/includes/OISPrereqs.h.in
+                      -DTL_OIS_OUT=${TL_SUPERBUILD_OUT}/include/OIS/OISPrereqs.h
+                      -DTL_OIS_VERSION=${TL_OIS_VERSION}
+                      -P ${CMAKE_CURRENT_SOURCE_DIR}/ois-prereqs.cmake
   )
 endif()
 

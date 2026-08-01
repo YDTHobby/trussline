@@ -51,6 +51,26 @@ find_package(OGRE 14 REQUIRED COMPONENTS ${ROR_OGRE_COMPONENTS})
 # from demanding a library that will never exist for the target.
 if(ANDROID)
     set(ROR_USE_OIS OFF)
+
+    # Headers only, deliberately. RoR's shared code is written against OIS
+    # *types* - 152 distinct KC_ keycodes across 25 files, because input.map
+    # bindings are parsed by name onto that enum - so the declarations have to
+    # exist for the code to compile even though the library never will. The
+    # superbuild installs them (see its ois-headers target) without any of the
+    # platform implementation.
+    #
+    # Nothing links against OIS here. Calls into it must be routed through the
+    # input abstraction instead, and until that exists they should surface as
+    # link errors rather than be hidden behind a stub that pretends input works.
+    find_path(ROR_OIS_INCLUDE_DIR NAMES OIS.h PATH_SUFFIXES OIS)
+    if(ROR_OIS_INCLUDE_DIR)
+        message(STATUS "OIS headers (no implementation): ${ROR_OIS_INCLUDE_DIR}")
+    else()
+        message(FATAL_ERROR
+            "OIS headers not found. The Android build needs the declarations even "
+            "though it never links the library - build the superbuild's "
+            "'ois-headers' target, or pass -DROR_OIS_INCLUDE_DIR=<dir>.")
+    endif()
 else()
     find_package(OIS REQUIRED)
     set(ROR_USE_OIS ON)

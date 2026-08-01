@@ -419,9 +419,13 @@ target_link_libraries(${BINNAME} PRIVATE
         )
 
 # OIS is desktop-only and removed on Android (D-006) - see DependenciesConfig.
+# On Android we take the headers and nothing else: the types are needed to
+# compile, the library is never linked.
 if (ROR_USE_OIS)
     target_link_libraries(${BINNAME} PRIVATE ois::ois)
     target_compile_definitions(${BINNAME} PRIVATE USE_OIS)
+else ()
+    target_include_directories(${BINNAME} PRIVATE ${ROR_OIS_INCLUDE_DIR})
 endif ()
 
 # MyGUI is REQUIRED on desktop but optional on Android while the touch-UI
