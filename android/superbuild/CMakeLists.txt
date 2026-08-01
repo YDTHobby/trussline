@@ -333,6 +333,26 @@ if(TL_BUILD_SHADERC)
     set(TL_NDK_BUILD "${ANDROID_NDK}/ndk-build")
   endif()
 
+  # Build target is `libshaderc`, NOT `libshaderc_combined`.
+  #
+  # libshaderc_combined merges the static libraries with an llvm-ar MRI script
+  # that Android.mk generates via:
+  #     @echo "create libshaderc_combined.a" > $(1)/combine.ar
+  # On a Windows host cmd's echo writes the quotes literally, so llvm-ar reads
+  # the first token as `"create` and dies with:
+  #     llvm-ar.exe: error: script line 1: unknown command: "create
+  # That is an NDK bug on Windows, not something we can configure around, and
+  # patching a file inside the installed NDK is not acceptable.
+  #
+  # Building `libshaderc` instead produces the same set as separate archives,
+  # which is what Spike A linked anyway - its recipe already says to link the
+  # transitive set explicitly rather than rely on the combined archive.
+  #
+  # ndk-build puts static libraries under NDK_OUT/local/<abi>/, not in
+  # NDK_LIBS_OUT (that is for shared libs), so the install step collects them
+  # from there.
+  set(TL_SHADERC_OBJ "${CMAKE_BINARY_DIR}/shaderc-obj")
+
   ExternalProject_Add(shaderc
     DOWNLOAD_COMMAND  ""
     CONFIGURE_COMMAND ""
@@ -345,9 +365,15 @@ if(TL_BUILD_SHADERC)
                       APP_ABI=${TL_ANDROID_ABI}
                       APP_PLATFORM=android-${TL_ANDROID_API}
                       NDK_LIBS_OUT=${TL_SUPERBUILD_OUT}/shaderc/libs
-                      NDK_OUT=${CMAKE_BINARY_DIR}/shaderc-obj
-                      libshaderc_combined
-    INSTALL_COMMAND   ""
+                      NDK_OUT=${TL_SHADERC_OBJ}
+                      libshaderc
+    INSTALL_COMMAND   ${CMAKE_COMMAND} -E make_directory ${TL_SUPERBUILD_OUT}/lib
+              COMMAND ${CMAKE_COMMAND} -E copy_directory
+                      ${TL_SHADERC_OBJ}/local/${TL_ANDROID_ABI}
+                      ${TL_SUPERBUILD_OUT}/lib
+              COMMAND ${CMAKE_COMMAND} -E copy_directory
+                      ${TL_SHADERC_SRC}/libshaderc/include
+                      ${TL_SUPERBUILD_OUT}/include
   )
 endif()
 
