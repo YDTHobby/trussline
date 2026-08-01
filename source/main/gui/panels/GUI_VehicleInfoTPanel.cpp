@@ -1239,7 +1239,7 @@ void VehicleInfoTPanel::DrawCustomLightButtons(RoR::GfxActor* actorx)
     const char* hotkey = "CTRL+[1...]";
     ImVec2 keysize = ImGui::CalcTextSize(hotkey);
     ImGui::SetCursorPosX((ImGui::GetWindowContentRegionMax().x) - keysize.x - ImGui::GetStyle().ItemSpacing.x);
-    ImGui::Text(hotkey);
+    ImGui::Text("%s", hotkey);
 
     const ImVec2 BTN_PADDING = ImVec2(1, 1);
     const ImVec2 btn_size = ImGui::CalcTextSize("10") + (BTN_PADDING * 2);

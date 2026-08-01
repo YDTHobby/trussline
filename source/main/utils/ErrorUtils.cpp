@@ -37,6 +37,15 @@
 #define _L
 #elif OGRE_PLATFORM == OGRE_PLATFORM_LINUX
 #include "Language.h"
+#elif OGRE_PLATFORM == OGRE_PLATFORM_ANDROID
+// OGRE treats Android as its own platform, so it matched none of the branches
+// above and _L was simply never defined. Following the Win32/Apple pattern of
+// defining it away rather than the Linux one of including Language.h, because
+// the localisation path pulls in mofilereader, which the Android dependency set
+// does not build yet.
+// TODO(Phase 5): once mofilereader is in the superbuild, switch this to
+// #include "Language.h" so error dialogs are translated on Android too.
+#define _L
 #endif
 
 #include <string>

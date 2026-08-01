@@ -2431,7 +2431,7 @@ void TopMenubar::DrawSpecialStateBox(float top_offset)
 
                 if (!special_text_d.empty())
                 {
-                    ImGui::TextDisabled("%s", text);
+                    ImGui::TextDisabled("%s", text.ToCStr());
                 }
             }
             else if (m_state_box == StateBox::STATEBOX_LIVE_REPAIR || m_state_box == StateBox::STATEBOX_QUICK_REPAIR)
