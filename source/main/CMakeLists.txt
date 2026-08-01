@@ -311,9 +311,19 @@ endif ()
 ####################################################################################################
 
 target_compile_definitions(${BINNAME} PRIVATE
-        USE_MUMBLE  # build with support for Mumble positional audio, has no dependencies but requires linking against librt on UNIX
         #FEAT_DEBUG_MUTEX
         )
+
+# Mumble positional audio: desktop only.
+#
+# The comment on this used to say it "has no dependencies but requires linking
+# against librt on UNIX". That is not true of Android: it shares memory with the
+# Mumble client via shm_open, and Bionic deliberately does not implement POSIX
+# shared memory - Android uses ashmem/memfd instead. There is also no Mumble
+# client on the platform to share with, so the feature has no meaning here.
+if (NOT ANDROID)
+    target_compile_definitions(${BINNAME} PRIVATE USE_MUMBLE)
+endif ()
 
 if (ROR_FEAT_TIMING)
     target_compile_definitions(${BINNAME} PRIVATE FEAT_TIMING)
