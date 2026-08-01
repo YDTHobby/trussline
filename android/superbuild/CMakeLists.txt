@@ -126,8 +126,13 @@ option(TL_BUILD_RAPIDJSON   "Install RapidJSON (header-only)" ON)
 option(TL_BUILD_OIS_HEADERS "Install OIS headers only (no impl - see D-006)" ON)
 option(TL_BUILD_OGRE        "Build OGRE 14.x (Vulkan)"        ON)
 option(TL_BUILD_PAGEDGEO    "Build PagedGeometry fork"        ON)
-# Replacement-bound — see the stub-first policy in ROADMAP § 2.1.
-option(TL_BUILD_MYGUI       "Build MyGUI fork (replaced in Phase 5)"  OFF)
+# ON despite being replacement-bound in Phase 5. The stub-first policy said not
+# to over-invest in porting MyGUI - but it turned out to need no porting at all:
+# 3.4.3 cross-compiles for arm64 out of the box once built static. Excising
+# RoR's GUI instead would have been far more work than keeping it, and it would
+# have thrown away the desktop/Android parity that makes the reference build
+# useful. The Phase 5 touch-UI replacement is unaffected by this.
+option(TL_BUILD_MYGUI       "Build MyGUI (replaced in Phase 5, but it builds today)" ON)
 option(TL_BUILD_CAELUM      "Build Caelum fork (replaced in Phase 6)" OFF)
 
 # ExternalProject_Add's DEPENDS takes plain target names and is evaluated at
@@ -575,9 +580,21 @@ if(TL_BUILD_MYGUI)
     DEPENDS        ogre
     CMAKE_ARGS     ${TL_OGRE_CONSUMER_ARGS}
                    -DMYGUI_RENDERSYSTEM:STRING=3   # Ogre platform
+                   # MyGUI does not honour BUILD_SHARED_LIBS - it has its own
+                   # switch, and defaults to shared. Left alone it builds
+                   # libMyGUIEngine.so and then fails to link with undefined
+                   # png_* symbols, because a shared library must resolve
+                   # everything at link time while a static one defers to the
+                   # final executable. Static also matches the rest of the tree
+                   # and avoids shipping another .so in the APK.
+                   -DMYGUI_STATIC:BOOL=ON
                    -DMYGUI_BUILD_DEMOS:BOOL=OFF
                    -DMYGUI_BUILD_TOOLS:BOOL=OFF
                    -DMYGUI_BUILD_PLUGINS:BOOL=OFF
+                   -DMYGUI_BUILD_WRAPPER:BOOL=OFF
+                   -DMYGUI_BUILD_DOCS:BOOL=OFF
+                   -DMYGUI_BUILD_UNITTESTS:BOOL=OFF
+                   -DMYGUI_BUILD_TEST_APP:BOOL=OFF
   )
 endif()
 
