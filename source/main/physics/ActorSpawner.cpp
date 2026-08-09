@@ -7598,10 +7598,27 @@ void ActorSpawner::AssignManagedMaterialTexture(Ogre::TextureUnitState* tus, con
     // Helper for `ProcessManagedMaterial()`, resolves tweaks
     // ======================================================
 
+    // A null `tus` means the managed material declared fewer texture units than
+    // the template expects - which is a property of the *content*, not a bug in
+    // the engine, and community content does it. Asserting here aborts the
+    // process on a debug build the moment a player installs such a mod, while a
+    // release build silently takes the guarded path below; the two disagreeing
+    // is worse than either. Mod data is untrusted input: warn and carry on.
+    //
+    // Found by installing a real 2012-era vehicle pack through the Phase 8
+    // install-from-file path (XBGTfalcon), which aborted at spawn with
+    // `assertion "tus" failed` while the same content would have spawned in a
+    // release build.
+    if (tus == nullptr)
+    {
+        this->AddMessage(Message::TYPE_WARNING,
+            fmt::format("Managed material '{}' has no texture unit for media #{} ('{}'); "
+                        "skipping that texture.", mm_name, media_id, tex_name));
+        return;
+    }
+
     try
     {
-        ROR_ASSERT(tus);
-        if (tus)
         {
             Ogre::TexturePtr tex = Ogre::TextureManager::getSingleton().load(
                 TuneupUtil::getTweakedManagedMatMedia(m_actor->getWorkingTuneupDef(), mm_name, media_id, tex_name),

@@ -507,21 +507,6 @@ void MobileMenu::DrawVehiclesCards(CardColumns& cols, ImDrawList* dl)
 #ifdef __ANDROID__
 namespace {
 
-/// D-111's accepted content classes, keyed by `CacheEntry::fext`.
-///
-/// Policy lives here rather than in `CacheSystem` because it is an Android
-/// delivery rule, not a property of the format: desktop still loads everything.
-/// If a second consumer ever needs it, move it - do not copy it.
-bool IsAcceptedModExtension(const std::string& ext)
-{
-    return ext == "terrn2"                                       // maps
-        || ext == "truck"  || ext == "car"     || ext == "boat"   // vehicles
-        || ext == "airplane" || ext == "trailer" || ext == "load"
-        || ext == "train"  || ext == "machine" || ext == "fixed"
-        || ext == "skin"   || ext == "addonpart" || ext == "tuneup"
-        || ext == "assetpack";  // dependency of the above, never browsed for
-}
-
 /// Why an unaccepted class was refused, in words a player can act on.
 const char* RejectedClassReason(const std::string& ext)
 {
@@ -540,7 +525,14 @@ std::string MobileMenu::ValidateInstalledBundle(const std::string& bundle_path)
     // nothing usable fails much later otherwise, with an error pointing at the
     // vehicle selector instead of at the file the player just chose - the same
     // shape of defect V-150 found in the downloader.
-    int accepted = 0;
+    //
+    // Counted per *class*, not as a total, and that distinction came from
+    // testing against real content. XBGTfalcon.zip holds 5 .truck files and 4
+    // .skin files, but its skin files carry 132 individual paint schemes
+    // between them, and the cache makes an entry per skin. A truthful "137
+    // items added" told the player nothing they could act on; "5 vehicles, 132
+    // skins" describes what they actually got.
+    int vehicles = 0, terrains = 0, skins = 0, parts = 0, assets = 0;
     int rejected = 0;
     std::string rejected_reason;
 
@@ -549,23 +541,51 @@ std::string MobileMenu::ValidateInstalledBundle(const std::string& bundle_path)
         if (entry == nullptr || entry->resource_bundle_path != bundle_path)
             continue;
 
-        if (IsAcceptedModExtension(entry->fext))
-        {
-            ++accepted;
-        }
+        const std::string& ext = entry->fext;
+        if (ext == "truck" || ext == "car" || ext == "boat" || ext == "airplane"
+            || ext == "trailer" || ext == "load" || ext == "train"
+            || ext == "machine" || ext == "fixed")
+            ++vehicles;
+        else if (ext == "terrn2")
+            ++terrains;
+        else if (ext == "skin")
+            ++skins;
+        else if (ext == "addonpart" || ext == "tuneup")
+            ++parts;
+        else if (ext == "assetpack")
+            ++assets;
         else
         {
             ++rejected;
-            const char* reason = RejectedClassReason(entry->fext);
+            const char* reason = RejectedClassReason(ext);
             if (reason != nullptr && rejected_reason.empty())
                 rejected_reason = reason;
         }
     }
 
+    const int accepted = vehicles + terrains + skins + parts + assets;
     if (accepted > 0)
     {
-        std::string text = "Installed - " + std::to_string(accepted)
-                + (accepted == 1 ? " item" : " items") + " added.";
+        auto part = [](int n, const char* one, const char* many) {
+            return std::to_string(n) + " " + (n == 1 ? one : many);
+        };
+        std::vector<std::string> bits;
+        if (vehicles > 0) bits.push_back(part(vehicles, "vehicle", "vehicles"));
+        if (terrains > 0) bits.push_back(part(terrains, "map", "maps"));
+        if (skins > 0)    bits.push_back(part(skins, "skin", "skins"));
+        if (parts > 0)    bits.push_back(part(parts, "part", "parts"));
+        // Asset packs are a dependency, not something the player chose; they
+        // are counted so the total is honest but never named as a headline.
+        if (assets > 0 && bits.empty()) bits.push_back(part(assets, "asset pack", "asset packs"));
+
+        std::string text = "Installed - ";
+        for (size_t i = 0; i < bits.size(); ++i)
+        {
+            if (i > 0) text += (i + 1 == bits.size()) ? " and " : ", ";
+            text += bits[i];
+        }
+        text += ".";
+
         if (rejected > 0)
         {
             // Partial acceptance is normal: a vehicle pack may ship a dashboard
@@ -592,7 +612,7 @@ std::string MobileMenu::ValidateInstalledBundle(const std::string& bundle_path)
             text += " (" + rejected_reason + ")";
         return text + ".";
     }
-    return "Not installed: no vehicle, terrain or skin was found inside. It may be a mod "
+    return "Not installed: no vehicle, map or skin was found inside. It may be a mod "
            "for a different game, or a pack that needs unzipping first.";
 }
 
