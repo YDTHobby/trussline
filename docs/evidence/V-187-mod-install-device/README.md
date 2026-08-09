@@ -59,7 +59,7 @@ warning naming the material and continues:
 After the fix the same vehicle spawns, the process survives, and the simulation
 runs — gear and speed update live.
 
-## Diagnosed — not a rendering failure; the camera is inside geometry
+## Diagnosed — not a rendering failure, but see the correction below
 
 `03-spawned-but-black-view.png` looked like a total render failure: black
 viewport, terrain and sky included, while the sim ran underneath. It is not.
@@ -76,26 +76,69 @@ file previously listed first — culling and a camera outside the world — and
 rules out a scene-wide material or RTSS fault, since a broken scheme would not
 raise the batch count.
 
-`04-camera-inside-geometry.png`, taken with the probe running, shows what is
-actually happening: terrain is visible at the top right, and the blue mass
-filling the frame is the **Daf** — the actor already in the session. The new
-vehicle spawns at or near the existing one and the camera ends up inside a
-vehicle body, so the frame is mostly interior surfaces lit from outside.
+`04-camera-inside-geometry.png` was read at the time as the camera sitting
+inside the **Daf** — the actor already in the session — because the new vehicle
+spawns at `getRotationCenter()` of the existing one. An actor-placement offset
+was written against that reading. **It did not fix the frame**, and the reading
+does not survive the follow-up below.
 
-**This is an actor placement and camera question, not a graphics defect.** The
-remaining work is to spawn a new actor clear of existing ones, or to move the
-camera to the newly spawned actor on spawn. Neither is a mod-compatibility
-problem, and neither blocks the install path.
+## Correction — the placement reading was wrong too
 
-Also measured, and separately worth acting on: fps fell from 30 to **13.7** with
-the Falcon spawned. 116k tris against the Daf's 1.5k is a real content-weight
-finding for R-21's "production art" gap — this single 2012 vehicle is roughly
-75× the triangle load of the base content, on the LOW tier's reference device.
+Two claims above were inference from screenshots, and both are now disproven by
+measurement. Recorded in full because the same mistake was made twice in one
+session: *a black frame is not evidence of what failed*, and neither is a blue
+one.
 
-## Correction to an earlier reading
+**The camera is not the whole story.** Loading the Falcon as `Preselected Truck`
+in a fresh session — one actor, no Daf, no menu — renders the world correctly:
+terrain, sky, lighting, all present. So spawning this mod does not black out the
+scene. The failure needs the *second* actor spawned from the mobile menu while
+already seated in the first; that is the reproduction, and it is still open.
 
-The first pass through this session reported "the world renders black" as an
-open graphics defect. That was wrong, and it was wrong because it was based on
-looking at a screenshot rather than measuring what the renderer was doing. The
-probe took one command and produced the answer directly. Recorded because the
-mistake is the reusable part: a black frame is not evidence of *what* failed.
+**The Falcon is barely rendered even in the good frame.** All that appears is a
+small cluster of wheel fragments. This matches the log, which repeats
+`FLEXBODY ERROR ... VX / VY / REF node not found` for `XBGTbonnet.mesh` and
+others several hundred times: the flexbody meshes never bind to nodes, so most
+of the car has no visual. Much of what "black screen" looked like is a car that
+is not there. This is a genuine mod-compatibility defect and belongs to Phase
+8.1 import validation, not to the camera.
+
+**The camera does skip its re-frame, and that is real.** `CameraManager::
+SwitchBehaviorOnVehicleChange` passes `reset = new_behavior != m_current_behavior`,
+so changing from one vehicle to another — both `CAMERA_BEHAVIOR_VEHICLE` —
+resets nothing. The log shows it plainly:
+
+```
+13:15:23: [RoR|Camera] Activated behavior 2 (reset=true)
+13:15:23: [RoR|Camera] Vehicle chase reset: radius=4.584 distance=14.000
+13:15:48: [RoR|Camera] Activated behavior 2 (reset=false)     <- new vehicle, no re-frame
+```
+
+`CameraBehaviorVehicleReset()` is where the Android framing lives, so the chase
+distance and pitch stay tuned to the *previous* vehicle's radius. Tapping `CAM`
+forces the missing reset and the log confirms it re-frames to the Falcon
+(`radius=3.537 distance=10.000`). Worth fixing on its own; not proven to be the
+black frame.
+
+## The fps drop is physics, not triangles
+
+The earlier reading here — 116k tris and 197 batches against the Daf's 1.5k /
+4 — described the drop as a content-weight and draw-call problem. The probe
+reports physics alongside the render counters, and it says otherwise:
+
+| State | Frame | of which physics |
+|---|---:|---:|
+| Daf alone | 33.3 ms | 15.8 ms |
+| Falcon spawned | 65.4 ms | 63.4 ms |
+
+Physics went from *half* the frame to **97%** of it. Everything that is not the
+solver costs ~2 ms with 138 batches on screen. The frame is no longer paced at
+30 Hz because the solver alone overruns the budget; the triangle count rose 8×
+and cost almost nothing. Steady state settles at 15-17 fps, not the 13.7 first
+recorded, which was sampled during the flexbody error storm.
+
+**Any complexity budget for imported content therefore has to be expressed in
+nodes and beams, not triangles.** Debug build, `-Og`, asserts live — the
+absolute numbers are pessimistic and a Release re-measure is still owed. The
+*ratio* between the two rows is the finding, and it does not point at the
+renderer.

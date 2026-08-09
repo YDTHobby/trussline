@@ -69,10 +69,20 @@ public:
     // particles and flares carry it precisely so they do not cast. Bit 31
     // remains exclusive to the sun, so the one-light separation above is intact.
     // Kept in sync by the static_assert in GfxScene.cpp.
+    //
+    // That low bit belongs on the *light* and nowhere else. The terrain pass
+    // needs the complementary mask: OGRE lights a pass when
+    // `light_mask & pass_mask` is non-zero, so a pass asking for 0x80000001
+    // matches every scene light on bit 0 and the separation collapses - which
+    // is how V-187 saw the terrain around a newly spawned vehicle go black
+    // while distant terrain stayed lit. The one shader slot had been taken by
+    // an unlit headlamp. The pass therefore asks for bit 31 alone; only the sun
+    // carries it.
     enum : uint32_t
     {
-        SCENE_LIGHT_MASK        = 0x7fffffffu,
-        TERRAIN_MAIN_LIGHT_MASK = 0x80000001u
+        SCENE_LIGHT_MASK             = 0x7fffffffu,
+        TERRAIN_MAIN_LIGHT_MASK      = 0x80000001u, //!< on the sun `Light`
+        TERRAIN_MAIN_LIGHT_PASS_MASK = 0x80000000u  //!< on the terrain `Pass`
     };
 
     void           Init();

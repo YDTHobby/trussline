@@ -167,7 +167,7 @@ private:
             Ogre::Technique* technique = material->getTechnique(technique_index);
             for (unsigned short pass_index = 0; pass_index < technique->getNumPasses(); ++pass_index)
             {
-                technique->getPass(pass_index)->setLightMask(GfxScene::TERRAIN_MAIN_LIGHT_MASK);
+                technique->getPass(pass_index)->setLightMask(GfxScene::TERRAIN_MAIN_LIGHT_PASS_MASK);
             }
         }
     }

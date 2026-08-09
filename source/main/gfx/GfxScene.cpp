@@ -63,6 +63,14 @@ static_assert((GfxScene::TERRAIN_MAIN_LIGHT_MASK & RoR::DEPTHMAP_DISABLED) == 0,
     "Objects flagged DEPTHMAP_DISABLED must stay out of the shadow caster pass.");
 static_assert((GfxScene::SCENE_LIGHT_MASK & 0x80000000u) == 0,
     "Bit 31 must stay exclusive to the terrain sun.");
+// The asserts above all constrain the *light*. This one constrains the *pass*,
+// and it is the one that matters for the one-light terrain shader: any bit the
+// terrain pass shares with SCENE_LIGHT_MASK lets a vehicle lamp win the single
+// slot and black out the ground around it (V-187).
+static_assert((GfxScene::TERRAIN_MAIN_LIGHT_PASS_MASK & GfxScene::SCENE_LIGHT_MASK) == 0,
+    "The terrain pass must match the sun and nothing else.");
+static_assert((GfxScene::TERRAIN_MAIN_LIGHT_PASS_MASK & GfxScene::TERRAIN_MAIN_LIGHT_MASK) != 0,
+    "The terrain pass must still match the sun.");
 
 void GfxScene::CreateDustPools()
 {
