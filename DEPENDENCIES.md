@@ -1,14 +1,17 @@
 # 3rd party libraries
-Rigs of Rods uses 3rd party libraries licensed under the following licenses:
+Trussline uses third-party libraries licensed under the following licenses:
 
 | library                         | purpose                                              | license                    |
 |---------------------------------|------------------------------------------------------|----------------------------|
 | OGRE                            | 3D rendering engine                                  | MIT                        |
 | OIS                             | input system                                         | zlib/libpng                |
-| MyGUI                           | GUI system                                           | MIT                        |
+| MyGUI                           | Desktop-only legacy GUI (retired from Android in Phase 5) | MIT                   |
 | Caelum                          | OGRE plugin for realistic skies                      | LGPLv3                     |
 | PagedGeometry                   | OGRE plugin for dense vegetation                     | zlib/libpng                |
 | OpenAL Soft                     | 3D audio                                             | LGPLv2                     |
+| Oboe 1.10.0                     | Android low-latency audio device backend             | Apache License 2.0         |
+| Android Game Controller 2.0.2   | Gamepad normalization, mapping and hotplug (Paddleboat) | Apache License 2.0       |
+| Android Frame Pacing 2.0.0      | Vulkan frame pacing (Swappy)                         | Apache License 2.0         |
 | mofilereader                    | internationalization                                 | MIT                        |
 | Angelscript                     | Scripting interface                                  | zlib/libpng                |
 | MySocketW                       | Cross-platform socket abstraction                    | LGPLv2.1                   |
@@ -16,6 +19,27 @@ Rigs of Rods uses 3rd party libraries licensed under the following licenses:
 | pthreads                        | Threads                                              | LGPLv2.1                   |
 | UTFCpp                          | UTF-8 validation/conversion                          | Boost Software License 1.0 |
 | RapidJSON                       | A fast JSON parser/generator for C++                 | MIT License                |
+
+The Android superbuild pins Oboe to the upstream `1.10.0` tag from
+`https://github.com/google/oboe.git`. OpenAL Soft builds it from source and
+uses it only as the Android output-device backend; Trussline's OpenAL mixing
+and 3D-audio layer remains unchanged.
+
+Android Frame Pacing is pinned to the official AndroidX Maven artifact
+`androidx.games:games-frame-pacing:2.0.0` and linked through its Prefab
+`swappy_static` target. The audited AAR SHA-256 is
+`41f6af8ce94e14062e3d7bee5ff368e9fc226629765316d2f66a678c459a0df3`.
+
+Android Game Controller is pinned to the official AndroidX Maven artifact
+`androidx.games:games-controller:2.0.2` and linked through its Prefab
+`paddleboat_static` target. It is licensed under Apache License 2.0. The
+audited AAR SHA-256 is
+`c44cf306ddaed833e93230acd5b6d31258ca95e21194b4fa01a6d7bbe50e4726`.
+
+MyGUI remains a desktop dependency for the inherited desktop UI. Android
+configures it off, does not link it, and excludes its `mygui.zip` and
+`dashboards.zip` archives; the retained Android superbuild option and patches
+exist only to reproduce older builds during regression bisects.
 
 
 ### OGRE

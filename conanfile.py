@@ -4,7 +4,7 @@ from conan.tools.cmake import CMakeToolchain, CMakeDeps
 from conan.tools.files import copy
 
 class RoR(ConanFile):
-    name = "Rigs of Rods"
+    name = "trussline"
     settings = "os", "compiler", "build_type", "arch"
     default_options = {
         "ogre3d*:resourcemanager_strict": "off",

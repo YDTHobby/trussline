@@ -42,6 +42,48 @@ if(NOT ANDROID)
 endif()
 find_package(OGRE 14 REQUIRED COMPONENTS ${ROR_OGRE_COMPONENTS})
 
+# Repoint OGRE's GLSLang plugin at the shaderc we actually built.
+#
+# OGRE's PlugIns/GLSLang/CMakeLists.txt hardcodes, for ANDROID, the path
+#
+#   ${ANDROID_NDK}/sources/third_party/shaderc/libs/c++_static/${ANDROID_ABI}/libshaderc.a
+#
+# with no variable to override it. That was the layout of older NDKs, which
+# shipped shaderc *prebuilt*. NDK 27 ships only the sources, so the file does not
+# exist and the superbuild compiles shaderc itself (see android/superbuild).
+#
+# Nothing catches this when OGRE is built: a static library's link interface is
+# recorded, never resolved, so OGRE installs a target pointing at a file that has
+# never existed. It surfaces only when something finally links the plugin - here -
+# as ninja complaining about a missing input with "no known rule to make it",
+# which reads like a broken build directory rather than a bad dependency.
+#
+# Fixed here rather than by patching OGRE, and certainly not by writing the
+# expected file into the NDK: R-23's rule is that NDK-layout assumptions get
+# worked around in our own build files, where the reason can be written down.
+if(ANDROID AND TARGET Plugin_GLSLangProgramManager)
+    # Static link order matters: consumers before providers.
+    set(ROR_SHADERC_LIBS "")
+    foreach(_lib shaderc shaderc_util glslang SPIRV SPIRV-Tools-opt SPIRV-Tools OSDependent OGLCompiler HLSL)
+        find_library(ROR_SHADERC_${_lib} NAMES ${_lib})
+        if(ROR_SHADERC_${_lib})
+            list(APPEND ROR_SHADERC_LIBS ${ROR_SHADERC_${_lib}})
+        endif()
+    endforeach()
+
+    if(NOT ROR_SHADERC_LIBS)
+        message(FATAL_ERROR
+            "OGRE's GLSLang plugin is present but no shaderc libraries were found "
+            "on CMAKE_PREFIX_PATH. Vulkan cannot compile shaders without it. Build "
+            "the superbuild for this ABI, or pass -DTL_BUILD_SHADERC=OFF and supply "
+            "shaderc yourself.")
+    endif()
+
+    set_target_properties(Plugin_GLSLangProgramManager PROPERTIES
+        INTERFACE_LINK_LIBRARIES "OgreMain;${ROR_SHADERC_LIBS}")
+    message(STATUS "GLSLang plugin repointed at the superbuild's shaderc")
+endif()
+
 # --- Object Oriented Input System ---
 #
 # OIS is removed on Android (D-006), not stubbed at the library level: it is a
@@ -83,8 +125,10 @@ endif()
 # can be brought up before the UI question is settled; still REQUIRED on
 # desktop, where the reference build genuinely depends on it.
 if(ANDROID)
-    find_package(MyGUI QUIET)
-    cmake_dependent_option(ROR_USE_MYGUI "use MyGUI" ON "TARGET MyGUI::MyGUIEngine" OFF)
+    # Phase 5 uses Dear ImGui for both the touch-first front end and in-sim UI.
+    # Do not even discover MyGUI on Android: keeping a target visible here can
+    # accidentally reintroduce its static engine and Ogre adapter at link time.
+    set(ROR_USE_MYGUI OFF)
 else()
     find_package(MyGUI REQUIRED)
     set(ROR_USE_MYGUI ON)
@@ -122,9 +166,12 @@ cmake_dependent_option(ROR_USE_ANGELSCRIPT "use angelscript" ON "TARGET Angelscr
 find_package(CURL)
 cmake_dependent_option(ROR_USE_CURL "use curl" ON "CURL_FOUND" OFF)
 
-# --- Caelum -- Ogre addon for realistic sky rendering ---
-find_package(Caelum)
-cmake_dependent_option(ROR_USE_CAELUM "use caelum" ON "TARGET Caelum::Caelum" OFF)
+# --- Caelum: removed in Phase 6.3 ---
+# Replaced by the owned procedural sky in `source/main/gfx/SkyManager`. Caelum
+# was LGPLv3 and shipped eight Cg shaders; Cg cannot be linked into a GPLv3
+# binary on Android at all (AGENTS.md hard constraint 3), so it had to go rather
+# than be ported. See DECISIONS.md V-130 and RISKS.md R-28 for why the SkyX
+# route was abandoned in favour of writing our own.
 
 # --- PagedGeometry -- Ogre addon ---
 find_package(PagedGeometry)
