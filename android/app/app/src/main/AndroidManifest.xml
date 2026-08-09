@@ -9,16 +9,29 @@
                   android:version="0x400003"
                   android:required="true" />
 
+    <!-- android:hasCode MUST be true here. GameActivity is a Java class shipped
+         in the games-activity AAR, unlike the older NativeActivity pattern
+         where hasCode="false" is correct and common. Setting it false makes
+         Android build an empty DexPathList, and the app dies on launch with
+         ClassNotFoundException for com.google.androidgamesdk.GameActivity -
+         a thoroughly misleading error, since the class is right there in the
+         APK; it is the class *loader* that was told not to look. -->
     <application
         android:label="Trussline"
-        android:hasCode="false"
+        android:hasCode="true"
         android:allowBackup="false"
         android:extractNativeLibs="false">
 
-        <!-- GameActivity, not NativeActivity. The lib name must match the
-             CMake target: libRoR.so -> "RoR". -->
+        <!-- TrusslineActivity subclasses GameActivity so it can install the
+             versioned APK asset bundle before native startup. The lib name
+             must match the CMake target: libRoR.so -> "RoR". -->
+        <!-- An AppCompat theme is mandatory because GameActivity extends
+             AppCompatActivity, which asserts on it at startup ("You need to use
+             a Theme.AppCompat theme with this activity"). NoActionBar+fullscreen
+             is what a game wants anyway. -->
         <activity
-            android:name="com.google.androidgamesdk.GameActivity"
+            android:name="org.trussline.game.TrusslineActivity"
+            android:theme="@style/Theme.AppCompat.NoActionBar"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode"
             android:screenOrientation="sensorLandscape"

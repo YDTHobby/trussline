@@ -21,21 +21,45 @@
     Build the release variant instead of debug. Note it is still signed with
     the debug key - real signing is Phase 9.
 
+.PARAMETER Abi
+    arm64-v8a (default, the only shipping ABI per D-003) or x86_64 (emulator
+    only - never release evidence, see D-013).
+
+.PARAMETER DataRoot
+    Built game-data root containing resources/, content/, and languages/. When
+    present it is packaged into the APK for versioned first-run extraction.
+
+.PARAMETER SkipBundledContent
+    Build an assetless developer APK. The manifest remains present with
+    version=none, and deploy-android.ps1 can still stage data with run-as.
+
 .EXAMPLE
     .\build-android.ps1
     .\build-android.ps1 -SkipDeps
+    .\build-android.ps1 -Abi x86_64
 #>
 [CmdletBinding()]
 param(
     [switch]$SkipDeps,
-    [switch]$Release
+    [switch]$Release,
+    [string]$DataRoot,
+    [switch]$SkipBundledContent,
+    [ValidateSet('arm64-v8a','x86_64')]
+    [string]$Abi = 'arm64-v8a'
 )
 
 $ErrorActionPreference = 'Stop'
 
 $AndroidDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot   = Split-Path -Parent $AndroidDir
-$DepsBuild  = Join-Path $AndroidDir 'superbuild\build'
+
+# The build directory is ABI-scoped, and must stay that way. A single shared
+# 'build' dir looks fine - each configure just overwrites the last - but the
+# result is that whichever ABI ran most recently silently owns out/, so an
+# x86_64 APK links against arm64 archives (or vice versa) and the failure
+# surfaces much later as a baffling link or load error. Building the other ABI
+# also invalidates nothing visible, so the stale tree looks freshly built.
+$DepsBuild  = Join-Path $AndroidDir "superbuild\build-$Abi"
 $DepsOut    = Join-Path $DepsBuild 'out'
 
 function Fail($msg) { Write-Host "`nERROR: $msg" -ForegroundColor Red; exit 1 }
@@ -84,9 +108,9 @@ Write-Host "Gradle : $gradle"
 # --- 1. Dependencies --------------------------------------------------------
 
 if (-not $SkipDeps) {
-    Step "Building dependencies for arm64-v8a (slow on a cold cache)"
+    Step "Building dependencies for $Abi (slow on a cold cache)"
     & cmake -S (Join-Path $AndroidDir 'superbuild') -B $DepsBuild -G Ninja `
-            "-DANDROID_NDK=$ndkRoot" -DCMAKE_BUILD_TYPE=Release
+            "-DANDROID_NDK=$ndkRoot" "-DTL_ANDROID_ABI=$Abi" -DCMAKE_BUILD_TYPE=Release
     if ($LASTEXITCODE -ne 0) { Fail "Dependency configure failed." }
 
     & cmake --build $DepsBuild
@@ -113,7 +137,28 @@ Set-Content -Path (Join-Path $appDir 'local.properties') -Encoding ascii -Value 
 )
 
 $task = if ($Release) { 'assembleRelease' } else { 'assembleDebug' }
-& $gradle -p $appDir "-PtrusslineDeps=$DepsOut" $task --no-daemon
+$gradleArgs = @('-p', $appDir, "-PtrusslineDeps=$DepsOut", "-PtrusslineAbi=$Abi")
+if (-not $SkipBundledContent) {
+    if (-not $DataRoot) {
+        foreach ($candidate in @("$RepoRoot\build-ogre14\bin", "$RepoRoot\redist")) {
+            if (Test-Path (Join-Path $candidate 'resources\skeleton.zip')) {
+                $DataRoot = $candidate
+                break
+            }
+        }
+    }
+    if ($DataRoot) {
+        $DataRoot = (Resolve-Path $DataRoot).Path
+        $gradleArgs += "-PtrusslineDataRoot=$DataRoot"
+        Write-Host "Data   : $DataRoot (bundled for first-run extraction)"
+    } else {
+        Write-Host 'Data   : none found; building an assetless developer APK' -ForegroundColor DarkYellow
+    }
+} else {
+    Write-Host 'Data   : skipped (-SkipBundledContent)' -ForegroundColor DarkYellow
+}
+
+& $gradle @gradleArgs $task --no-daemon
 if ($LASTEXITCODE -ne 0) { Fail "APK build failed." }
 
 # --- 3. Verify the artifact -------------------------------------------------
@@ -128,6 +173,15 @@ Step "Verifying the APK"
 $apk = Get-ChildItem $appDir -Recurse -Filter '*.apk' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $apk) { Fail "No APK produced." }
 Write-Host ("APK      : {0} ({1:N1} MB)" -f $apk.Name, ($apk.Length / 1MB))
+
+$jar = Join-Path $jdk 'bin\jar.exe'
+$apkEntries = @(& $jar tf $apk.FullName)
+if ($LASTEXITCODE -ne 0 -or $apkEntries -notcontains 'assets/trussline-data/content-manifest.properties') {
+    Fail 'APK is missing the bundled-data manifest; first-run extraction cannot determine content state.'
+}
+if ($DataRoot -and $apkEntries -notcontains 'assets/trussline-data/resources/skeleton.zip') {
+    Fail 'A data root was supplied, but resources/skeleton.zip is absent from the APK.'
+}
 
 $so = Get-ChildItem (Join-Path $appDir 'app\build') -Recurse -Filter 'libRoR.so' |
       Sort-Object LastWriteTime -Descending | Select-Object -First 1

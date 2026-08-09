@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "target_fps": 30.0,
+  "thresholds": {
+    "effective_fps_min": 29.9,
+    "frame_p95_ms_max": 36.0,
+    "frame_p99_ms_max": 40.0
+  },
+  "low": {
+    "device_tier": "entry",
+    "minimum_settle_seconds": 10,
+    "required_config": {
+      "gfx_shadow_type": "No shadows (fastest)",
+      "gfx_envmap_enabled": "false",
+      "gfx_vegetation_mode": "None (fastest)",
+      "gfx_particles_mode": "1",
+      "gfx_particle_budget": "25",
+      "gfx_skidmarks_mode": "1",
+      "gfx_skidmark_length": "100",
+      "gfx_skidmark_segments": "4",
+      "gfx_enable_videocams": "true",
+      "gfx_videocam_fps": "8",
+      "gfx_videocam_scale": "0.50",
+      "gfx_sky_mode": "Trussline sky (procedural)",
+      "gfx_water_mode": "Trussline water",
+      "gfx_flares_mode": "All vehicles, all lights",
+      "gfx_tonemap": "false",
+      "gfx_fps_limit": "30",
+      "gfx_dynamic_resolution": "false"
+    },
+    "required_scenarios": [
+      "low-terrain",
+      "low-daf",
+      "low-agora",
+      "low-water",
+      "low-relief",
+      "low-daf-2",
+      "low-daf-4"
+    ]
+  },
+  "medium": {
+    "device_tier": "entry-or-better",
+    "minimum_settle_seconds": 10,
+    "required_config": {
+      "gfx_shadow_type": "Parallel-split Shadow Maps",
+      "gfx_shadow_cascades": "1",
+      "gfx_envmap_enabled": "false",
+      "gfx_vegetation_mode": "20%",
+      "gfx_particles_mode": "1",
+      "gfx_particle_budget": "50",
+      "gfx_skidmarks_mode": "1",
+      "gfx_skidmark_length": "200",
+      "gfx_skidmark_segments": "10",
+      "gfx_enable_videocams": "true",
+      "gfx_videocam_fps": "15",
+      "gfx_videocam_scale": "0.75",
+      "gfx_sky_mode": "Trussline sky (procedural)",
+      "gfx_water_mode": "Trussline water",
+      "gfx_flares_mode": "All vehicles, all lights",
+      "gfx_tonemap": "true",
+      "gfx_fps_limit": "30",
+      "gfx_dynamic_resolution": "false"
+    },
+    "required_scenarios": [
+      "medium-daf"
+    ]
+  },
+  "high": {
+    "device_tier": "supporting",
+    "minimum_settle_seconds": 20,
+    "required_config": {
+      "gfx_shadow_type": "Parallel-split Shadow Maps",
+      "gfx_shadow_cascades": "2",
+      "gfx_envmap_enabled": "true",
+      "gfx_envmap_interval": "2",
+      "gfx_vegetation_mode": "50%",
+      "gfx_particles_mode": "1",
+      "gfx_particle_budget": "100",
+      "gfx_skidmarks_mode": "1",
+      "gfx_skidmark_length": "300",
+      "gfx_skidmark_segments": "20",
+      "gfx_enable_videocams": "true",
+      "gfx_videocam_fps": "20",
+      "gfx_videocam_scale": "1.00",
+      "gfx_auxiliary_shadow_updates": "false",
+      "gfx_sky_mode": "Trussline sky (procedural)",
+      "gfx_water_mode": "Trussline water",
+      "gfx_flares_mode": "All vehicles, all lights",
+      "gfx_tonemap": "true",
+      "gfx_fps_limit": "30",
+      "gfx_dynamic_resolution": "false"
+    },
+    "scenario_candidates": [
+      "high-daf",
+      "high-balanced"
+    ],
+    "requires_distinct_gpu_from_low": true
+  },
+  "pre_multiplayer": {
+    "minimum_physical_gpu_families": 2,
+    "requires_low": true,
+    "requires_medium": true,
+    "requires_high": true
+  },
+  "notes": [
+    "These are bounded performance gates, not thermal-soak criteria.",
+    "Emulators and software Vulkan implementations never count as physical GPU evidence.",
+    "HIGH must meet the same 30 fps smoothness limits as LOW and MEDIUM; feature cost does not loosen the gate.",
+    "Every scenario config must match its tier's function and budget contract; a faster capture produced by disabling a required feature fails.",
+    "HIGH requires at least 20 seconds after launch before capture; shorter traces include recurrent auxiliary-target warm-up stalls on the reference Vulkan stack.",
+    "high-balanced is an evidence alias for the cadence-budgeted HIGH configuration adopted by V-179. Future matrices use high-daf from the updated quality-high-RoR.cfg."
+  ]
+}

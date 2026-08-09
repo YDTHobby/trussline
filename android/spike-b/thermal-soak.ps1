@@ -1,9 +1,19 @@
 # Spike B thermal soak. A 10-second benchmark says nothing about sustained
 # performance; RISKS.md R-06 rates thermal throttling High/High on entry tier.
 # This runs repeated passes and watches whether us/step degrades as the SoC heats.
-param([string]$Serial = "192.168.0.165:38977", [int]$Passes = 6, [int]$Steps = 200000)
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$Serial,
+    [int]$Passes = 6,
+    [int]$Steps = 200000,
+    [switch]$AllowPhysicalDevice
+)
 
-$adb = "C:\platform-tools\adb.exe"
+if (-not $AllowPhysicalDevice) {
+    throw 'Thermal evidence requires a physical device. Re-run explicitly with -AllowPhysicalDevice when the phone is available.'
+}
+
+$adb = if ($env:ANDROID_HOME) { Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' } else { 'adb' }
 
 function Get-Temp {
     $t = & $adb -s $Serial shell "cat /sys/class/thermal/thermal_zone0/temp" 2>$null

@@ -1,32 +1,39 @@
 @echo off
-REM Spike B - build the solver benchmark for the phone and for the desktop
-REM reference, then run both. Serial as arg 1 (wireless ADB serial is ip:port).
+setlocal
+REM Build and run the compiled C-API solver seed on the x86_64 emulator.
+REM Physical-device benchmarking is intentionally separate; emulator timings
+REM are functional evidence only and never close Gate 1.
 
 set "SERIAL=%~1"
-if "%SERIAL%"=="" set "SERIAL=192.168.0.165:38977"
+if "%SERIAL%"=="" set "SERIAL=emulator-5554"
+if /I not "%SERIAL:~0,9%"=="emulator-" (
+  echo REFUSING_NON_EMULATOR_SERIAL=%SERIAL%
+  exit /b 2
+)
 
-set "NDK=C:\Users\nico1\AppData\Local\Android\Sdk\ndk\27.3.13750724"
-set "CLANG=%NDK%\toolchains\llvm\prebuilt\windows-x86_64\bin\clang++.exe"
-set "SRC=C:\Users\nico1\Desktop\Rigs Port\spike-b\solver_bench.cpp"
-set "OUT=C:\Users\nico1\Desktop\Rigs Port\spike-b"
-set "ADB=C:\platform-tools\adb.exe"
+set "REPO=%~dp0..\.."
+if "%ANDROID_NDK_HOME%"=="" (
+  echo ANDROID_NDK_HOME is not set.
+  exit /b 2
+)
+if "%ANDROID_HOME%"=="" (
+  echo ANDROID_HOME is not set.
+  exit /b 2
+)
 
-echo === BUILD arm64 (matching RoR release flags: -O2 -ffast-math) ===
-"%CLANG%" --target=aarch64-none-linux-android29 ^
-  --sysroot="%NDK%/toolchains/llvm/prebuilt/windows-x86_64/sysroot" ^
-  -O2 -ffast-math -std=c++17 -static-libstdc++ ^
-  "%SRC%" -o "%OUT%\solver_bench_arm64"
-if errorlevel 1 ( echo ARM64_BUILD_FAILED & exit /b 1 )
-echo   built solver_bench_arm64
+set "BUILD=%REPO%\build-solver-seed-android-x86_64"
+cmake -S "%REPO%\android\solver" -B "%BUILD%" -G Ninja ^
+  -DCMAKE_TOOLCHAIN_FILE="%ANDROID_NDK_HOME%\build\cmake\android.toolchain.cmake" ^
+  -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-26 -DCMAKE_BUILD_TYPE=Release
+if errorlevel 1 exit /b 1
 
-echo === PUSH AND RUN ON DEVICE ===
-"%ADB%" -s %SERIAL% push "%OUT%\solver_bench_arm64" /data/local/tmp/solver_bench
-"%ADB%" -s %SERIAL% shell chmod 755 /data/local/tmp/solver_bench
-echo.
-echo --- DEVICE CPU ---
-"%ADB%" -s %SERIAL% shell "cat /proc/cpuinfo | grep -m1 'Hardware\|Processor'; nproc"
-"%ADB%" -s %SERIAL% shell "for f in /sys/devices/system/cpu/cpu*/cpufreq/cpuinfo_max_freq; do cat $f; done"
-echo.
-echo --- BENCHMARK (device) ---
-"%ADB%" -s %SERIAL% shell /data/local/tmp/solver_bench
-echo DEVICE_EXIT=%ERRORLEVEL%
+cmake --build "%BUILD%" --parallel
+if errorlevel 1 exit /b 1
+
+set "ADB=%ANDROID_HOME%\platform-tools\adb.exe"
+"%ADB%" -s %SERIAL% push "%BUILD%\trussline_solver_bench" /data/local/tmp/trussline_solver_bench
+if errorlevel 1 exit /b 1
+"%ADB%" -s %SERIAL% shell chmod 755 /data/local/tmp/trussline_solver_bench
+if errorlevel 1 exit /b 1
+"%ADB%" -s %SERIAL% shell /data/local/tmp/trussline_solver_bench 20000
+exit /b %ERRORLEVEL%

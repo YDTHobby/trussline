@@ -1,8 +1,18 @@
-# Spike A on real hardware. Serial as arg 1 (wireless ADB serial is ip:port).
-param([string]$Serial = "192.168.0.165:38977")
+# Historical Spike A runner for real hardware. Physical-device use is explicit
+# while the reference phone is reserved for another project.
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$Serial,
+    [switch]$AllowPhysicalDevice
+)
 
-$adb = "C:\platform-tools\adb.exe"
-$apk = "C:\Users\nico1\Desktop\Rigs Port\spike-a\shell\app\build\outputs\apk\debug\app-debug.apk"
+if (-not $AllowPhysicalDevice) {
+    throw 'This script targets real hardware. Re-run explicitly with -AllowPhysicalDevice when the phone is available.'
+}
+
+$adb = if ($env:ANDROID_HOME) { Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' } else { 'adb' }
+$spikeRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$apk = Join-Path $spikeRoot 'shell\app\build\outputs\apk\debug\app-debug.apk'
 $pkg = "org.trussline.spikea"
 
 Write-Output "=== TARGET ==="
@@ -32,4 +42,4 @@ Write-Output "=== VULKAN DEVICE (from Ogre.log) ==="
 
 Write-Output "=== SCREENSHOT ==="
 & $adb -s $Serial shell screencap -p /sdcard/spikea_device.png
-& $adb -s $Serial pull /sdcard/spikea_device.png "C:\Users\nico1\Desktop\Rigs Port\spike-a\spikea-device.png"
+& $adb -s $Serial pull /sdcard/spikea_device.png (Join-Path $spikeRoot 'spikea-device.png')

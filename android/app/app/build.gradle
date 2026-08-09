@@ -10,6 +10,72 @@ def depsRoot = project.findProperty('trusslineDeps')
 
 // The game's CMake tree lives at the repository root, not under android/.
 def truss1ineRoot = "${rootDir}/../.."
+def bundledDataRoot = providers.gradleProperty('trusslineDataRoot')
+def generatedAssetsDir = layout.buildDirectory.dir('generated/trusslineAssets')
+
+tasks.register('stageTrusslineData') {
+    inputs.property('dataRoot', bundledDataRoot.orElse(''))
+    if (bundledDataRoot.isPresent()) {
+        inputs.dir(bundledDataRoot)
+    }
+    outputs.dir(generatedAssetsDir)
+
+    doLast {
+        def outputRoot = generatedAssetsDir.get().asFile
+        def assetRoot = new File(outputRoot, 'trussline-data')
+        delete(outputRoot)
+        assetRoot.mkdirs()
+
+        def sourceRoot = bundledDataRoot.isPresent() ? file(bundledDataRoot.get()) : null
+        def files = []
+        if (sourceRoot != null) {
+            ['resources', 'content', 'languages'].each { directoryName ->
+                def sourceDirectory = new File(sourceRoot, directoryName)
+                if (sourceDirectory.isDirectory()) {
+                    copy {
+                        from sourceDirectory
+                        into new File(assetRoot, directoryName)
+                        if (directoryName == 'resources') {
+                            exclude 'mygui.zip', 'dashboards.zip'
+                        }
+                    }
+                    fileTree(sourceDirectory).matching { include '**/*' }.files
+                            .findAll { it.isFile() }
+                            .findAll { sourceFile ->
+                                directoryName != 'resources' ||
+                                        !(sourceFile.name in ['mygui.zip', 'dashboards.zip'])
+                            }
+                            .each { sourceFile ->
+                                files.add([sourceFile, directoryName + '/' + sourceDirectory.toPath().relativize(sourceFile.toPath()).toString().replace('\\', '/')])
+                            }
+                }
+            }
+        }
+
+        files.sort { left, right -> left[1] <=> right[1] }
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        long totalBytes = 0
+        files.each { entry ->
+            digest.update(entry[1].getBytes(java.nio.charset.StandardCharsets.UTF_8))
+            digest.update((byte) 0)
+            entry[0].withInputStream { stream ->
+                byte[] buffer = new byte[1024 * 1024]
+                int read
+                while ((read = stream.read(buffer)) >= 0) {
+                    if (read > 0) {
+                        digest.update(buffer, 0, read)
+                        totalBytes += read
+                    }
+                }
+            }
+        }
+        def version = files.isEmpty() ? 'none' : digest.digest().encodeHex().toString()
+        new File(assetRoot, 'content-manifest.properties').setText(
+                "schema=1\nversion=${version}\nfileCount=${files.size()}\ntotalBytes=${totalBytes}\n",
+                'US-ASCII')
+        logger.lifecycle("Trussline bundled data: ${files.size()} files, ${totalBytes} bytes, version ${version}")
+    }
+}
 
 android {
     namespace 'org.trussline.game'
@@ -30,7 +96,13 @@ android {
             // arm64-v8a is the only SHIPPING ABI (D-003). x86_64 is allowed for
             // the emulator but is never a release artifact - see the superbuild's
             // matching warning.
-            abiFilters 'arm64-v8a'
+            // arm64-v8a is the only SHIPPING ABI. x86_64 is built only when
+            // explicitly asked for (-PtrusslineAbi=x86_64), because the Android
+            // emulator requires the system image to match the host and an arm64
+            // AVD will not run on an x86_64 machine at all - so emulator testing
+            // has no other option. Nothing built for x86_64 is ever shipped or
+            // counts as Gate 1 evidence (D-013).
+            abiFilters project.findProperty('trusslineAbi') ?: 'arm64-v8a'
         }
 
         externalNativeBuild {
@@ -99,13 +171,60 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    sourceSets {
+        main.assets.srcDir(generatedAssetsDir)
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('stageTrusslineData')
 }
 
 dependencies {
+    // AGDK Game Controller (Paddleboat). It normalizes Android controller
+    // layouts, exposes hotplug/reconnect state and supplies the device mapping
+    // database. GameActivity still owns the event buffer; AndroidMain forwards
+    // controller events into Paddleboat and polls its standardized snapshot.
+    implementation 'androidx.games:games-controller:2.0.2'
+
+    // AGDK Frame Pacing (Swappy), pinned at the stable release that added
+    // Vulkan frame statistics. The native library is linked through Prefab in
+    // source/main/CMakeLists.txt; this declaration supplies that package.
+    implementation 'androidx.games:games-frame-pacing:2.0.0'
+
     // GameActivity from the Android Game Development Kit, delivered as a Prefab
     // static library. This is what ROADMAP 2.3 specifies over the older
     // NativeActivity/native_app_glue path Spike A used: it owns the activity
     // lifecycle properly and, more importantly for Phase 5, it is the supported
     // route to text input and the Game Controller library.
     implementation 'androidx.games:games-activity:3.0.5'
+
+    // Required, not optional. GameActivity extends
+    // androidx.appcompat.app.AppCompatActivity, and the games-activity AAR does
+    // not bundle it - so without this the app dies on launch with
+    // ClassNotFoundException for GameActivity itself. The real cause only
+    // appears in the *suppressed* part of the exception:
+    //     Suppressed: NoClassDefFoundError: Failed resolution of:
+    //     Landroidx/appcompat/app/AppCompatActivity;
+    // which is easy to miss, because the top-level error names the wrong class.
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+
+    // Kotlin stdlib version alignment. Nothing here is written in Kotlin - this
+    // is transitive fallout.
+    //
+    // games-activity pulls kotlin-stdlib-jdk7/jdk8 1.6.21, while appcompat
+    // pulls kotlin-stdlib 1.8.22. As of Kotlin 1.8 the jdk7/jdk8 artifacts were
+    // merged INTO kotlin-stdlib, so both jars now define the same classes and
+    // the build dies in checkDebugDuplicateClasses with a hundred lines of
+    // "Duplicate class kotlin.io.path.*".
+    //
+    // Constraining the split artifacts to 1.8.22 fixes it because at that
+    // version they are empty shims that just depend on kotlin-stdlib. Gradle
+    // then resolves one copy of each class. This is the alignment JetBrains
+    // documents; do not "fix" it by excluding the modules outright.
+    constraints {
+        implementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+        implementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+    }
 }
