@@ -39,6 +39,12 @@
 #define SOUND_GET_STATE(_ACTOR_, _TRIG_)        App::GetSoundScriptManager()->getTrigState( (_ACTOR_), (_TRIG_) )
 #define SOUND_MODULATE(_ACTOR_, _MOD_, _VALUE_) App::GetSoundScriptManager()->modulate    ( (_ACTOR_), (_MOD_), (_VALUE_) )
 
+// Same triggers, but addressing one linked item (e.g. a single command key)
+// instead of the actor's default sound link.
+#define SOUND_START_LINKED(_ACTOR_, _TRIG_, _LINK_TYPE_, _LINK_ITEM_ID_)            App::GetSoundScriptManager()->trigStart( (_ACTOR_), (_TRIG_), (_LINK_TYPE_), (_LINK_ITEM_ID_) )
+#define SOUND_STOP_LINKED(_ACTOR_, _TRIG_, _LINK_TYPE_, _LINK_ITEM_ID_)             App::GetSoundScriptManager()->trigStop ( (_ACTOR_), (_TRIG_), (_LINK_TYPE_), (_LINK_ITEM_ID_) )
+#define SOUND_MODULATE_LINKED(_ACTOR_, _MOD_, _VALUE_, _LINK_TYPE_, _LINK_ITEM_ID_) App::GetSoundScriptManager()->modulate( (_ACTOR_), (_MOD_), (_VALUE_), (_LINK_TYPE_), (_LINK_ITEM_ID_) )
+
 namespace RoR {
 
 /// @addtogroup Audio
@@ -384,5 +390,8 @@ private:
 #define SOUND_KILL(_ACTOR_, _TRIG_)
 #define SOUND_GET_STATE(_ACTOR_, _TRIG_) (false)
 #define SOUND_MODULATE(_ACTOR_, _MOD_, _VALUE_)
+#define SOUND_START_LINKED(_ACTOR_, _TRIG_, _LINK_TYPE_, _LINK_ITEM_ID_)
+#define SOUND_STOP_LINKED(_ACTOR_, _TRIG_, _LINK_TYPE_, _LINK_ITEM_ID_)
+#define SOUND_MODULATE_LINKED(_ACTOR_, _MOD_, _VALUE_, _LINK_TYPE_, _LINK_ITEM_ID_)
 
 #endif // USE_OPENAL

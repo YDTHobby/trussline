@@ -20,14 +20,19 @@
 
 #pragma once
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
+#include "SimData.h" // SimVec3 snapshot storage
+
+#ifdef TL_SOLVER_STANDALONE
+#   include "OgreFwd.h" // Ogre::Timer held by pointer only
+#endif
 
 namespace RoR {
 
 struct node_simple_t
 {
-    Ogre::Vector3 position;
-    Ogre::Vector3 velocity;
+    SimVec3 position;
+    SimVec3 velocity;
 };
 
 struct beam_simple_t

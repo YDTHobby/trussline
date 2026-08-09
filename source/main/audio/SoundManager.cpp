@@ -22,6 +22,9 @@
 #ifdef USE_OPENAL
 
 #include "SoundManager.h"
+#include "GfxActor.h"
+#include "SimAxisAlignedBoxOgre.h"
+#include "Vec3Ogre.h"
 
 #include "AeroEngine.h"
 #include "Application.h"
@@ -406,7 +409,7 @@ void SoundManager::Update(const float dt)
         return;
 
     const auto water = App::GetGameContext()->GetTerrain()->getWater();
-    m_listener_is_underwater = (water != nullptr ? water->IsUnderWater(m_listener_position) : false);
+    m_listener_is_underwater = (water != nullptr ? water->IsUnderWater(ToVec3(m_listener_position)) : false);
 
     this->UpdateGlobalDopplerFactor();
     this->recomputeAllSources();
@@ -560,7 +563,7 @@ const EFXEAXREVERBPROPERTIES* SoundManager::GetReverbPresetAt(const Ogre::Vector
     }
 
     const auto water = App::GetGameContext()->GetTerrain()->getWater();
-    bool position_is_underwater = (water != nullptr ? water->IsUnderWater(position) : false);
+    bool position_is_underwater = (water != nullptr ? water->IsUnderWater(ToVec3(position)) : false);
     if (position_is_underwater)
     {
         return this->GetEfxProperties("EFX_REVERB_PRESET_UNDERWATER");
@@ -789,7 +792,7 @@ std::tuple<Ogre::Vector3, float, float> SoundManager::ComputeEarlyReflectionsPro
             // ignore own truck if player is driving one
             if (actor == App::GetGameContext()->GetPlayerCharacter()->GetActorCoupling()) { continue; }
 
-            intersection = ray.intersects(actor->ar_bounding_box);
+            intersection = ray.intersects(ToOgreAxisAlignedBox(actor->ar_bounding_box));
             if (intersection.first && intersection.second <= max_distance)
             {
                 closest_surface_distance_in_this_direction = std::min(closest_surface_distance_in_this_direction, intersection.second);
@@ -1023,7 +1026,7 @@ bool SoundManager::IsHardwareSourceObstructed(const int hardware_index) const
     (
            App::audio_force_obstruction_inside_vehicles->getBool()
         && App::GetGameContext()->GetPlayerCharacter()->GetActorCoupling() != nullptr
-        && App::GetGameContext()->GetPlayerCharacter()->GetActorCoupling()->ar_bounding_box.contains(m_listener_position)
+        && App::GetGameContext()->GetPlayerCharacter()->GetActorCoupling()->ar_bounding_box.contains(ToVec3(m_listener_position))
     )
     {
         return true;
@@ -1099,7 +1102,7 @@ bool SoundManager::IsHardwareSourceObstructed(const int hardware_index) const
                 continue;
             }
 
-            intersection = direct_path_to_sound.intersects(actor->ar_bounding_box);
+            intersection = direct_path_to_sound.intersects(ToOgreAxisAlignedBox(actor->ar_bounding_box));
             obstruction_detected = intersection.first && intersection.second <= 1.0f;
             if (obstruction_detected)
             {

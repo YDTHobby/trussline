@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "ScriptEngine.h"
 #include "AeroEngine.h"
 #include "SimData.h"
@@ -11,8 +12,8 @@ void RoR::RegisterAircraftEngine(asIScriptEngine* engine)
 {
     int result = 0;
 
-    AeroEngine::RegisterRefCountingObject(engine, "AircraftEngineClass");
-    AeroEnginePtr::RegisterRefCountingObjectPtr(engine, "AircraftEngineClassPtr", "AircraftEngineClass");
+    RegisterRefCountingObject<AeroEngine>(engine, "AircraftEngineClass");
+    RegisterRefCountingObjectPtr<AeroEnginePtr>(engine, "AircraftEngineClassPtr", "AircraftEngineClass");
 
     // enum AircraftDataTypes
     result = engine->RegisterEnum("AircraftEngineTypes"); ROR_ASSERT(result >= 0);

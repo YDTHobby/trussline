@@ -23,6 +23,7 @@
 /// @author Petr Ohlidal
  
 #include "Application.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "ScriptEngine.h"
 #include "Terrain.h"
 #include "TerrainEditor.h"
@@ -45,8 +46,8 @@ void RoR::RegisterTerrain(asIScriptEngine* engine)
     result = engine->RegisterEnumValue("SpecialObjectType", "SPECIAL_OBJECT_TRUCK2", (int)TObjSpecialObject::TRUCK2); ROR_ASSERT(result >= 0);
 
 
-    Terrain::RegisterRefCountingObject(engine, "TerrainClass");
-    TerrainPtr::RegisterRefCountingObjectPtr(engine, "TerrainClassPtr", "TerrainClass");
+    RegisterRefCountingObject<Terrain>(engine, "TerrainClass");
+    RegisterRefCountingObjectPtr<TerrainPtr>(engine, "TerrainClassPtr", "TerrainClass");
 
     // PLEASE maintain same order as in 'terrain/Terrain.cpp' and 'doc/angelscript/TerrainClass.h'
 
@@ -71,8 +72,8 @@ void RoR::RegisterTerrain(asIScriptEngine* engine)
     result = engine->RegisterObjectMethod("TerrainClass", "ProceduralManagerClassPtr @getProceduralManager()", asMETHOD(RoR::Terrain, getProceduralManager), asCALL_THISCALL); ROR_ASSERT(result >= 0);
 
 
-    TerrainEditorObject::RegisterRefCountingObject(engine, "TerrainEditorObjectClass");
-    TerrainEditorObjectPtr::RegisterRefCountingObjectPtr(engine, "TerrainEditorObjectClassPtr", "TerrainEditorObjectClass");
+    RegisterRefCountingObject<TerrainEditorObject>(engine, "TerrainEditorObjectClass");
+    RegisterRefCountingObjectPtr<TerrainEditorObjectPtr>(engine, "TerrainEditorObjectClassPtr", "TerrainEditorObjectClass");
 
     result = engine->RegisterObjectMethod("TerrainEditorObjectClass", "const vector3& getPosition()", asMETHOD(RoR::TerrainEditorObject, getPosition), asCALL_THISCALL); ROR_ASSERT(result >= 0);
     result = engine->RegisterObjectMethod("TerrainEditorObjectClass", "const vector3& getRotation()", asMETHOD(RoR::TerrainEditorObject, getRotation), asCALL_THISCALL); ROR_ASSERT(result >= 0);

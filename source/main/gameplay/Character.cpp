@@ -20,6 +20,8 @@
 */
 
 #include "Character.h"
+#include "GfxActor.h"
+#include "Vec3Ogre.h"
 
 #include "Application.h"
 #include "Actor.h"
@@ -161,7 +163,7 @@ void Character::update(float dt)
             float depth = 0.0f;
             for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
             {
-                if (actor->ar_bounding_box.contains(position))
+                if (actor->ar_bounding_box.contains(ToVec3(position)))
                 {
                     for (int i = 0; i < actor->ar_num_collcabs; i++)
                     {
@@ -222,7 +224,7 @@ void Character::update(float dt)
 
         if (App::GetGameContext()->GetTerrain()->getWater())
         {
-            wheight = App::GetGameContext()->GetTerrain()->getWater()->CalcWavesHeight(position);
+            wheight = App::GetGameContext()->GetTerrain()->getWater()->CalcWavesHeight(ToVec3(position));
             if (position.y < wheight - 1.8f)
             {
                 position.y = wheight - 1.8f;

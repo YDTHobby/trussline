@@ -20,6 +20,7 @@
 */
 
 #include "VehicleAI.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "AngelScriptBindings.h"
 #include <angelscript.h>
 
@@ -41,8 +42,8 @@ void RoR::RegisterVehicleAi(asIScriptEngine *engine)
     result = engine->RegisterEnumValue("AiValues", "AI_POWER", AI_POWER); ROR_ASSERT(result >= 0);
 
     // (ref object) VehicleAI
-    VehicleAI::RegisterRefCountingObject(engine, "VehicleAIClass");
-    VehicleAIPtr::RegisterRefCountingObjectPtr(engine, "VehicleAIClassPtr", "VehicleAIClass");
+    RegisterRefCountingObject<VehicleAI>(engine, "VehicleAIClass");
+    RegisterRefCountingObjectPtr<VehicleAIPtr>(engine, "VehicleAIClassPtr", "VehicleAIClass");
 
     // PLEASE maintain the same order as in 'VehicleAI.h' and 'doc/../VehicleAIClass.h'
     result = engine->RegisterObjectMethod("VehicleAIClass", "void setActive(bool)", asMETHOD(VehicleAI, setActive), asCALL_THISCALL); ROR_ASSERT(result >= 0);

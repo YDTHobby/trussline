@@ -72,15 +72,13 @@ using namespace RoR;
 
 DECLARE_RESOURCE_PACK( OGRE_CORE,             "OgreCore",             "OgreCoreRG");
 DECLARE_RESOURCE_PACK( OGRE_MEDIA,            "ogre_media",           "OgreMediaRG");
-DECLARE_RESOURCE_PACK( WALLPAPERS,            "wallpapers",           "Wallpapers");
 DECLARE_RESOURCE_PACK( AIRFOILS,              "airfoils",             "AirfoilsRG");
-DECLARE_RESOURCE_PACK( CAELUM,                "caelum",               "CaelumRG");
+// CAELUM pack removed in Phase 6.3 along with the library and its eight Cg shaders.
 DECLARE_RESOURCE_PACK( CUBEMAPS,              "cubemaps",             "CubemapsRG");
 DECLARE_RESOURCE_PACK( DASHBOARDS,            "dashboards",           "DashboardsRG");
 DECLARE_RESOURCE_PACK( FAMICONS,              "famicons",             "FamiconsRG");
 DECLARE_RESOURCE_PACK( FLAGS,                 "flags",                "FlagsRG");
 DECLARE_RESOURCE_PACK( FONTS,                 "fonts",                "FontsRG");
-DECLARE_RESOURCE_PACK( HYDRAX,                "hydrax",               "HydraxRG");
 DECLARE_RESOURCE_PACK( ICONS,                 "icons",                "IconsRG");
 DECLARE_RESOURCE_PACK( MATERIALS,             "materials",            "MaterialsRG");
 DECLARE_RESOURCE_PACK( MESHES,                "meshes",               "MeshesRG");
@@ -175,8 +173,10 @@ void ContentManager::InitContentManager()
     Ogre::MovableObject::setDefaultVisibilityFlags(DEPTHMAP_ENABLED);
 
 
+#ifdef USE_MYGUI
     this->AddResourcePack(ResourcePack::MYGUI);
     this->AddResourcePack(ResourcePack::DASHBOARDS);
+#endif
 
 
 #ifdef _WIN32
@@ -283,8 +283,10 @@ void ContentManager::InitModCache(CacheValidity validity)
     ResourceGroupManager::getSingleton().addResourceLocation(PathCombine(App::sys_process_dir->getStr(), "content") , "FileSystem", RGN_CONTENT);
     std::string objects = PathCombine("resources", "beamobjects.zip");
     ResourceGroupManager::getSingleton().addResourceLocation(PathCombine(App::sys_process_dir->getStr(), objects)   , "Zip"       , RGN_CONTENT);
+#ifdef USE_MYGUI
     std::string dashboards = PathCombine("resources", "dashboards.zip");
     ResourceGroupManager::getSingleton().addResourceLocation(PathCombine(App::sys_process_dir->getStr(), dashboards), "Zip", RGN_CONTENT);
+#endif
     std::string gadgets = PathCombine("resources", "gadgets.zip");
     ResourceGroupManager::getSingleton().addResourceLocation(PathCombine(App::sys_process_dir->getStr(), gadgets), "Zip", RGN_CONTENT);
     
@@ -329,6 +331,23 @@ void ContentManager::InitModCache(CacheValidity validity)
 
 Ogre::DataStreamPtr ContentManager::resourceLoading(const Ogre::String& name, const Ogre::String& group, Ogre::Resource* resource)
 {
+    // Mod/vehicle bundles live outside OGRE's global resource pool, but managed
+    // programs are deliberately injected into each of those groups. Their
+    // OgreUnifiedShader.h include must still come from the single pinned copy
+    // in ogre_media; duplicating the header into every shader tree would make
+    // R-22 media drift even easier to reintroduce. The nested open calls this
+    // listener once more with OgreMediaRG, where the guard falls through to
+    // OGRE's normal archive lookup.
+    const bool is_ogre_shader_include =
+        name == "OgreUnifiedShader.h" ||
+        name == "HLSL_SM4Support.hlsl" ||
+        name == "GLSL_GL3Support.glsl";
+    if (is_ogre_shader_include && group != ResourcePack::OGRE_MEDIA.resource_group_name)
+    {
+        return Ogre::ResourceGroupManager::getSingleton().openResource(
+            name, ResourcePack::OGRE_MEDIA.resource_group_name, nullptr, false);
+    }
+
     return Ogre::DataStreamPtr();
 }
 
@@ -423,11 +442,9 @@ void ContentManager::LoadGameplayResources()
         m_base_resource_loaded = true;
     }
 
-    if (App::gfx_water_mode->getEnum<GfxWaterMode>() == GfxWaterMode::HYDRAX)
-        this->AddResourcePack(ContentManager::ResourcePack::HYDRAX);
-
-    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::CAELUM)
-        this->AddResourcePack(ContentManager::ResourcePack::CAELUM);
+    // The procedural sky and the Trussline water both live in the always-loaded
+    // material packs; neither needs a pack of its own, which is the point of
+    // replacing vendored sky/water libraries (ROADMAP 6.3).
 
     if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::SKYX)
         this->AddResourcePack(ContentManager::ResourcePack::SKYX);

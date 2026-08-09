@@ -21,6 +21,7 @@
 #include "Replay.h"
 
 #include "Application.h"
+#include "AppContext.h"
 #include "Actor.h"
 #include "ActorManager.h"
 #include "GameContext.h"
@@ -66,7 +67,7 @@ Replay::Replay(ActorPtr actor, int _numFrames)
     // windowing
     int width = 300;
     int height = 60;
-    int x = (MyGUI::RenderManager::getInstance().getViewSize().width - width) / 2;
+    int x = (static_cast<int>(App::GetAppContext()->GetRenderWindow()->getWidth()) - width) / 2;
     int y = 0;
 }
 

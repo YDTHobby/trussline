@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "ScriptEngine.h"
 #include "DashBoardManager.h"
 
@@ -10,8 +11,8 @@ void RoR::RegisterDashBoardManager(asIScriptEngine* engine)
 {
     int result = 0;
 
-    DashBoardManager::RegisterRefCountingObject(engine, "DashBoardManagerClass");
-    DashBoardManagerPtr::RegisterRefCountingObjectPtr(engine, "DashBoardManagerClassPtr", "DashBoardManagerClass");
+    RegisterRefCountingObject<DashBoardManager>(engine, "DashBoardManagerClass");
+    RegisterRefCountingObjectPtr<DashBoardManagerPtr>(engine, "DashBoardManagerClassPtr", "DashBoardManagerClass");
 
     // enum DashboardDataTypes
     result = engine->RegisterEnum("DashboardDataTypes"); ROR_ASSERT(result >= 0);

@@ -29,6 +29,11 @@
 
 using namespace RoR;
 
+TyrePressure::TyrePressure(ActorPtr actor):
+    m_actor(actor)
+{
+}
+
 void TyrePressure::UpdateInputEvents(float dt)
 {
     if (App::GetInputEngine()->getEventBoolValue(EV_COMMON_PRESSURE_LESS))

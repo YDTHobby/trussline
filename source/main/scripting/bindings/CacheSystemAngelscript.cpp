@@ -20,6 +20,7 @@
 */
 
 #include "Actor.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "AngelScriptBindings.h"
 #include "CacheSystem.h"
 #include "ScriptEngine.h"
@@ -111,8 +112,8 @@ CScriptDictionary* CacheSystemQueryWrapper(CacheSystem* self, CScriptDictionary*
 
 void RoR::RegisterCacheSystem(asIScriptEngine *engine)
 {
-    CacheEntry::RegisterRefCountingObject(engine, "CacheEntryClass");
-    CacheEntryPtr::RegisterRefCountingObjectPtr(engine, "CacheEntryClassPtr", "CacheEntryClass");
+    RegisterRefCountingObject<CacheEntry>(engine, "CacheEntryClass");
+    RegisterRefCountingObjectPtr<CacheEntryPtr>(engine, "CacheEntryClassPtr", "CacheEntryClass");
     
     int result;
     

@@ -24,9 +24,12 @@
 /// @date   11th of March 2011
 
 #include "SceneMouse.h"
+#include "GfxActor.h"
+#include "SimAxisAlignedBoxOgre.h"
 
 #include "Actor.h"
 #include "Application.h"
+#include "InputEngine.h"
 #include "GameContext.h"
 #include "GfxScene.h"
 #include "ScriptEngine.h"
@@ -133,7 +136,7 @@ bool SceneMouse::handleMouseMoved()
             if (actor->ar_state == ActorState::LOCAL_SIMULATED)
             {
                 // check if our ray intersects with the bounding box of the truck
-                std::pair<bool, Real> pair = mouseRay.intersects(actor->ar_bounding_box);
+                std::pair<bool, Real> pair = mouseRay.intersects(ToOgreAxisAlignedBox(actor->ar_bounding_box));
                 if (!pair.first)
                     continue;
 

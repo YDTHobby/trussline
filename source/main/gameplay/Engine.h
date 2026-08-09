@@ -23,10 +23,12 @@
 
 /// @file
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
 #include "RefCountingObject.h"
+#include "VehicleTypes.h" // SimGearboxMode
 
-#include <Ogre.h>
+#include <deque>
+#include <string>
 #include <vector>
 
 namespace RoR {
@@ -51,7 +53,7 @@ public:
 
     void           SetEngineOptions(float einertia, char etype, float eclutch, float ctime, float stime, float pstime, float irpm, float srpm, float maximix, float minimix, float ebraking);
     void           SetTurboOptions(int type, float tinertiaFactor, int nturbos, float param1, float param2, float param3, float param4, float param5, float param6, float param7, float param8, float param9, float param10, float param11);
-    
+
     /// @name Definition; keyword 'engine'
     /// @{
     float          getShiftDownRPM() const { return m_engine_min_rpm; } //!< Shift down RPM ('engine' attr #1)
@@ -85,7 +87,7 @@ public:
     /// @{
     TorqueCurve*   getTorqueCurve() { return m_torque_curve; }
     /// @}
-    
+
     /// @name General state getters
     /// @{
     float          getAcc();
@@ -188,7 +190,7 @@ private:
     // Gearbox
     float          m_ref_wheel_revolutions; //!< Gears; estimated wheel revolutions based on current vehicle speed along the longi. axis
     float          m_cur_wheel_revolutions; //!< Gears; measured wheel revolutions
-    int            m_cur_gear;              //!< Gears; Current gear {-1 = reverse, 0 = neutral, 1...21 = forward} 
+    int            m_cur_gear;              //!< Gears; Current gear {-1 = reverse, 0 = neutral, 1...21 = forward}
     int            m_cur_gear_range;        //!< Gears
     int            m_num_gears;             //!< Num. forward gears
     std::vector<float> m_gear_ratios;       //!< [R|N|1|...] ('engine' attrs #4[global],#5[R],#6[N],#7[1]...)
@@ -210,9 +212,9 @@ private:
     float          m_cur_acc;               //!< Engine
     float          m_cur_engine_rpm;        //!< Engine
     float          m_cur_engine_torque;     //!< Engine
-    float          m_diff_ratio;            //!< Global gear ratio ('engine' attr #4) 
+    float          m_diff_ratio;            //!< Global gear ratio ('engine' attr #4)
     float          m_tcase_ratio;           //!< Engine
-    float          m_engine_torque;         //!< Torque in N/m ('engine' attr #3) 
+    float          m_engine_torque;         //!< Torque in N/m ('engine' attr #3)
     float          m_hydropump_state;       //!< Engine
     float          m_min_idle_mixture;      //!< Minimum throttle to maintain the idle RPM ('engoption' attr #10)
     float          m_max_idle_mixture;      //!< Maximum throttle to maintain the idle RPM ('engoption' attr #9)

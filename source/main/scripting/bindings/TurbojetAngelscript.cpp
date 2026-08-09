@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "ScriptEngine.h"
 #include "TurboJet.h"
 #include "SimData.h"
@@ -11,8 +12,8 @@ void RoR::RegisterTurbojet(asIScriptEngine* engine)
 {
     int result = 0;
 
-    AeroEngine::RegisterRefCountingObject(engine, "TurbojetClass");
-    AeroEnginePtr::RegisterRefCountingObjectPtr(engine, "TurbojetClassPtr", "TurbojetClass");
+    RegisterRefCountingObject<AeroEngine>(engine, "TurbojetClass");
+    RegisterRefCountingObjectPtr<AeroEnginePtr>(engine, "TurbojetClassPtr", "TurbojetClass");
 
     // PLEASE maintain same order as in 'physics/air/Turbojet.h' and 'doc/angelscript/Script2Game/TurbojetClass.h'
     result = engine->RegisterObjectMethod("TurbojetClass", "float getMaxDryThrust()", asMETHOD(Turbojet, getMaxDryThrust), asCALL_THISCALL); ROR_ASSERT(result >= 0);

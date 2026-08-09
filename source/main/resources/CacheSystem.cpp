@@ -1609,6 +1609,15 @@ void CacheSystem::LoadResource(CacheEntryPtr& entry)
 
         // Initialize resource group
         ResourceGroupManager::getSingleton().initialiseResourceGroup(group);
+
+        // A downloaded mod may name GPU programs this build cannot supply -
+        // overwhelmingly Cg, which Trussline deliberately does not load. Those
+        // materials parse fine and then have zero supported techniques, which
+        // renders as a blank white surface with no error the player can act on.
+        // Recover them here, while the group is freshly parsed, by dropping the
+        // program references and letting RTSS shade the remaining pass state.
+        GfxScene::SalvageUnsupportedMaterials();
+
         entry->resource_group = group;
 
         this->LoadSupplementaryDocuments(entry);

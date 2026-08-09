@@ -115,6 +115,7 @@ void registerEventTypeEnum(asIScriptEngine* engine)
     result = engine->RegisterEnumValue("inputEvents", "EV_SKY_INCREASE_TIME",              EV_SKY_INCREASE_TIME          ); ROR_ASSERT(result >= 0);
     result = engine->RegisterEnumValue("inputEvents", "EV_SKY_INCREASE_TIME_FAST",         EV_SKY_INCREASE_TIME_FAST     ); ROR_ASSERT(result >= 0);
     result = engine->RegisterEnumValue("inputEvents", "EV_CAMERA_CHANGE",                  EV_CAMERA_CHANGE              ); ROR_ASSERT(result >= 0);
+    result = engine->RegisterEnumValue("inputEvents", "EV_CAMERA_CYCLE_VEHICLE",           EV_CAMERA_CYCLE_VEHICLE       ); ROR_ASSERT(result >= 0);
     result = engine->RegisterEnumValue("inputEvents", "EV_CAMERA_DOWN",                    EV_CAMERA_DOWN                ); ROR_ASSERT(result >= 0);
     result = engine->RegisterEnumValue("inputEvents", "EV_CAMERA_FREE_MODE",               EV_CAMERA_FREE_MODE           ); ROR_ASSERT(result >= 0);
     result = engine->RegisterEnumValue("inputEvents", "EV_CAMERA_FREE_MODE_FIX",           EV_CAMERA_FREE_MODE_FIX       ); ROR_ASSERT(result >= 0);

@@ -20,6 +20,7 @@
 */
 
 #include "LocalStorage.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "AngelScriptBindings.h"
 
 #include <angelscript.h>
@@ -34,8 +35,8 @@ static LocalStorage* LocalStorageFactory(std::string filename, const std::string
 
 void RoR::RegisterLocalStorage(asIScriptEngine *engine)
 {
-    LocalStorage::RegisterRefCountingObject(engine, "LocalStorageClass");
-    LocalStoragePtr::RegisterRefCountingObjectPtr(engine, "LocalStorageClassPtr", "LocalStorageClass");
+    RegisterRefCountingObject<LocalStorage>(engine, "LocalStorageClass");
+    RegisterRefCountingObjectPtr<LocalStoragePtr>(engine, "LocalStorageClassPtr", "LocalStorageClass");
 
     int r;
     r = engine->RegisterObjectBehaviour("LocalStorageClass", asBEHAVE_FACTORY, "LocalStorageClass@+ f(string, const string&in = \"common\", const string&in = \"Cache\")", asFUNCTION(LocalStorageFactory), asCALL_CDECL); ROR_ASSERT(r >= 0);

@@ -54,7 +54,6 @@ public:
         /// #include it) and the terrain shader library.
         /// Re-vendor this whenever the OGRE pin moves. See R-22 in RISKS.md.
         static const ResourcePack OGRE_MEDIA;
-        static const ResourcePack WALLPAPERS;
         static const ResourcePack AIRFOILS;
         static const ResourcePack BEAM_OBJECTS;
         static const ResourcePack CAELUM;
@@ -63,7 +62,6 @@ public:
         static const ResourcePack FAMICONS;
         static const ResourcePack FLAGS;
         static const ResourcePack FONTS;
-        static const ResourcePack HYDRAX;
         static const ResourcePack ICONS;
         static const ResourcePack MATERIALS;
         static const ResourcePack MESHES;

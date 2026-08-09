@@ -20,6 +20,7 @@
 */
 
 #include "Actor.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "AngelScriptBindings.h"
 #include "ScriptEngine.h"
 #include "ScriptUtils.h"
@@ -128,8 +129,8 @@ void RoR::RegisterActor(asIScriptEngine *engine)
     result = engine->RegisterEnumValue("ActorSimAttr", "ACTORSIMATTR_SCREWPROP_MAX_POWER", (int)ACTORSIMATTR_SCREWPROP_MAX_POWER); ROR_ASSERT(result >= 0);
 
     // class Actor (historically Beam)
-    Actor::RegisterRefCountingObject(engine, "BeamClass");
-    ActorPtr::RegisterRefCountingObjectPtr(engine, "BeamClassPtr", "BeamClass");
+    RegisterRefCountingObject<Actor>(engine, "BeamClass");
+    RegisterRefCountingObjectPtr<ActorPtr>(engine, "BeamClassPtr", "BeamClass");
 
     // - physics state (PLEASE maintain the same order as 'Actor.h' and 'doc/angelscript/.../BeamClass.h')
     result = engine->RegisterObjectMethod("BeamClass", "TruckState getTruckState()", asMETHOD(Actor,getTruckState), asCALL_THISCALL); ROR_ASSERT(result>=0);

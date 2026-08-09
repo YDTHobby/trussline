@@ -29,30 +29,16 @@
 
 using namespace RoR;
 
-#ifdef USE_DISCORD_RPC
-void DiscordErrorCallback(int, const char *error)
-{
-    RoR::LogFormat("Discord Error: %s", error);
-}
-
-void DiscordReadyCallback(const DiscordUser *user)
-{
-    RoR::LogFormat("Discord Ready: %s", user->username);
-}
-#endif
-
 void DiscordRpc::Init()
 {
 #ifdef USE_DISCORD_RPC
     if(App::io_discord_rpc->getBool())
     {
-        DiscordEventHandlers handlers;
-        memset(&handlers, 0, sizeof(handlers));
-        handlers.ready = DiscordReadyCallback;
-        handlers.errored = DiscordErrorCallback;
-
-        // Discord_Initialize(const char* applicationId, DiscordEventHandlers* handlers, int autoRegister, const char* optionalSteamId)
-        Discord_Initialize("492484203435393035", &handlers, 1, "1234");
+        // The inherited application ID belongs to the upstream project and
+        // makes Discord display upstream branding even if our local strings
+        // are clean. Stay disabled until Trussline owns an application ID.
+        LOG("[Trussline|Discord] Rich Presence disabled: no Trussline application ID is configured.");
+        App::io_discord_rpc->setVal(false);
     }
 #endif
 }
@@ -60,7 +46,7 @@ void DiscordRpc::Init()
 void DiscordRpc::UpdatePresence()
 {
 #ifdef USE_DISCORD_RPC
-    if(App::io_discord_rpc->getBool())
+    if(m_initialized && App::io_discord_rpc->getBool())
     {
         char buffer[256];
         DiscordRichPresence discordPresence;
@@ -80,8 +66,6 @@ void DiscordRpc::UpdatePresence()
         }
         discordPresence.details = buffer;
         discordPresence.startTimestamp = time(0);
-        discordPresence.largeImageKey = "ror_logo_t";
-        discordPresence.largeImageText = "Rigs of Rods";
         Discord_UpdatePresence(&discordPresence);
     }
 #endif
@@ -90,6 +74,10 @@ void DiscordRpc::UpdatePresence()
 void DiscordRpc::Shutdown()
 {
 #ifdef USE_DISCORD_RPC
-    Discord_Shutdown();
+    if (m_initialized)
+    {
+        Discord_Shutdown();
+        m_initialized = false;
+    }
 #endif
 }

@@ -26,6 +26,7 @@
 #include "RigDef_Serializer.h"
 
 #include "Actor.h"
+#include "DashBoardManager.h"
 #include "GUIManager.h"
 #include "RigDef_File.h"
 
@@ -52,7 +53,7 @@ void Serializer::Serialize()
     // Write banner
     m_stream
         << "; ---------------------------------------------------------------------------- ;" << endl
-        << "; Project: Rigs of Rods (http://www.rigsofrods.org)                            ;" << endl
+        << "; Project: Trussline                                                         ;" << endl
         << "; File format: https://docs.rigsofrods.org/vehicle-creation/fileformat-truck   ;" << endl
         << "; ---------------------------------------------------------------------------- ;" << endl
         << endl;

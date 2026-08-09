@@ -21,6 +21,7 @@
 /// @author Petr Ohlidal
 
 #include "ScriptEngine.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "Sound.h"
 #include "SoundScriptManager.h"
 
@@ -135,8 +136,8 @@ void RoR::RegisterSoundScript(AngelScript::asIScriptEngine* engine)
     result = engine->RegisterEnumValue("ModulationSources", "SS_MOD_MUSIC_VOLUME", SS_MOD_MUSIC_VOLUME); ROR_ASSERT(result >= 0);
 
     // class SoundScriptTemplate
-    SoundScriptTemplate::RegisterRefCountingObject(engine, "SoundScriptTemplateClass");
-    SoundScriptTemplatePtr::RegisterRefCountingObjectPtr(engine, "SoundScriptTemplateClassPtr", "SoundScriptTemplateClass");
+    RegisterRefCountingObject<SoundScriptTemplate>(engine, "SoundScriptTemplateClass");
+    RegisterRefCountingObjectPtr<SoundScriptTemplatePtr>(engine, "SoundScriptTemplateClassPtr", "SoundScriptTemplateClass");
 
     result = engine->RegisterObjectMethod("SoundScriptTemplateClass", "int getNumSounds()", asMETHOD(SoundScriptTemplate, getNumSounds), asCALL_THISCALL); ROR_ASSERT(result >= 0);
     result = engine->RegisterObjectMethod("SoundScriptTemplateClass", "string getSoundName(int)", asMETHOD(SoundScriptTemplate, getSoundName), asCALL_THISCALL); ROR_ASSERT(result >= 0);
@@ -153,8 +154,8 @@ void RoR::RegisterSoundScript(AngelScript::asIScriptEngine* engine)
     result = engine->RegisterObjectMethod("SoundScriptTemplateClass", "bool isBaseTemplate()", asMETHOD(SoundScriptTemplate, isBaseTemplate), asCALL_THISCALL); ROR_ASSERT(result >= 0);
 
     // class Sound
-    Sound::RegisterRefCountingObject(engine, "SoundClass");
-    SoundPtr::RegisterRefCountingObjectPtr(engine, "SoundClassPtr", "SoundClass");
+    RegisterRefCountingObject<Sound>(engine, "SoundClass");
+    RegisterRefCountingObjectPtr<SoundPtr>(engine, "SoundClassPtr", "SoundClass");
 
     result = engine->RegisterObjectMethod("SoundClass", "void setPitch(float pitch)", asMETHOD(Sound, setPitch), asCALL_THISCALL); ROR_ASSERT(result >= 0);
     result = engine->RegisterObjectMethod("SoundClass", "void setGain(float gain)", asMETHOD(Sound, setGain), asCALL_THISCALL); ROR_ASSERT(result >= 0);
@@ -178,8 +179,8 @@ void RoR::RegisterSoundScript(AngelScript::asIScriptEngine* engine)
     result = engine->RegisterObjectMethod("SoundClass", "int getSourceIndex()", asMETHOD(Sound, getSourceIndex), asCALL_THISCALL); ROR_ASSERT(result >= 0);
 
     // class SoundScriptInstance
-    SoundScriptInstance::RegisterRefCountingObject(engine, "SoundScriptInstanceClass");
-    SoundScriptInstancePtr::RegisterRefCountingObjectPtr(engine, "SoundScriptInstanceClassPtr", "SoundScriptInstanceClass");
+    RegisterRefCountingObject<SoundScriptInstance>(engine, "SoundScriptInstanceClass");
+    RegisterRefCountingObjectPtr<SoundScriptInstancePtr>(engine, "SoundScriptInstanceClassPtr", "SoundScriptInstanceClass");
 
     result = engine->RegisterObjectMethod("SoundScriptInstanceClass", "void runOnce()", asMETHOD(SoundScriptInstance, runOnce), asCALL_THISCALL); ROR_ASSERT(result >= 0);
     result = engine->RegisterObjectMethod("SoundScriptInstanceClass", "void setPitch(float pitch)", asMETHOD(SoundScriptInstance, setPitch), asCALL_THISCALL); ROR_ASSERT(result >= 0);

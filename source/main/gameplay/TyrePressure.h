@@ -24,7 +24,7 @@
 /// @file
 /// @brief Wheel 'pressure adjustment' logic (only for 'wheels2')
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
 
 #include <vector>
 
@@ -41,7 +41,7 @@ namespace RoR {
 class TyrePressure
 {
 public:
-    TyrePressure(ActorPtr a): m_actor(a) {}
+    TyrePressure(ActorPtr a);
 
     void                AddBeam(int beam_id) { m_pressure_beams.push_back(beam_id); }
     bool                IsEnabled() const { return m_pressure_beams.size() != 0; }

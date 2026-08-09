@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "ScriptEngine.h"
 #include "ScrewProp.h"
 #include "SimData.h"
@@ -11,8 +12,8 @@ void RoR::RegisterScrewprop(asIScriptEngine* engine)
 {
     int result = 0;
 
-    Screwprop::RegisterRefCountingObject(engine, "ScrewpropClass");
-    ScrewpropPtr::RegisterRefCountingObjectPtr(engine, "ScrewpropClassPtr", "ScrewpropClass");
+    RegisterRefCountingObject<Screwprop>(engine, "ScrewpropClass");
+    RegisterRefCountingObjectPtr<ScrewpropPtr>(engine, "ScrewpropClassPtr", "ScrewpropClass");
 
     // PLEASE maintain same order as in 'physics/water/Screwprop.h' and 'doc/angelscript/Script2Game/ScrewpropClass.h'
     result = engine->RegisterObjectMethod("ScrewpropClass", "void setThrottle(float)", asMETHOD(Screwprop, setThrottle), asCALL_THISCALL); ROR_ASSERT(result >= 0);

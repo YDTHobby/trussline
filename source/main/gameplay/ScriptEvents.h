@@ -21,10 +21,21 @@
 #pragma once
 
 #include "BitFlags.h"
+#include "ForwardDeclarations.h" // NodeNum_t, eventsource_t
 
 #include <string>
 
 namespace RoR {
+
+/// Payload of `MSG_SIM_SCRIPT_CALLBACK_QUEUED`; lives here rather than in
+/// ScriptEngine.h so physics code queuing the message needs no scripting stack.
+struct ScriptCallbackArgs
+{
+    ScriptCallbackArgs(eventsource_t* evs, NodeNum_t nd): eventsource(evs), node(nd) {}
+
+    eventsource_t* eventsource = nullptr;
+    NodeNum_t node = NODENUM_INVALID;
+};
 
 /// This enum describes what events are existing. The script can register to receive events.
 enum scriptEvents

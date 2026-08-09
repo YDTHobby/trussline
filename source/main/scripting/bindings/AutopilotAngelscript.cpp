@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "ScriptEngine.h"
 #include "AutoPilot.h"
 #include "SimData.h"
@@ -11,8 +12,8 @@ void RoR::RegisterAutopilot(asIScriptEngine* engine)
 {
     int result = 0;
 
-    Autopilot::RegisterRefCountingObject(engine, "AutopilotClass");
-    AutopilotPtr::RegisterRefCountingObjectPtr(engine, "AutopilotClassPtr", "AutopilotClass");
+    RegisterRefCountingObject<Autopilot>(engine, "AutopilotClass");
+    RegisterRefCountingObjectPtr<AutopilotPtr>(engine, "AutopilotClassPtr", "AutopilotClass");
 
     // enum APHeadingMode
     result = engine->RegisterEnum("APHeadingMode"); ROR_ASSERT(result >= 0);

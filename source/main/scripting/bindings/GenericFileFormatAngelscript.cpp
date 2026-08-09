@@ -24,6 +24,7 @@
 /// @date   12-2022
 
 #include "AngelScriptBindings.h"
+#include "RefCountingObjectPtrAngelscript.h"
 #include "GenericFileFormat.h"
 
 using namespace RoR;
@@ -67,8 +68,8 @@ void RoR::RegisterGenericFileFormat(asIScriptEngine* engine)
 
 
     // class GenericDocument
-    GenericDocument::RegisterRefCountingObject(engine, "GenericDocumentClass");
-    GenericDocumentPtr::RegisterRefCountingObjectPtr(engine, "GenericDocumentClassPtr", "GenericDocumentClass");
+    RegisterRefCountingObject<GenericDocument>(engine, "GenericDocumentClass");
+    RegisterRefCountingObjectPtr<GenericDocumentPtr>(engine, "GenericDocumentClassPtr", "GenericDocumentClass");
     engine->RegisterObjectBehaviour("GenericDocumentClass", asBEHAVE_FACTORY, "GenericDocumentClass@+ f()", asFUNCTION(GenericDocumentFactory), asCALL_CDECL);
 
     engine->RegisterObjectMethod("GenericDocumentClass", "bool loadFromResource(string,string,int)", asMETHOD(GenericDocument, loadFromResource), asCALL_THISCALL);
@@ -77,8 +78,8 @@ void RoR::RegisterGenericFileFormat(asIScriptEngine* engine)
 
     // class GenericDocContext
     // (Please maintain the same order as in 'GenericFileFormat.h' and 'doc/*/GenericDocContextClass.h')
-    GenericDocContext::RegisterRefCountingObject(engine, "GenericDocContextClass");
-    GenericDocContextPtr::RegisterRefCountingObjectPtr(engine, "GenericDocContextClassPtr", "GenericDocContextClass");
+    RegisterRefCountingObject<GenericDocContext>(engine, "GenericDocContextClass");
+    RegisterRefCountingObjectPtr<GenericDocContextPtr>(engine, "GenericDocContextClassPtr", "GenericDocContextClass");
     engine->RegisterObjectBehaviour("GenericDocContextClass", asBEHAVE_FACTORY, "GenericDocContextClass@+ f(GenericDocumentClassPtr @)", asFUNCTION(GenericDocContextFactory), asCALL_CDECL);
 
     engine->RegisterObjectMethod("GenericDocContextClass", "bool moveNext()", asMETHOD(GenericDocContext, moveNext), asCALL_THISCALL);

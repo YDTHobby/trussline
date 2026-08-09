@@ -97,13 +97,8 @@ struct LoadScriptRequest
     ActorInstanceID_t lsr_associated_actor = ACTORINSTANCEID_INVALID; //!< For ScriptCategory::ACTOR
 };
 
-struct ScriptCallbackArgs
-{
-    ScriptCallbackArgs(eventsource_t* evs, NodeNum_t nd): eventsource(evs), node(nd) {}
-
-    eventsource_t* eventsource = nullptr;
-    NodeNum_t node = NODENUM_INVALID;
-};
+// `ScriptCallbackArgs` moved to ScriptEvents.h so physics code queuing the
+// callback message does not need this header (and the scripting stack).
 
 typedef BitMask_t GetFuncFlags_t; //!< Flags for `RoR::ScriptEngine::getFunctionByDeclAndLogCandidates()`
 const GetFuncFlags_t GETFUNCFLAG_OPTIONAL = 0; //!< Only logs warning if candidate is found, to help modder find a typo.

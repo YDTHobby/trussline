@@ -32,7 +32,12 @@ class DiscordRpc
 public:
     void Init();
     void UpdatePresence();
-    void Shutdown();	
+    void Shutdown();
+
+private:
+#ifdef USE_DISCORD_RPC
+    bool m_initialized = false;
+#endif
 };
 
 /// @}   //addtogroup Network
