@@ -791,13 +791,29 @@ void TopMenubar::Draw(float dt)
                 }
             }
 
-            if (ImGui::Button(_LC("TopMenubar", "Browse gadgets ...")))
+            // Both retired on Android by D-111, and gated explicitly rather
+            // than relying on the menubar being hidden there. Today the Tools
+            // button lives inside the desktop-only region above, so neither is
+            // reachable on a phone - but that is an accident of layout, not a
+            // decision, and re-exposing the bar would silently bring both back.
+            //
+            //  * Repository: mod delivery is install-from-file only. The panel
+            //    would be a dead end - no HTTPS on Android, its host is behind
+            //    bot protection (V-150), and a project-run repository is an R-21
+            //    question, not a UI one.
+            //  * Gadgets: script tools are not an accepted content class.
+            //
+            // Hidden, not deleted. Desktop is unchanged, and D-111's revisit
+            // trigger allows the repository back if a licensed library exists.
+            const bool show_online_browsers = !MobileUi::IsEnabled();
+
+            if (show_online_browsers && ImGui::Button(_LC("TopMenubar", "Browse gadgets ...")))
             {
                 App::GetGameContext()->PushMessage(Message(MSG_GUI_OPEN_SELECTOR_REQUESTED, new LoaderType(LT_Gadget)));
                 m_open_menu = TopMenu::TOPMENU_NONE;
             }
 
-            if (ImGui::Button(_LC("TopMenubar", "Browse repository ...")))
+            if (show_online_browsers && ImGui::Button(_LC("TopMenubar", "Browse repository ...")))
             {
                 App::GetGuiManager()->RepositorySelector.SetVisible(true);
                 m_open_menu = TopMenu::TOPMENU_NONE;

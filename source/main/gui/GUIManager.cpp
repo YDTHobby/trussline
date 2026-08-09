@@ -469,7 +469,11 @@ void GUIManager::DrawCommonGui()
         this->GameControls.Draw();
     }
 
-    if (this->RepositorySelector.IsVisible())
+    // Retired on Android (D-111): mod delivery is install-from-file only, so
+    // this panel has no role there. Guarded at the draw site as well as at every
+    // entry point - it is the one place that cannot be bypassed by a console
+    // command, a script, or a future caller that forgets the rule.
+    if (this->RepositorySelector.IsVisible() && !MobileUi::IsEnabled())
     {
         this->RepositorySelector.Draw();
     }
