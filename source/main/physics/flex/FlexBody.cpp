@@ -414,6 +414,11 @@ FlexBody::FlexBody(
         }
 
         m_locators = new Locator_t[m_vertex_count];
+        // Counted, not logged per vertex. Upstream logs one line per failed
+        // vertex, which for a mod whose locators do not resolve means tens of
+        // thousands of identical lines - 60k in the V-187 capture, enough to
+        // bury everything else in the log.
+        size_t ref_fallbacks = 0, vx_fallbacks = 0, vy_fallbacks = 0, degenerate_bases = 0;
         for (int i=0; i<(int)m_vertex_count; i++)
         {
             // Is this locator is manually specified via directive 'forvert'?
@@ -445,7 +450,7 @@ FlexBody::FlexBody(
                 }
                 if (closest_node_index == -1)
                 {
-                    LOG("FLEXBODY ERROR on mesh " + mesh_name + ": REF node not found");
+                    ++ref_fallbacks;
                     closest_node_index = 0;
                 }
                 m_locators[i].ref = closest_node_index;
@@ -468,7 +473,7 @@ FlexBody::FlexBody(
                 }
                 if (closest_node_index == -1)
                 {
-                    LOG("FLEXBODY ERROR on mesh " + mesh_name + ": VX node not found");
+                    ++vx_fallbacks;
                     closest_node_index = 0;
                 }
                 m_locators[i].nx = closest_node_index;
@@ -498,7 +503,7 @@ FlexBody::FlexBody(
                 }
                 if (closest_node_index == -1)
                 {
-                    LOG("FLEXBODY ERROR on mesh " + mesh_name + ": VY node not found");
+                    ++vy_fallbacks;
                     closest_node_index = 0;
                 }
                 m_locators[i].ny = closest_node_index;
@@ -512,12 +517,58 @@ FlexBody::FlexBody(
             mat.SetColumn(1, diffY);
             mat.SetColumn(2, (diffX.crossProduct(diffY)).normalisedCopy()); // Old version: mat.SetColumn(2, nodes[loc.nz].AbsPosition-nodes[loc.ref].AbsPosition);
 
-            mat = mat.Inverse();
+            // A singular basis here is not theoretical - the three searches
+            // above each fall back to node 0 when they find nothing, so a mesh
+            // whose locators do not resolve arrives with ref == nx == ny == 0
+            // and two zero-length axes. `Matrix3::Inverse()` does not check the
+            // determinant, so the coords came out inf/NaN and the per-frame
+            // rebuild placed vertices hundreds of metres from the actor. One
+            // such triangle fills the viewport, and V-187 spent a long time
+            // reading that as a lighting, camera and shadow failure in turn.
+            //
+            // Collapsing the vertex onto its reference node is visibly wrong,
+            // but wrong and bounded beats wrong and unbounded: the mesh degrades
+            // to a blob at the node instead of a black polygon over the world,
+            // and the surrounding scene stays inspectable.
+            // Thresholding the determinant alone is not enough, and the reason
+            // is worth stating: the basis vectors are in metres, so three nodes
+            // a few centimetres apart and nearly collinear give a determinant
+            // around 1e-5 - comfortably above any "is it singular" epsilon -
+            // while the inverse still has entries around 1e5. The coordinates
+            // are what actually get multiplied back out every frame, so bound
+            // those instead. It is scale-free and catches the singular case too.
+            const bool singular = std::abs(mat.Determinant()) < 1e-8f;
+            Vector3 coords = Vector3::ZERO;
+            if (!singular)
+            {
+                coords = mat.Inverse() * (vertices[i] - nodes[m_locators[i].ref].AbsPosition);
+            }
 
-            //compute coordinates in the newly formed Euclidean basis
-            m_locators[i].coords = mat * (vertices[i] - nodes[m_locators[i].ref].AbsPosition);
+            // Legitimate locator coordinates are small multiples of the basis -
+            // single digits for a vehicle panel. Anything past this is the
+            // amplification described above, and at runtime it throws the
+            // vertex hundreds of metres out; one such triangle fills the
+            // viewport and blacks out the world (V-187).
+            if (singular || !std::isfinite(coords.x) || !std::isfinite(coords.y)
+                    || !std::isfinite(coords.z) || coords.length() > 1000.f)
+            {
+                ++degenerate_bases;
+                m_locators[i].coords = Vector3::ZERO;
+                continue;
+            }
+
+            m_locators[i].coords = coords;
 
             // that's it!
+        }
+
+        if (ref_fallbacks || vx_fallbacks || vy_fallbacks || degenerate_bases)
+        {
+            LOG(fmt::format("FLEXBODY WARNING on mesh {}: could not resolve locators for some"
+                            " vertices of {} - REF {}, VX {}, VY {}; {} vertex/vertices had a"
+                            " degenerate basis and were pinned to their reference node.",
+                mesh_name, m_vertex_count, ref_fallbacks, vx_fallbacks, vy_fallbacks,
+                degenerate_bases));
         }
 
     } // if (preloaded_from_cache == nullptr)
@@ -546,6 +597,7 @@ FlexBody::FlexBody(
 
     if (preloaded_from_cache == nullptr)
     {
+        size_t degenerate_normals = 0;
         for (int i=0; i<(int)m_vertex_count; i++)
         {
             Matrix3 mat;
@@ -556,10 +608,35 @@ FlexBody::FlexBody(
             mat.SetColumn(1, diffY);
             mat.SetColumn(2, diffX.crossProduct(diffY).normalisedCopy()); // Old version: mat.SetColumn(2, nodes[loc.nz].AbsPosition-nodes[loc.ref].AbsPosition);
 
-            mat = mat.Inverse();
+            // Same singular basis as the locator loop above, same lack of a
+            // determinant check - but this one carries normals, so it fails
+            // quietly instead of loudly: the geometry lands in the right place
+            // and shades black, because a NaN normal takes the lighting result
+            // with it. Fall back to the untransformed object-space normal,
+            // which is wrong under deformation but is a direction rather than
+            // an arithmetic accident.
+            const Ogre::Vector3 src = orientation * m_src_normals[i];
+            Ogre::Vector3 mapped = Vector3::ZERO;
+            const bool singular = std::abs(mat.Determinant()) < 1e-8f;
+            if (!singular)
+            {
+                mapped = mat.Inverse() * src;
+            }
+            if (singular || !std::isfinite(mapped.x) || !std::isfinite(mapped.y)
+                    || !std::isfinite(mapped.z) || mapped.length() > 1000.f)
+            {
+                ++degenerate_normals;
+                mapped = src.normalisedCopy();
+            }
 
             // compute coordinates in the Euclidean basis
-            m_src_normals[i] = mat*(orientation * m_src_normals[i]);
+            m_src_normals[i] = mapped;
+        }
+        if (degenerate_normals)
+        {
+            LOG(fmt::format("FLEXBODY WARNING on mesh {}: {} of {} normals had a degenerate"
+                            " basis and kept their object-space direction.",
+                mesh_name, degenerate_normals, m_vertex_count));
         }
     }
 

@@ -726,6 +726,60 @@ void GfxScene::UpdateScene(float dt)
                         static_cast<int>(cm->GetCurrentBehavior()), cam.x, cam.y, cam.z);
                 }
             }
+
+            // Material health, counted rather than guessed at. A material with
+            // no supported technique draws nothing; if the count jumps when a
+            // mod bundle loads mid-session, that is the V-187 black frame and
+            // the names say which materials went. Only loaded materials count -
+            // an unloaded one reports zero supported techniques for the boring
+            // reason that it has not been compiled yet.
+            size_t mat_total = 0, mat_blank = 0;
+            std::string blank_names;
+            for (const auto& entry : Ogre::MaterialManager::getSingleton().getResourceIterator())
+            {
+                Ogre::MaterialPtr mat = Ogre::static_pointer_cast<Ogre::Material>(entry.second);
+                if (!mat || !mat->isLoaded())
+                    continue;
+                ++mat_total;
+                if (mat->getNumSupportedTechniques() == 0)
+                {
+                    ++mat_blank;
+                    if (mat_blank <= 6)
+                    {
+                        if (!blank_names.empty())
+                            blank_names += ", ";
+                        blank_names += mat->getName();
+                    }
+                }
+            }
+            RoR::LogFormat("[RoR|Gfx] material probe: %u loaded, %u with no supported technique%s%s",
+                static_cast<unsigned>(mat_total), static_cast<unsigned>(mat_blank),
+                blank_names.empty() ? "" : " - ", blank_names.c_str());
+
+            // The scene is single-light by design at this tier, so "what is the
+            // light doing" has a short answer worth printing. Everything shaded
+            // by RTSS goes black in the V-187 repro while the sky - the one
+            // surface whose material is built in code rather than generated -
+            // survives, which is the shape of a lighting result, not a missing
+            // technique. Ambient and the directional lights are the whole input.
+            const Ogre::ColourValue amb = m_scene_manager->getAmbientLight();
+            std::string suns;
+            unsigned light_count = 0;
+            for (const auto& entry : m_scene_manager->getMovableObjects(Ogre::MOT_LIGHT))
+            {
+                Ogre::Light* l = static_cast<Ogre::Light*>(entry.second);
+                ++light_count;
+                if (l->getType() != Ogre::Light::LT_DIRECTIONAL)
+                    continue;
+                const Ogre::Vector3 dir = l->getDerivedDirection();
+                const Ogre::ColourValue d = l->getDiffuseColour();
+                suns += fmt::format(" | '{}' vis={} mask=0x{:08x} pow={:.2f} "
+                                    "diff=({:.2f}, {:.2f}, {:.2f}) dir=({:.2f}, {:.2f}, {:.2f})",
+                    l->getName(), l->isVisible() ? 1 : 0, l->getLightMask(), l->getPowerScale(),
+                    d.r, d.g, d.b, dir.x, dir.y, dir.z);
+            }
+            RoR::LogFormat("[RoR|Gfx] light probe: %u lights, ambient=(%.3f, %.3f, %.3f)%s",
+                light_count, amb.r, amb.g, amb.b, suns.c_str());
         }
     }
 
