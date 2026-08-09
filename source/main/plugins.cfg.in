@@ -11,5 +11,9 @@ Plugin=Codec_FreeImage
 @CFG_COMMENT_RENDERSYSTEM_GL3PLUS@Plugin=RenderSystem_GL3Plus
 Plugin=Plugin_ParticleFX
 Plugin=Plugin_OctreeSceneManager
-Plugin=Plugin_CgProgramManager
+# Plugin_CgProgramManager deliberately not loaded: the repository has carried
+# zero Cg programs since the water replacement (ROADMAP 6.3 / V-142), and Cg
+# is the one non-free link LEGAL.md flags. The desktop conan build still
+# *ships* the library next to the exe; not loading it is the compliance-
+# relevant half until the dependency itself is dropped.
 @CFG_OGRE_PLUGIN_CAELUM@

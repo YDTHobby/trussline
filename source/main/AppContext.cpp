@@ -24,6 +24,13 @@
 #ifdef __ANDROID__
 #    include "AndroidMain.h"
 #    include <android/native_window.h>
+// Statically linked OGRE plugins - see the installPlugin calls in
+// SetUpRendering(). Desktop discovers these at runtime via plugins.cfg and so
+// needs no headers for them at all.
+#    include <Plugins/GLSLang/OgreGLSLangProgramManager.h>
+#    include <Plugins/ParticleFX/OgreParticleFXPlugin.h>
+#    include <Plugins/STBICodec/OgreSTBICodec.h>
+#    include <RenderSystems/Vulkan/OgreVulkanPlugin.h>
 #endif
 
 #include "AdvancedScreen.h"
@@ -235,6 +242,28 @@ bool AppContext::SetUpRendering()
     LOG(fmt::format("[RoR|Startup|Rendering] Creating OGRE renderer Root object, config='{}'", cfg_filepath));
     m_ogre_root = new Ogre::Root("", cfg_filepath, log_filepath);
 
+#ifdef __ANDROID__
+    // Plugins are statically linked, so there is no plugins.cfg and nothing to
+    // dlopen - Android has no equivalent of dropping a RenderSystem_*.so next
+    // to the executable. Each one is installed by hand instead, and the set
+    // must match ROR_ANDROID_OGRE_PLUGINS in source/main/CMakeLists.txt: a
+    // plugin installed but not linked is a link error, and one linked but not
+    // installed is dead weight that silently does nothing.
+    //
+    // Allocated and never freed, deliberately. Root does not take ownership,
+    // and these must outlive it; this is the same pattern OGRE's own
+    // StaticPluginLoader used. The process is exiting anyway.
+    LOG("[RoR|Startup|Rendering] Installing statically linked OGRE plugins.");
+    m_ogre_root->installPlugin(new Ogre::VulkanPlugin());
+    m_ogre_root->installPlugin(new Ogre::GLSLangPlugin());
+    m_ogre_root->installPlugin(new Ogre::ParticleFXPlugin());
+
+    // Not a Plugin subclass - the STBI codec registers through a static method.
+    // Without it OgreMain still has the compressed formats (DDS/ETC/ASTC) built
+    // in, so PNG and JPG simply fail to load and the result is untextured
+    // geometry rather than an error.
+    Ogre::STBIImageCodec::startup();
+#else
     // load OGRE plugins manually
 #ifdef _DEBUG
     std::string plugins_path = PathCombine(RoR::App::sys_process_dir->getStr(), "plugins_d.cfg");
@@ -260,10 +289,11 @@ bool AppContext::SetUpRendering()
     catch (Ogre::Exception& e)
     {
         ErrorUtils::ShowError (
-            _L("Startup error"), 
+            _L("Startup error"),
             fmt::format(_L("Could not load file '{}' - make sure the game is installed correctly.\n\nDetailed info: {}"), plugins_path, e.getDescription()));
         return false;
     }
+#endif // __ANDROID__
 
     // Load renderer configuration
     bool autodetect_resolution = false;
@@ -414,11 +444,16 @@ bool AppContext::SetUpRendering()
 
     // Create render window
     m_render_window = Ogre::Root::getSingleton().createRenderWindow (
-        "Rigs of Rods version " + Ogre::String (ROR_VERSION_STRING),
+        "Trussline version " + Ogre::String (ROR_VERSION_STRING),
 #ifdef __ANDROID__
         width, height, /*fullScreen:*/false, &miscParams);
 #else
         width, height, ropts["Full Screen"].currentValue == "Yes", &miscParams);
+#endif
+#ifdef __ANDROID__
+    // AndroidMain owns the GameActivity event loop; give that narrow platform
+    // seam the render window whose Vulkan surface follows the ANativeWindow.
+    RoR::AndroidSetRenderWindow(m_render_window);
 #endif
 #ifndef __ANDROID__
     // OgreBites is the desktop sample framework; WindowEventUtilities is a
@@ -542,6 +577,43 @@ void AppContext::PrepareProfiler()
 
 bool AppContext::SetUpProgramPaths()
 {
+#ifdef __ANDROID__
+    // There is no executable to locate. GetExecutablePath() readlink()s
+    // /proc/self/exe, which on Android resolves to /system/bin/app_process64 -
+    // so the desktop path would have the game looking for its content in
+    // /system/bin/resources and failing with a message about a missing
+    // directory rather than about the platform.
+    //
+    // Content and user state both live in INTERNAL storage. The external files
+    // directory looks like the obvious choice - it is the one `adb push` can
+    // reach - and it does work on an emulator, which is exactly what makes it a
+    // trap. On real Android 11+ hardware:
+    //
+    //   * `adb push` cannot create directories under Android/data at all
+    //     ("remote secure_mkdirs() failed: Operation not permitted");
+    //   * directories created with `adb shell mkdir` are owned by `shell` with
+    //     mode 0770, so the APP cannot read what was pushed into them - it gets
+    //     FileNotFoundException for files that are demonstrably present;
+    //   * `run-as` cannot fix that, because it does not get the app's FUSE view
+    //     of external storage and cannot even traverse /sdcard/Android.
+    //
+    // Internal storage has none of these problems: it is app-owned by
+    // construction. TrusslineActivity installs the versioned APK asset bundle
+    // there before GameActivity enters native code. `run-as` remains only a
+    // debuggable-build override for rapid content iteration.
+    const char* int_dir = RoR::AndroidGetInternalDataPath();
+
+    if (int_dir == nullptr)
+    {
+        ErrorUtils::ShowError(_L("Startup error"),
+            _L("Android data paths are unavailable - GameActivity is not hosting this process."));
+        return false;
+    }
+
+    App::sys_process_dir->setStr(int_dir);
+    App::sys_user_dir->setStr(int_dir);
+    CreateFolder(int_dir);
+#else
     // Process directory
     std::string exe_path = RoR::GetExecutablePath();
     if (exe_path.empty())
@@ -550,8 +622,14 @@ bool AppContext::SetUpProgramPaths()
         return false;
     }
     App::sys_process_dir->setStr(RoR::GetParentDirectory(exe_path.c_str()).c_str());
+#endif
 
-    // RoR's home directory
+#ifndef __ANDROID__
+    // RoR's home directory. Skipped on Android: sys_user_dir is already set to
+    // the app's private storage above, and none of the branches below have an
+    // Android case - OGRE_PLATFORM_ANDROID matches no #elif here, so
+    // ror_homedir would come out empty and the user directory would silently
+    // become the filesystem root.
     std::string local_userdir = PathCombine(App::sys_process_dir->getStr(), "config"); // TODO: Think of a better name, this is ambiguious with ~/.rigsofrods/config which stores configfiles! ~ only_a_ptr, 02/2018
     if (FolderExists(local_userdir))
     {
@@ -571,19 +649,20 @@ bool AppContext::SetUpProgramPaths()
 #if OGRE_PLATFORM == OGRE_PLATFORM_WIN32
         ror_homedir << user_home << PATH_SLASH << "My Games";
         CreateFolder(ror_homedir.ToCStr());
-        ror_homedir << PATH_SLASH << "Rigs of Rods";
+        ror_homedir << PATH_SLASH << "Trussline";
 #elif OGRE_PLATFORM == OGRE_PLATFORM_LINUX
         char* env_SNAP = getenv("SNAP_USER_COMMON");
         if(env_SNAP)
             ror_homedir = env_SNAP;
         else
-            ror_homedir << user_home << PATH_SLASH << ".rigsofrods";
+            ror_homedir << user_home << PATH_SLASH << ".trussline";
 #elif OGRE_PLATFORM == OGRE_PLATFORM_APPLE
-        ror_homedir << user_home << PATH_SLASH << "RigsOfRods";
+        ror_homedir << user_home << PATH_SLASH << "Trussline";
 #endif
         CreateFolder(ror_homedir.ToCStr ());
         App::sys_user_dir->setStr(ror_homedir.ToCStr ());
     }
+#endif // !__ANDROID__
 
     return true;
 }
@@ -597,7 +676,7 @@ void AppContext::SetUpLogging()
     auto ogre_log_manager = OGRE_NEW Ogre::LogManager();
     std::string rorlog_path = PathCombine(logs_dir, "RoR.log");
     Ogre::Log* rorlog = ogre_log_manager->createLog(rorlog_path, true, true);
-    rorlog->stream() << "[RoR] Rigs of Rods (www.rigsofrods.org) version " << ROR_VERSION_STRING;
+    rorlog->stream() << "[Trussline] Trussline version " << ROR_VERSION_STRING;
     std::time_t t = std::time(nullptr);
     rorlog->stream() << "[RoR] Current date: " << std::put_time(std::localtime(&t), "%Y-%m-%d");
 
@@ -610,7 +689,7 @@ bool AppContext::SetUpResourcesDir()
 #if OGRE_PLATFORM == OGRE_PLATFORM_LINUX
     if (!FolderExists(process_dir))
     {
-        process_dir = "/usr/share/rigsofrods/resources/";
+        process_dir = "/usr/share/trussline/resources/";
     }
 #endif
     if (!FolderExists(process_dir))
@@ -626,18 +705,8 @@ bool AppContext::SetUpConfigSkeleton()
 {
     Ogre::String src_path = PathCombine(App::sys_resources_dir->getStr(), "skeleton.zip");
     Ogre::ResourceGroupManager::getSingleton().addResourceLocation(src_path, "Zip", "SrcRG");
-    Ogre::FileInfoListPtr fl = Ogre::ResourceGroupManager::getSingleton().findResourceFileInfo("SrcRG", "*", true);
-    if (fl->empty())
-    {
-        ErrorUtils::ShowError(_L("Startup error"), _L("Faulty resource folder. Check if correctly installed."));
-        return false;
-    }
     Ogre::String dst_path = PathCombine(App::sys_user_dir->getStr(), "");
-    for (auto file : *fl)
-    {
-        CreateFolder(dst_path + file.basename);
-    }
-    fl = Ogre::ResourceGroupManager::getSingleton().findResourceFileInfo("SrcRG", "*");
+    Ogre::FileInfoListPtr fl = Ogre::ResourceGroupManager::getSingleton().findResourceFileInfo("SrcRG", "*");
     if (fl->empty())
     {
         ErrorUtils::ShowError(_L("Startup error"), _L("Faulty resource folder. Check if correctly installed."));
@@ -648,6 +717,8 @@ bool AppContext::SetUpConfigSkeleton()
     {
         if (file.uncompressedSize == 0)
             continue;
+        if (!file.path.empty())
+            CreateFolder(dst_path + file.path);
         Ogre::String path = file.path + file.basename;
         if (!Ogre::ResourceGroupManager::getSingleton().findResourceFileInfo("DstRG", path)->empty())
             continue;
@@ -662,6 +733,17 @@ bool AppContext::SetUpConfigSkeleton()
     }
     Ogre::ResourceGroupManager::getSingleton().destroyResourceGroup("SrcRG");
     Ogre::ResourceGroupManager::getSingleton().destroyResourceGroup("DstRG");
+
+    // These writable locations may be empty in a fresh profile. Resource ZIPs
+    // intentionally contain files only, so startup must not rely on directory
+    // entries in skeleton.zip to create them.
+    CreateFolder(App::sys_cache_dir->getStr());
+    CreateFolder(App::sys_thumbnails_dir->getStr());
+    CreateFolder(App::sys_savegames_dir->getStr());
+    CreateFolder(App::sys_screenshot_dir->getStr());
+    CreateFolder(App::sys_scripts_dir->getStr());
+    CreateFolder(App::sys_projects_dir->getStr());
+    CreateFolder(App::sys_repo_attachments_dir->getStr());
 
     return true;
 }
@@ -687,7 +769,7 @@ void AppContext::SetUpObsoleteConfMarker()
                 RoR::LogFormat("Error writing to %s, message: '%s'", old_ror_homedir.c_str(), e.what());
             }
             Ogre::String message = Ogre::StringUtil::format(
-                "Welcome to Rigs of Rods %s\nPlease note that the mods folder has moved to:\n\"%s\"\nPlease move your mods to the new folder to continue using them",
+                "Welcome to Trussline %s\nA legacy upstream data folder was detected. Its mods are not bundled with Trussline.\nTo use content you have permission to use, move it to:\n\"%s\"",
                 ROR_VERSION_STRING_SHORT,
                 App::sys_user_dir->getStr()
             );
