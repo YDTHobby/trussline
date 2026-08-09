@@ -137,12 +137,29 @@ CVar* diag_rig_log_node_stats;
 CVar* diag_truck_mass;
 CVar* diag_envmap;
 CVar* diag_videocameras;
+CVar* diag_export_actor_scene;
 CVar* diag_preset_terrain;
 CVar* diag_preset_spawn_pos;
 CVar* diag_preset_spawn_rot;
 CVar* diag_preset_vehicle;
+CVar* diag_preset_vehicle_count;
 CVar* diag_preset_veh_config;
 CVar* diag_preset_veh_enter;
+CVar* diag_preset_materials;
+CVar* diag_camera_auto_orbit;
+CVar* diag_sky_time;
+CVar* diag_shadow_debug_overlay;
+CVar* diag_shadow_debug_pssm;
+CVar* diag_shadow_cascade_stats;
+CVar* diag_material_probe;
+CVar* diag_overdraw_stats;
+CVar* diag_auto_screenshot_delay;
+CVar* diag_auto_unload_terrain_delay;
+CVar* diag_vehicle_auto_drive;
+CVar* diag_vehicle_auto_drive_delay;
+CVar* diag_vehicle_auto_drive_settle_delay;
+CVar* diag_vehicle_auto_drive_cycle;
+CVar* diag_vehicle_auto_drive_route_radius;
 CVar* diag_log_console_echo;
 CVar* diag_log_beam_break;
 CVar* diag_log_beam_deform;
@@ -242,14 +259,35 @@ CVar* gfx_water_mode;
 CVar* gfx_anisotropy;
 CVar* gfx_water_waves;
 CVar* gfx_particles_mode;
+CVar* gfx_particle_budget;
 CVar* gfx_enable_videocams;
 CVar* gfx_window_videocams;
+CVar* gfx_videocam_fps;
+CVar* gfx_videocam_scale;
+CVar* gfx_auxiliary_shadow_updates;
 CVar* gfx_surveymap_icons;
+CVar* gfx_surveymap_resolution;
 CVar* gfx_declutter_map;
 CVar* gfx_envmap_enabled;
+CVar* gfx_sort_front_to_back;
+CVar* gfx_sky_late;
+CVar* diag_ab_cvar;
+CVar* gfx_envmap_lazy;
+CVar* diag_hide_touch_hud;
+CVar* diag_render_scale_ab;
+CVar* diag_hud_small_ab;
+CVar* gfx_bloom;
+CVar* gfx_tonemap;
+CVar* gfx_tonemap_exposure;
+CVar* gfx_tonemap_grade;
+CVar* gfx_tonemap_saturation;
 CVar* gfx_envmap_rate;
+CVar* gfx_envmap_interval;
 CVar* gfx_shadow_quality;
+CVar* gfx_shadow_cascades;
 CVar* gfx_skidmarks_mode;
+CVar* gfx_skidmark_length;
+CVar* gfx_skidmark_segments;
 CVar* gfx_sight_range;
 CVar* gfx_camera_height;
 CVar* gfx_fov_external;
@@ -286,6 +324,12 @@ CVar* ui_default_boat_dash;
 CVar* ui_always_show_fullsize;
 CVar* ui_dashboard_cinecam;
 CVar* ui_keep_search;
+CVar* ui_mobile_layout;
+CVar* ui_mobile_ui_scale;
+CVar* gfx_thermal_governor;
+CVar* gfx_dynamic_resolution;
+CVar* gfx_dynamic_resolution_min;
+CVar* diag_thermal_force_level;
 
 // Instance access
 AppContext*            GetAppContext         () { return &g_app_context; };
@@ -503,7 +547,7 @@ std::string ToLocalizedString(GfxSkyMode e)
     switch (e)
     {
     case GfxSkyMode::SANDSTORM: return _LC("GfxSkyMode", "Sandstorm (fastest)");
-    case GfxSkyMode::CAELUM:    return _LC("GfxSkyMode", "Caelum (best looking, slower)");
+    case GfxSkyMode::TRUSSLINE: return _LC("GfxSkyMode", "Trussline sky (procedural)");
     case GfxSkyMode::SKYX:      return _LC("GfxSkyMode", "SkyX (best looking, slower)");
     default:                    return "";
     }
@@ -538,11 +582,7 @@ std::string ToLocalizedString(GfxWaterMode e)
     switch (e)
     {
     case GfxWaterMode::NONE:      return _LC("GfxWaterMode", "None");
-    case GfxWaterMode::BASIC:     return _LC("GfxWaterMode", "Basic (fastest)");
-    case GfxWaterMode::REFLECT:   return _LC("GfxWaterMode", "Reflection");
-    case GfxWaterMode::FULL_FAST: return _LC("GfxWaterMode", "Reflection + refraction (speed optimized)");
-    case GfxWaterMode::FULL_HQ:   return _LC("GfxWaterMode", "Reflection + refraction (quality optimized)");
-    case GfxWaterMode::HYDRAX:    return _LC("GfxWaterMode", "HydraX");
+    case GfxWaterMode::TRUSSLINE: return _LC("GfxWaterMode", "Trussline water");
     default:                      return "";
     }
 }

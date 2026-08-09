@@ -95,12 +95,29 @@ void Console::cVarSetupBuiltins()
     App::diag_truck_mass         = this->cVarCreate("diag_truck_mass",         "Debug Truck Mass",           CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::diag_envmap             = this->cVarCreate("diag_envmap",             "EnvMapDebug",                CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::diag_videocameras       = this->cVarCreate("diag_videocameras",       "VideoCameraDebug",           CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    App::diag_export_actor_scene = this->cVarCreate("diag_export_actor_scene", "Export Actor Solver Scene",  CVAR_ARCHIVE);
     App::diag_preset_terrain     = this->cVarCreate("diag_preset_terrain",     "Preselected Terrain",        CVAR_ARCHIVE);
     App::diag_preset_spawn_pos   = this->cVarCreate("diag_spawn_position",     "",                           CVAR_ARCHIVE);
     App::diag_preset_spawn_rot   = this->cVarCreate("diag_spawn_rotation",     "",                           CVAR_ARCHIVE);
     App::diag_preset_vehicle     = this->cVarCreate("diag_preset_vehicle",     "Preselected Truck",          CVAR_ARCHIVE);
+    App::diag_preset_vehicle_count = this->cVarCreate("diag_preset_vehicle_count", "Preselected Truck Count", CVAR_ARCHIVE | CVAR_TYPE_INT, "1");
     App::diag_preset_veh_config  = this->cVarCreate("diag_preset_veh_config",  "Preselected TruckConfig",    CVAR_ARCHIVE);
     App::diag_preset_veh_enter   = this->cVarCreate("diag_preset_veh_enter",   "Enter Preselected Truck",    CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    App::diag_preset_materials   = this->cVarCreate("diag_preset_materials",   "Material load smoke list",    CVAR_ARCHIVE);
+    App::diag_camera_auto_orbit  = this->cVarCreate("diag_camera_auto_orbit",  "Diagnostic camera orbit (degrees/second)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0");
+    App::diag_sky_time           = this->cVarCreate("diag_sky_time",           "Diagnostic sky time-of-day (day fraction)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "-1");
+    App::diag_shadow_debug_overlay = this->cVarCreate("diag_shadow_debug_overlay", "Show live shadow maps on screen", CVAR_ARCHIVE | CVAR_TYPE_BOOL, "false");
+    App::diag_shadow_debug_pssm    = this->cVarCreate("diag_shadow_debug_pssm",    "Tint shadow receivers per cascade", CVAR_ARCHIVE | CVAR_TYPE_BOOL, "false");
+    App::diag_shadow_cascade_stats = this->cVarCreate("diag_shadow_cascade_stats", "Log per-cascade shadow caster counts", CVAR_ARCHIVE | CVAR_TYPE_BOOL, "false");
+    App::diag_material_probe       = this->cVarCreate("diag_material_probe",       "Report how a material resolves",      CVAR_ARCHIVE,                     "");
+    App::diag_overdraw_stats       = this->cVarCreate("diag_overdraw_stats",       "Log viewport batch/tri counts",       CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    App::diag_auto_screenshot_delay = this->cVarCreate("diag_auto_screenshot_delay", "Diagnostic screenshot delay (seconds)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0");
+    App::diag_auto_unload_terrain_delay = this->cVarCreate("diag_auto_unload_terrain_delay", "Diagnostic terrain unload delay (seconds)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0");
+    App::diag_vehicle_auto_drive = this->cVarCreate("diag_vehicle_auto_drive", "Diagnostic powered-motion duration (seconds)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0");
+    App::diag_vehicle_auto_drive_delay = this->cVarCreate("diag_vehicle_auto_drive_delay", "Diagnostic manual-control delay (seconds)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0");
+    App::diag_vehicle_auto_drive_settle_delay = this->cVarCreate("diag_vehicle_auto_drive_settle_delay", "Diagnostic idle settling delay (seconds)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0");
+    App::diag_vehicle_auto_drive_cycle = this->cVarCreate("diag_vehicle_auto_drive_cycle", "Diagnostic repeated steering cycle (seconds)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0");
+    App::diag_vehicle_auto_drive_route_radius = this->cVarCreate("diag_vehicle_auto_drive_route_radius", "Diagnostic bounded route radius (metres)", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0");
     App::diag_log_console_echo   = this->cVarCreate("diag_log_console_echo",   "Enable Ingame Console",      CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::diag_log_beam_break     = this->cVarCreate("diag_log_beam_break",     "Beam Break Debug",           CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::diag_log_beam_deform    = this->cVarCreate("diag_log_beam_deform",    "Beam Deform Debug",          CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
@@ -111,6 +128,18 @@ void Console::cVarSetupBuiltins()
     App::diag_hide_beam_stress   = this->cVarCreate("diag_hide_beam_stress",   "Hide beam stress",           CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "true");
     App::diag_hide_wheel_info    = this->cVarCreate("diag_hide_wheel_info",    "Hide wheel info",            CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "true");
     App::diag_hide_wheels        = this->cVarCreate("diag_hide_wheels",        "Hide wheels",                CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    // Diagnostic only - it removes the touch controls along with the pixels.
+    // Exists so the HUD's blended overlay can be priced against the frame.
+    App::diag_hide_touch_hud     = this->cVarCreate("diag_hide_touch_hud",     "Hide touch HUD (diag)",      CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    // Diagnostic: forces render scale 0.70 vs 1.0 so the A/B harness can price
+    // pixel-proportional work against fixed per-frame cost inside one thermal
+    // state. The picture composites wrong at 0.70 (the V-159 defect) - the
+    // timing is still valid, which is all this is for.
+    App::diag_render_scale_ab    = this->cVarCreate("diag_render_scale_ab",    "Render scale A/B (diag)",    CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    // Shrinks the touch layer to 0.70 linear (0.49 of the pixels) with its
+    // primitive count unchanged, so the harness can tell how much of the HUD's
+    // measured 1.28 ms (V-165) is blended fill rather than draw submission.
+    App::diag_hud_small_ab       = this->cVarCreate("diag_hud_small_ab",       "Small HUD A/B (diag)",       CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::diag_hide_nodes         = this->cVarCreate("diag_hide_nodes",         "Hide nodes",                 CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::diag_terrn_log_roads    = this->cVarCreate("diag_terrn_log_roads",    "",                           CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::diag_actor_dump         = this->cVarCreate("diag_actor_dump",         "",                           CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
@@ -162,7 +191,7 @@ void Console::cVarSetupBuiltins()
     App::io_outgauge_port        = this->cVarCreate("io_outgauge_port",        "OutGauge Port",              CVAR_ARCHIVE | CVAR_TYPE_INT,      "1337");
     App::io_outgauge_delay       = this->cVarCreate("io_outgauge_delay",       "OutGauge Delay",             CVAR_ARCHIVE | CVAR_TYPE_FLOAT,    "10.0");
     App::io_outgauge_id          = this->cVarCreate("io_outgauge_id",          "OutGauge ID",                CVAR_ARCHIVE | CVAR_TYPE_INT);
-    App::io_discord_rpc          = this->cVarCreate("io_discord_rpc",          "Discord Rich Presence",      CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "true");
+    App::io_discord_rpc          = this->cVarCreate("io_discord_rpc",          "Discord Rich Presence",      CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::io_invert_orbitcam      = this->cVarCreate("io_invert_orbitcam",      "Invert orbit camera",        CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
 
     App::audio_master_volume                       = this->cVarCreate("audio_master_volume",                       "Sound Volume",                          CVAR_ARCHIVE | CVAR_TYPE_FLOAT,   "1.0");
@@ -186,23 +215,91 @@ void Console::cVarSetupBuiltins()
     App::gfx_polygon_mode        = this->cVarCreate("gfx_polygon_mode",        "Polygon mode",                              CVAR_TYPE_INT,     "1"/*(int)Ogre::PM_SOLID*/);
     App::gfx_shadow_type         = this->cVarCreate("gfx_shadow_type",         "Shadow technique",           CVAR_ARCHIVE | CVAR_TYPE_INT,     "1"/*(int)GfxShadowType::PSSM*/);
     App::gfx_extcam_mode         = this->cVarCreate("gfx_extcam_mode",         "External Camera Mode",       CVAR_ARCHIVE | CVAR_TYPE_INT,     "2"/*(int)GfxExtCamMode::PITCHING*/);
-    App::gfx_sky_mode            = this->cVarCreate("gfx_sky_mode",            "Sky effects",                CVAR_ARCHIVE | CVAR_TYPE_INT,     "1"/*(int)GfxSkyMode::CAELUM*/);
+    App::gfx_sky_mode            = this->cVarCreate("gfx_sky_mode",            "Sky effects",                CVAR_ARCHIVE | CVAR_TYPE_INT,     "1"/*(int)GfxSkyMode::TRUSSLINE*/);
     App::gfx_texture_filter      = this->cVarCreate("gfx_texture_filter",      "Texture Filtering",          CVAR_ARCHIVE | CVAR_TYPE_INT,     "3"/*(int)GfxTexFilter::ANISOTROPIC*/);
     App::gfx_vegetation_mode     = this->cVarCreate("gfx_vegetation_mode",     "Vegetation",                 CVAR_ARCHIVE | CVAR_TYPE_INT,     "3"/*(int)GfxVegetation::FULL*/);
     App::gfx_sky_time_cycle      = this->cVarCreate("gfx_sky_time_cycle",      "",                                          CVAR_TYPE_BOOL,    "false");
     App::gfx_sky_time_speed      = this->cVarCreate("gfx_sky_time_speed",      "",                                          CVAR_TYPE_INT,     "300");
-    App::gfx_water_mode          = this->cVarCreate("gfx_water_mode",          "Water effects",              CVAR_ARCHIVE | CVAR_TYPE_INT,     "3"/*(int)GfxWaterMode::FULL_FAST*/);
+    App::gfx_water_mode          = this->cVarCreate("gfx_water_mode",          "Water effects",              CVAR_ARCHIVE | CVAR_TYPE_INT,     "1"/*(int)GfxWaterMode::TRUSSLINE*/);
     App::gfx_anisotropy          = this->cVarCreate("gfx_anisotropy",          "Anisotropy",                 CVAR_ARCHIVE | CVAR_TYPE_INT,     "4");
     App::gfx_water_waves         = this->cVarCreate("gfx_water_waves",         "Waves",                      CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::gfx_particles_mode      = this->cVarCreate("gfx_particles_mode",      "Particles",                  CVAR_ARCHIVE | CVAR_TYPE_INT);
+    App::gfx_particle_budget     = this->cVarCreate("gfx_particle_budget",     "Particle pool budget (%)",  CVAR_ARCHIVE | CVAR_TYPE_INT,     "100");
     App::gfx_enable_videocams    = this->cVarCreate("gfx_enable_videocams",    "gfx_enable_videocams",       CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
     App::gfx_window_videocams    = this->cVarCreate("gfx_window_videocams",    "UseVideocameraWindows",      CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    App::gfx_videocam_fps        = this->cVarCreate("gfx_videocam_fps",        "Video camera refresh (fps)", CVAR_ARCHIVE | CVAR_TYPE_INT,     "30");
+    App::gfx_videocam_scale      = this->cVarCreate("gfx_videocam_scale",      "Video camera resolution",    CVAR_ARCHIVE | CVAR_TYPE_FLOAT,   "1.0");
+    // Auxiliary cameras otherwise regenerate every PSSM cascade before
+    // rendering their tiny RTT. Mobile presets reuse the previous main-camera
+    // maps instead; desktop/custom configs keep stock OGRE behaviour by default.
+    App::gfx_auxiliary_shadow_updates = this->cVarCreate("gfx_auxiliary_shadow_updates", "Refresh auxiliary shadows", CVAR_ARCHIVE | CVAR_TYPE_BOOL, "true");
     App::gfx_surveymap_icons     = this->cVarCreate("gfx_surveymap_icons",     "Overview map icons",         CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "true");
+#ifdef __ANDROID__
+    // A 4096px survey-map RTT consumed about 1.8 GiB of GL-tracked memory on
+    // the entry-tier Mali reference device and pushed Android into thrashing
+    // and hang detection (V-75/R-26). It is never displayed above screen size.
+    App::gfx_surveymap_resolution= this->cVarCreate("gfx_surveymap_resolution","Overview map resolution",    CVAR_ARCHIVE | CVAR_TYPE_INT,     "1024");
+#else
+    App::gfx_surveymap_resolution= this->cVarCreate("gfx_surveymap_resolution","Overview map resolution",    CVAR_ARCHIVE | CVAR_TYPE_INT,     "4096");
+#endif
     App::gfx_declutter_map       = this->cVarCreate("gfx_declutter_map",       "Declutter overview map",     CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "true");
     App::gfx_envmap_enabled      = this->cVarCreate("gfx_envmap_enabled",      "Reflections",                CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "true");
+    // Reflections cost a whole scene face per frame - ~12 ms on the reference
+    // device, 18% of its frame (V-160) - and V-160 also found that nothing in
+    // the shipped content samples the resulting cubemap; only mod materials like
+    // `tracks/chrome` do. This asks the material library instead of assuming,
+    // and skips the render while the answer is "nobody", re-checking whenever an
+    // actor spawns or a terrain loads. Off restores the unconditional render.
+    App::gfx_envmap_lazy         = this->cVarCreate("gfx_envmap_lazy",         "Skip unused reflections",    CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "true");
+    // Default OFF = stock OGRE behaviour (pass-grouped solids). Front-to-back
+    // trades draw-call batching for early-Z rejection; which wins is scene- and
+    // GPU-dependent, so this exists to be measured (ROADMAP 6.1).
+    App::gfx_sort_front_to_back  = this->cVarCreate("gfx_sort_front_to_back",  "Front-to-back sorting",      CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    // Default OFF, and that is a measured result, not caution. Drawing the sky
+    // first with the depth test off shades every pixel of the screen before the
+    // terrain overdraws ~87% of them, which is the textbook tiler ordering
+    // mistake - but on this Mali it costs nothing: 164 interleaved samples at
+    // LOW gave 35.98 ms early vs 35.71 ms late, a 0.26 ms difference against a
+    // 1.1 ms per-sample stdev (V-162). Forward Pixel Kill is already discarding
+    // the covered sky fragments in hardware. ON is kept because the reasoning
+    // still holds for a GPU without FPK, but it buys nothing here and it puts
+    // the dome after the transparent pass, where flares, glass and the water
+    // horizon can show through against it - a real risk for no measured gain.
+    App::gfx_sky_late            = this->cVarCreate("gfx_sky_late",            "Late sky (depth-tested)",    CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    // Names a bool CVar for the overdraw probe to flip every ~30 s. Sequential
+    // runs cannot be compared on this device - the clocks drop off a cliff
+    // ~25-30 s after load and keep drifting - so the only honest A/B is one that
+    // interleaves both variants inside a single run. Empty = off.
+    App::diag_ab_cvar            = this->cVarCreate("diag_ab_cvar",            "A/B toggle target",          CVAR_ARCHIVE,                     "");
+    // Default OFF and it is not a placeholder: bloom needs a full-resolution
+    // offscreen colour target that the composite reads back, which on a tiler is
+    // a resolve plus a whole-framebuffer re-read - the bandwidth ROADMAP 6.1
+    // rules out. Built anyway so the cost is a measurement rather than an
+    // argument; flip it on with diag_overdraw_stats to take the number.
+    App::gfx_bloom               = this->cVarCreate("gfx_bloom",               "Bloom",                      CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "false");
+    // On by default since V-147, when terrain coverage landed. The stage reaches
+    // MSN_SHADERGEN materials (vehicles, props) via the scheme template and the
+    // terrain via `TrusslineTerrainMaterialGenerator`'s own template - the
+    // terrain needs the separate route because `TerrainMaterialGeneratorA`
+    // builds its own RenderState and never consults ours. Device-measured:
+    // terrain mean 125.7 -> 124.8 with local contrast *up* (stdev 14.91 ->
+    // 18.10). The procedural sky still runs its own shader and is not covered;
+    // it is a smooth gradient, so the seam is not visible in practice.
+    App::gfx_tonemap             = this->cVarCreate("gfx_tonemap",             "Tonemapping",                CVAR_ARCHIVE | CVAR_TYPE_BOOL,    "true");
+    // 0.70, not 1.0. ACES expects scene-referred HDR input; this content is
+    // already display-referred, so a unit exposure lifts mid-tones visibly.
+    // Solving ACES(x*e) = x at mid-grey gives e ~= 0.7, which keeps mid-tones
+    // roughly where the artist put them while still rolling off highlights.
+    App::gfx_tonemap_exposure    = this->cVarCreate("gfx_tonemap_exposure",    "Exposure",                   CVAR_ARCHIVE | CVAR_TYPE_FLOAT,   "0.70");
+    App::gfx_tonemap_grade       = this->cVarCreate("gfx_tonemap_grade",       "Colour grade",               CVAR_ARCHIVE | CVAR_TYPE_FLOAT,   "0.5");
+    App::gfx_tonemap_saturation  = this->cVarCreate("gfx_tonemap_saturation",  "Saturation",                 CVAR_ARCHIVE | CVAR_TYPE_FLOAT,   "1.08");
     App::gfx_envmap_rate         = this->cVarCreate("gfx_envmap_rate",         "ReflectionUpdateRate",       CVAR_ARCHIVE | CVAR_TYPE_INT,     "1");
+    App::gfx_envmap_interval     = this->cVarCreate("gfx_envmap_interval",     "Reflection frame interval",  CVAR_ARCHIVE | CVAR_TYPE_INT,     "1");
     App::gfx_shadow_quality      = this->cVarCreate("gfx_shadow_quality",      "Shadows Quality",            CVAR_ARCHIVE | CVAR_TYPE_INT,     "2");
+    App::gfx_shadow_cascades     = this->cVarCreate("gfx_shadow_cascades",     "Shadow cascades",            CVAR_ARCHIVE | CVAR_TYPE_INT,     "0");
     App::gfx_skidmarks_mode      = this->cVarCreate("gfx_skidmarks_mode",      "Skidmarks",                  CVAR_ARCHIVE | CVAR_TYPE_INT,     "0");
+    App::gfx_skidmark_length     = this->cVarCreate("gfx_skidmark_length",     "Skidmark segment length",    CVAR_ARCHIVE | CVAR_TYPE_INT,     "300");
+    App::gfx_skidmark_segments   = this->cVarCreate("gfx_skidmark_segments",   "Skidmark segments per wheel",CVAR_ARCHIVE | CVAR_TYPE_INT,     "20");
     App::gfx_sight_range         = this->cVarCreate("gfx_sight_range",         "SightRange",                 CVAR_ARCHIVE | CVAR_TYPE_INT,     "5000");
     App::gfx_camera_height       = this->cVarCreate("gfx_camera_height",       "Static camera height",       CVAR_ARCHIVE | CVAR_TYPE_INT,     "5");
     App::gfx_fov_external        = this->cVarCreate("gfx_fov_external",        "",                                          CVAR_TYPE_INT,     "60");
@@ -237,6 +334,29 @@ void Console::cVarSetupBuiltins()
     App::ui_always_show_fullsize           = this->cVarCreate("ui_always_show_fullsize",           "", CVAR_ARCHIVE | CVAR_TYPE_BOOL, "false");
     App::ui_dashboard_cinecam              = this->cVarCreate("ui_dashboard_cinecam", "Hide dashboard in cinecam view", CVAR_ARCHIVE | CVAR_TYPE_BOOL, "true");
     App::ui_keep_search                    = this->cVarCreate("ui_keep_search",       "Retain selector search text",    CVAR_ARCHIVE | CVAR_TYPE_BOOL, "false");
+    // Phase 6.4: sustained performance is the target, so on thermal pressure
+    // spend less rather than keep missing the budget. Android-only in effect;
+    // the CVar exists everywhere so configs stay portable.
+    App::gfx_thermal_governor              = this->cVarCreate("gfx_thermal_governor", "Auto quality on heat", CVAR_ARCHIVE | CVAR_TYPE_BOOL, "true");
+    App::gfx_dynamic_resolution            = this->cVarCreate("gfx_dynamic_resolution", "Dynamic resolution", CVAR_ARCHIVE | CVAR_TYPE_BOOL, "false");
+    App::gfx_dynamic_resolution_min        = this->cVarCreate("gfx_dynamic_resolution_min", "Dynamic resolution floor", CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "0.60");
+    // Zero-default diagnostic: forces a thermal level so the step-down/restore
+    // logic is testable without waiting for the device to actually get hot.
+    // Never set in shipping configs; 0 means "use the real platform status".
+    // CVAR_ARCHIVE is required for a CVar to be settable from RoR.cfg at all
+    // (AppConfig skips non-archive CVars), matching the other diag_* entries.
+    App::diag_thermal_force_level          = this->cVarCreate("diag_thermal_force_level", "Diagnostic forced thermal level", CVAR_ARCHIVE | CVAR_TYPE_INT, "0");
+#ifdef __ANDROID__
+    // Phase 5.5: upstream's panels are laid out for a desktop monitor and a
+    // pixel-precise mouse. `ui_mobile_layout` gates the phone adaptation as a
+    // whole so it can be turned off for a side-by-side comparison; the scale is
+    // read once at font-atlas build time, so changing it needs a restart.
+    App::ui_mobile_layout                  = this->cVarCreate("ui_mobile_layout",     "Phone UI layout",                CVAR_ARCHIVE | CVAR_TYPE_BOOL, "true");
+    App::ui_mobile_ui_scale                = this->cVarCreate("ui_mobile_ui_scale",   "Phone UI scale",                 CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "2.2");
+#else
+    App::ui_mobile_layout                  = this->cVarCreate("ui_mobile_layout",     "Phone UI layout",                CVAR_ARCHIVE | CVAR_TYPE_BOOL, "false");
+    App::ui_mobile_ui_scale                = this->cVarCreate("ui_mobile_ui_scale",   "Phone UI scale",                 CVAR_ARCHIVE | CVAR_TYPE_FLOAT, "1.0");
+#endif
 }
 
 CVar* Console::cVarCreate(std::string const& name, std::string const& long_name,

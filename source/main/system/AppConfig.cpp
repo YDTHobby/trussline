@@ -21,6 +21,7 @@
 
 #include "Actor.h"
 #include "Application.h"
+#include "GfxQuality.h"
 #include "Console.h"
 #include "ContentManager.h" // RGN_CONFIG
 #include "ErrorUtils.h"
@@ -69,13 +70,19 @@ const char* CONF_FLARES_ALL_HEADS   = "All vehicles, main lights";
 const char* CONF_FLARES_ALL_LIGHTS  = "All vehicles, all lights";
 
 const char* CONF_WATER_NONE         = "None";
+const char* CONF_WATER_TRUSSLINE    = "Trussline water";
+// Accepted on read only, so configs written before the water replacement
+// (ROADMAP 6.3) land on the owned water rather than silently on None.
 const char* CONF_WATER_BASIC        = "Basic (fastest)";
 const char* CONF_WATER_REFLECT      = "Reflection";
 const char* CONF_WATER_FULL_FAST    = "Reflection + refraction (speed optimized)";
 const char* CONF_WATER_FULL_HQ      = "Reflection + refraction (quality optimized)";
 const char* CONF_WATER_HYDRAX       = "Hydrax";
 
-const char* CONF_SKY_CAELUM         = "Caelum (best looking, slower)";
+const char* CONF_SKY_TRUSSLINE         = "Trussline sky (procedural)";
+// Accepted on read only, so configs written before the Caelum replacement
+// (ROADMAP 6.3) land on the procedural sky rather than silently on Sandstorm.
+const char* CONF_SKY_TRUSSLINE_LEGACY  = "Caelum (best looking, slower)";
 const char* CONF_SKY_SKYX           = "SkyX (best looking, slower)";
 const char* CONF_SKY_SANDSTORM      = "Sandstorm (fastest)";
 
@@ -148,19 +155,33 @@ GfxFlaresMode ParseGfxFlaresMode(std::string const & s)
 GfxWaterMode ParseGfxWaterMode(std::string const & s)
 {
     if (s == CONF_WATER_NONE     )    { return GfxWaterMode::NONE      ; }
-    if (s == CONF_WATER_BASIC    )    { return GfxWaterMode::BASIC     ; }
-    if (s == CONF_WATER_REFLECT  )    { return GfxWaterMode::REFLECT   ; }
-    if (s == CONF_WATER_FULL_FAST)    { return GfxWaterMode::FULL_FAST ; }
-    if (s == CONF_WATER_FULL_HQ  )    { return GfxWaterMode::FULL_HQ   ; }
-    if (s == CONF_WATER_HYDRAX   )    { return GfxWaterMode::HYDRAX    ; }
-    else                              { return GfxWaterMode::BASIC     ; }
+    if (s == CONF_WATER_TRUSSLINE)    { return GfxWaterMode::TRUSSLINE ; }
+    // Every legacy mode maps to the replacement: they were all "water on",
+    // and the surfaces they selected no longer exist (ROADMAP 6.3).
+    if (s == CONF_WATER_BASIC    )    { return GfxWaterMode::TRUSSLINE ; }
+    if (s == CONF_WATER_REFLECT  )    { return GfxWaterMode::TRUSSLINE ; }
+    if (s == CONF_WATER_FULL_FAST)    { return GfxWaterMode::TRUSSLINE ; }
+    if (s == CONF_WATER_FULL_HQ  )    { return GfxWaterMode::TRUSSLINE ; }
+    if (s == CONF_WATER_HYDRAX   )    { return GfxWaterMode::TRUSSLINE ; }
+    else                              { return GfxWaterMode::TRUSSLINE ; }
 }
 
 GfxSkyMode ParseGfxSkyMode(std::string const & s)
 {
     if (s == CONF_SKY_SANDSTORM)      { return GfxSkyMode::SANDSTORM ; }
-    if (s == CONF_SKY_CAELUM   )      { return GfxSkyMode::CAELUM    ; }
+    if (s == CONF_SKY_TRUSSLINE   )      { return GfxSkyMode::TRUSSLINE    ; }
+    if (s == CONF_SKY_TRUSSLINE_LEGACY)  { return GfxSkyMode::TRUSSLINE    ; }
+#ifdef __ANDROID__
+    // SkyX aborts the process inside the Mali driver (`stack corruption
+    // detected`, backtrace in libGLES_mali.so - V-129), and it is no longer
+    // needed for anything: V-130 replaced Caelum with an owned procedural sky
+    // that renders correctly on that same driver and is the default. Offering a
+    // menu entry that hard-crashes the only Android GPU in the pool is a
+    // footgun, so the mode is accepted on read and redirected. Desktop keeps it.
+    if (s == CONF_SKY_SKYX     )      { return GfxSkyMode::TRUSSLINE ; }
+#else
     if (s == CONF_SKY_SKYX     )      { return GfxSkyMode::SKYX      ; }
+#endif
     else                              { return GfxSkyMode::SANDSTORM ; }
 }
 
@@ -259,11 +280,7 @@ const char* GfxWaterModeToStr(GfxWaterMode v)
     switch(v)
     {
     case GfxWaterMode::NONE     : return CONF_WATER_NONE;
-    case GfxWaterMode::BASIC    : return CONF_WATER_BASIC;
-    case GfxWaterMode::REFLECT  : return CONF_WATER_REFLECT;
-    case GfxWaterMode::FULL_FAST: return CONF_WATER_FULL_FAST;
-    case GfxWaterMode::FULL_HQ  : return CONF_WATER_FULL_HQ;
-    case GfxWaterMode::HYDRAX   : return CONF_WATER_HYDRAX;
+    case GfxWaterMode::TRUSSLINE: return CONF_WATER_TRUSSLINE;
     default                     : return "";
     }
 }
@@ -272,7 +289,7 @@ const char* GfxSkyModeToStr(GfxSkyMode v)
 {
     switch(v)
     {
-    case GfxSkyMode::CAELUM   : return CONF_SKY_CAELUM;
+    case GfxSkyMode::TRUSSLINE   : return CONF_SKY_TRUSSLINE;
     case GfxSkyMode::SKYX     : return CONF_SKY_SKYX;
     case GfxSkyMode::SANDSTORM: return CONF_SKY_SANDSTORM;
     default                   : return "";
@@ -396,7 +413,22 @@ void Console::loadConfig()
             i.moveNext();
         }
     }
-    catch (Ogre::FileNotFoundException&) {} // Just continue with defaults...
+    catch (Ogre::FileNotFoundException&)
+    {
+        // No config file = first launch. Pick a graphics preset for this device
+        // instead of shipping one set of defaults to every phone - the old
+        // defaults were effectively the top tier, which put the reference
+        // device (the *entry* tier, V-157/V-160) at 14.7 fps out of the box.
+        // Desktop keeps its defaults: AutoPickGfxQuality returns HIGH there,
+        // and HIGH is what the desktop defaults already are.
+#ifdef __ANDROID__
+        const GfxQualityLevel picked = AutoPickGfxQuality();
+        ApplyGfxQualityPreset(picked);
+        RoR::LogFormat("[RoR|Settings] First launch: graphics preset auto-selected (%s). "
+                       "Change it any time in Settings > Graphics.",
+                       GfxQualityNames()[static_cast<int>(picked)]);
+#endif
+    }
 }
 
 void WriteVarsHelper(std::stringstream& f, const char* label, const char* prefix)
@@ -436,7 +468,7 @@ void Console::saveConfig()
 {
     std::stringstream f;
 
-    f << "; Rigs of Rods configuration file" << std::endl;
+    f << "; Trussline configuration file" << std::endl;
     f << "; -------------------------------" << std::endl;
     
     WriteVarsHelper(f, "Application",   "app_");

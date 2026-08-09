@@ -20,15 +20,18 @@
 */
 
 #include "GameContext.h"
+#include "GfxActor.h"
 
 #include "AppContext.h"
 #include "Actor.h"
+#include "ActorSceneExport.h"
 #include "AeroEngine.h"
 #include "CacheSystem.h"
 #include "Collisions.h"
 #include "Console.h"
 #include "DashBoardManager.h"
 #include "Engine.h"
+#include "GfxQuality.h"
 #include "GfxScene.h"
 #include "GUIManager.h"
 #include "GUI_FrictionSettings.h"
@@ -173,6 +176,11 @@ bool GameContext::LoadTerrain(std::string const& filename_part)
     // Scan groundmodels
     App::GetGuiManager()->FrictionSettings.AnalyzeTerrain();
 
+    // Everything consumed during a load - shadow cascades, vegetation density,
+    // view distance - is now live. Anything the player changes after this point
+    // waits for the next load, and the settings UI says so.
+    RoR::SnapshotGfxApplyState(RoR::GfxApplyScope::TERRAIN);
+
     return true;
 }
 
@@ -275,6 +283,15 @@ ActorPtr GameContext::SpawnActor(ActorSpawnRequest& rq)
     ActorPtr fresh_actor = m_actor_manager.CreateNewActor(rq, def);
     bool fresh_actor_seat_player = false;
 
+    // ROADMAP 1.2 Step 4: capture real node/beam data for the solver harness.
+    // Spawn state, taken before anything else touches the actor.
+    if (App::diag_export_actor_scene->getStr() != "")
+    {
+        ExportActorSolverScene(fresh_actor.GetRef(),
+            fmt::format("{}-{}-{}.tlscene", App::diag_export_actor_scene->getStr(),
+                        fresh_actor->ar_filename, fresh_actor->ar_instance_id));
+    }
+
     // lock slide nodes after spawning the actor?
     if (def->slide_nodes_connect_instantly)
     {
@@ -298,7 +315,8 @@ ActorPtr GameContext::SpawnActor(ActorSpawnRequest& rq)
     {
         if (fresh_actor->ar_driveable != NOT_DRIVEABLE &&
             fresh_actor->ar_num_nodes > 0 &&
-            App::diag_preset_veh_enter->getBool())
+            App::diag_preset_veh_enter->getBool() &&
+            rq.asr_enter)
         {
             fresh_actor_seat_player = true;
         }
@@ -625,15 +643,8 @@ void GameContext::SpawnPreselectedActor(std::string const& preset_vehicle, std::
     if (!entry)
         return;
 
-    ActorSpawnRequest* rq = new ActorSpawnRequest;
-    rq->asr_cache_entry = entry;
-    rq->asr_position    = this->GetPlayerCharacter()->getPosition();
-    rq->asr_rotation    = Ogre::Quaternion(Ogre::Degree(180) - this->GetPlayerCharacter()->getRotation(), Ogre::Vector3::UNIT_Y);
-    rq->asr_origin      = ActorSpawnRequest::Origin::CONFIG_FILE;
-
-    RoR::LogFormat("[RoR|Diag] Preselected Truck: %s (%s)", entry->dname.c_str(), entry->fname.c_str());
-
     // Section config lookup
+    std::string selected_config;
     if (!entry->sectionconfigs.empty())
     {
         if (std::find(entry->sectionconfigs.begin(), entry->sectionconfigs.end(),
@@ -641,16 +652,40 @@ void GameContext::SpawnPreselectedActor(std::string const& preset_vehicle, std::
             == entry->sectionconfigs.end())
         {
             // Preselected config doesn't exist -> use first available one
-            rq->asr_config = entry->sectionconfigs[0];
+            selected_config = entry->sectionconfigs[0];
         }
         else
         {
-            rq->asr_config = preset_veh_config;
+            selected_config = preset_veh_config;
         }
-        RoR::LogFormat("[RoR|Diag] Preselected Truck Config: %s", rq->asr_config.c_str());
+        RoR::LogFormat("[RoR|Diag] Preselected Truck Config: %s", selected_config.c_str());
     }
 
-    this->PushMessage(Message(MSG_SIM_SPAWN_ACTOR_REQUESTED, (void*)rq));
+    Character* player_character = this->GetPlayerCharacter();
+    const SimVec3 base_position = player_character->getPosition();
+    const SimQuat base_rotation = Ogre::Quaternion(
+        Ogre::Degree(180) - player_character->getRotation(), Ogre::Vector3::UNIT_Y);
+    const int vehicle_count = Ogre::Math::Clamp(App::diag_preset_vehicle_count->getInt(), 1, 4);
+
+    RoR::LogFormat("[RoR|Diag] Preselected Truck: %s (%s), batch count: %d",
+        entry->dname.c_str(), entry->fname.c_str(), vehicle_count);
+
+    // A repeatable 2x2 grid exercises solver and render scaling without actors
+    // spawning into each other. The normal spawn placement still resolves Y.
+    const float spacing = 15.0f;
+    for (int i = 0; i < vehicle_count; ++i)
+    {
+        ActorSpawnRequest* rq = new ActorSpawnRequest;
+        rq->asr_cache_entry = entry;
+        rq->asr_config      = selected_config;
+        rq->asr_position    = base_position;
+        rq->asr_position.x += spacing * static_cast<float>(i % 2);
+        rq->asr_position.z += spacing * static_cast<float>(i / 2);
+        rq->asr_rotation    = base_rotation;
+        rq->asr_origin      = ActorSpawnRequest::Origin::CONFIG_FILE;
+        rq->asr_enter       = (i == 0); // Never reseat the player as later actors finish loading.
+        this->PushMessage(Message(MSG_SIM_SPAWN_ACTOR_REQUESTED, (void*)rq));
+    }
 }
 
 void GameContext::ShowLoaderGUI(int type, const Ogre::String& instance, const Ogre::String& box)
@@ -933,6 +968,245 @@ void GameContext::TeleportPlayer(float x, float z)
     for (ActorPtr& actor : actorsToBeamUp)
     {
         actor->resetPosition(actor->ar_nodes[0].AbsPosition + translation, false);
+    }
+}
+
+void GameContext::UpdateDiagnosticEvents()
+{
+    const float screenshot_delay = App::diag_auto_screenshot_delay->getFloat();
+    const bool screenshot_ready = screenshot_delay > 0.0f &&
+        App::sim_state->getEnum<SimState>() == SimState::RUNNING && this->GetPlayerActor();
+    if (!screenshot_ready)
+    {
+        m_diag_auto_screenshot_armed = false;
+        m_diag_auto_screenshot_done = false;
+    }
+    else if (!m_diag_auto_screenshot_armed)
+    {
+        // Start from actor entry, not terrain RUNNING, so desktop and Android
+        // capture the same settled vehicle-camera phase.
+        m_diag_auto_screenshot_timer.reset();
+        m_diag_auto_screenshot_armed = true;
+    }
+    else if (!m_diag_auto_screenshot_done &&
+        m_diag_auto_screenshot_timer.getMilliseconds() >= static_cast<unsigned long>(screenshot_delay * 1000.0f))
+    {
+        this->PushMessage(Message(MSG_APP_SCREENSHOT_REQUESTED));
+        m_diag_auto_screenshot_done = true;
+        RoR::LogFormat("[RoR|Diag] Requested automatic screenshot %.2f seconds after actor entry", screenshot_delay);
+    }
+
+    const float unload_delay = App::diag_auto_unload_terrain_delay->getFloat();
+    const bool unload_ready = unload_delay > 0.0f &&
+        App::sim_state->getEnum<SimState>() == SimState::RUNNING && this->GetPlayerActor();
+    if (!unload_ready)
+    {
+        m_diag_auto_unload_terrain_armed = false;
+        m_diag_auto_unload_terrain_done = false;
+    }
+    else if (!m_diag_auto_unload_terrain_armed)
+    {
+        // Match the screenshot diagnostic: measure from actor entry so the
+        // production vehicle, physics worker, renderer and scripts are live.
+        m_diag_auto_unload_terrain_timer.reset();
+        m_diag_auto_unload_terrain_armed = true;
+    }
+    else if (!m_diag_auto_unload_terrain_done &&
+        m_diag_auto_unload_terrain_timer.getMilliseconds() >= static_cast<unsigned long>(unload_delay * 1000.0f))
+    {
+        this->PushMessage(Message(MSG_SIM_UNLOAD_TERRN_REQUESTED));
+        m_diag_auto_unload_terrain_done = true;
+        RoR::LogFormat("[RoR|Diag] Requested terrain unload %.2f seconds after actor entry", unload_delay);
+    }
+
+    auto clear_drive_events = [](const ActorPtr& actor)
+    {
+        if (!actor)
+            return;
+        actor->resetEventSimulatedValue(EV_TRUCK_ACCELERATE);
+        actor->resetEventSimulatedValue(EV_TRUCK_BRAKE);
+        actor->resetEventSimulatedValue(EV_TRUCK_STEER_LEFT);
+        actor->resetEventSimulatedValue(EV_TRUCK_STEER_RIGHT);
+    };
+
+    const float configured_drive_duration = App::diag_vehicle_auto_drive->getFloat();
+    const float configured_drive_delay = std::max(App::diag_vehicle_auto_drive_delay->getFloat(), 0.0f);
+    const float configured_settle_delay = std::max(App::diag_vehicle_auto_drive_settle_delay->getFloat(), 0.0f);
+    const float configured_drive_cycle = std::max(App::diag_vehicle_auto_drive_cycle->getFloat(), 0.0f);
+    const float configured_route_radius = std::max(App::diag_vehicle_auto_drive_route_radius->getFloat(), 0.0f);
+    ActorPtr drive_actor = this->GetPlayerActor();
+    const bool drive_ready = configured_drive_duration > 0.0f &&
+        App::sim_state->getEnum<SimState>() == SimState::RUNNING && drive_actor &&
+        drive_actor->ar_driveable == TRUCK && drive_actor->ar_engine;
+
+    if (!drive_ready)
+    {
+        if (m_diag_vehicle_auto_drive_actor_id != ACTORINSTANCEID_INVALID)
+        {
+            clear_drive_events(m_actor_manager.GetActorById(m_diag_vehicle_auto_drive_actor_id));
+            m_diag_vehicle_auto_drive_actor_id = ACTORINSTANCEID_INVALID;
+            m_diag_vehicle_auto_drive_phase = -1;
+            m_diag_vehicle_auto_drive_waypoint = 1;
+            m_diag_vehicle_auto_drive_laps = 0;
+            m_diag_vehicle_auto_drive_telemetry_bucket = -1;
+            m_diag_vehicle_auto_drive_max_displacement = 0.0f;
+            m_diag_vehicle_auto_drive_started = false;
+            m_diag_vehicle_auto_drive_done = false;
+        }
+        return;
+    }
+
+    if (m_diag_vehicle_auto_drive_actor_id != drive_actor->getInstanceId())
+    {
+        if (m_diag_vehicle_auto_drive_actor_id != ACTORINSTANCEID_INVALID)
+            clear_drive_events(m_actor_manager.GetActorById(m_diag_vehicle_auto_drive_actor_id));
+
+        m_diag_vehicle_auto_drive_actor_id = drive_actor->getInstanceId();
+        m_diag_vehicle_auto_drive_phase = -1;
+        m_diag_vehicle_auto_drive_waypoint = 1;
+        m_diag_vehicle_auto_drive_laps = 0;
+        m_diag_vehicle_auto_drive_telemetry_bucket = -1;
+        m_diag_vehicle_auto_drive_max_displacement = 0.0f;
+        m_diag_vehicle_auto_drive_started = false;
+        m_diag_vehicle_auto_drive_done = false;
+        m_diag_vehicle_auto_drive_timer.reset();
+
+        RoR::LogFormat("[RoR|Diag] Armed %.2f-second vehicle motion sequence after %.2f seconds of manual control and %.2f seconds settling for actor %d",
+            configured_drive_duration, configured_drive_delay, configured_settle_delay, drive_actor->getInstanceId());
+    }
+
+    const float actor_elapsed = m_diag_vehicle_auto_drive_timer.getMilliseconds() / 1000.0f;
+    if (actor_elapsed < configured_drive_delay + configured_settle_delay)
+    {
+        // Do not touch engine, parking brake, or simulated inputs during the
+        // manual window. A physical controller is the only control source.
+        clear_drive_events(drive_actor);
+        return;
+    }
+
+    if (!m_diag_vehicle_auto_drive_started)
+    {
+        m_diag_vehicle_auto_drive_start = drive_actor->getPosition();
+        m_diag_vehicle_auto_drive_forward = drive_actor->getDirection();
+        m_diag_vehicle_auto_drive_forward.y = 0.0f;
+        if (m_diag_vehicle_auto_drive_forward.squaredLength() < 0.0001f)
+            m_diag_vehicle_auto_drive_forward = SimVec3(0.0f, 0.0f, -1.0f);
+        else
+            m_diag_vehicle_auto_drive_forward.normalise();
+        m_diag_vehicle_auto_drive_right = SimVec3(-m_diag_vehicle_auto_drive_forward.z, 0.0f,
+            m_diag_vehicle_auto_drive_forward.x);
+        m_diag_vehicle_auto_drive_phase = -1;
+        m_diag_vehicle_auto_drive_waypoint = 1;
+        m_diag_vehicle_auto_drive_laps = 0;
+        m_diag_vehicle_auto_drive_telemetry_bucket = -1;
+        m_diag_vehicle_auto_drive_max_displacement = 0.0f;
+        m_diag_vehicle_auto_drive_started = true;
+
+        // Use the production Engine and Actor input paths. The diagnostic only
+        // supplies values that a future Android input backend will supply.
+        if (!drive_actor->ar_engine->isRunning())
+            drive_actor->ar_engine->startEngine();
+        if (drive_actor->getParkingBrake())
+            drive_actor->parkingbrakeToggle();
+
+        RoR::LogFormat("[RoR|Diag] Started %.2f-second vehicle motion sequence after %.2f-second manual window and %.2f-second settle for actor %d (cycle=%.2fs, route_radius=%.2fm)",
+            configured_drive_duration, configured_drive_delay, configured_settle_delay,
+            drive_actor->getInstanceId(), configured_drive_cycle, configured_route_radius);
+    }
+
+    const float powered_duration = std::max(configured_drive_duration, 1.0f);
+    const float elapsed = actor_elapsed - configured_drive_delay - configured_settle_delay;
+    float accelerate = 0.0f;
+    float brake = 0.0f;
+    float steer_left = 0.0f;
+    float steer_right = 0.0f;
+    int phase = 0;
+
+    if (elapsed < powered_duration)
+    {
+        if (configured_route_radius > 0.0f)
+        {
+            // Hold a physical steering input to produce a continuous turning
+            // loop. This is deliberately simpler and more robust than a
+            // waypoint follower for unattended endurance: it never teleports
+            // the actor or bypasses engine, wheel, hydros, or solver state.
+            SimVec3 position = drive_actor->getPosition();
+            SimVec3 displacement = position - m_diag_vehicle_auto_drive_start;
+            displacement.y = 0.0f;
+            m_diag_vehicle_auto_drive_max_displacement = std::max(
+                m_diag_vehicle_auto_drive_max_displacement, displacement.length());
+
+            steer_right = std::max(0.25f, std::min(18.0f / configured_route_radius, 0.65f));
+            accelerate = 0.18f;
+            phase = 6;
+
+            const int telemetry_bucket = static_cast<int>(elapsed / 10.0f);
+            if (telemetry_bucket != m_diag_vehicle_auto_drive_telemetry_bucket)
+            {
+                RoR::LogFormat("[RoR|Diag] Bounded route sample %.2fs: pos=(%.3f, %.3f, %.3f), displacement=%.3f m, max_displacement=%.3f m, steering=%.3f, wheel_speed=%.3f",
+                    elapsed, position.x, position.y, position.z, displacement.length(),
+                    m_diag_vehicle_auto_drive_max_displacement,
+                    steer_right - steer_left, drive_actor->getWheelSpeed());
+                m_diag_vehicle_auto_drive_telemetry_bucket = telemetry_bucket;
+            }
+        }
+        else
+        {
+            const float progress = configured_drive_cycle > 0.0f
+                ? std::fmod(elapsed, std::max(configured_drive_cycle, 1.0f)) / std::max(configured_drive_cycle, 1.0f)
+                : elapsed / powered_duration;
+            accelerate = 0.28f;
+            if (progress >= 0.25f && progress < 0.5f)
+            {
+                steer_right = 0.35f;
+                phase = 1;
+            }
+            else if (progress >= 0.5f && progress < 0.75f)
+            {
+                steer_left = 0.35f;
+                phase = 2;
+            }
+            else if (progress >= 0.75f)
+            {
+                phase = 3;
+            }
+        }
+    }
+    else if (elapsed < powered_duration + 2.0f)
+    {
+        brake = 0.75f;
+        phase = 4;
+    }
+    else
+    {
+        // Keep the bounded smoke stationary until its diagnostic CVar is
+        // disabled or the actor changes, then remove all overrides cleanly.
+        brake = 1.0f;
+        phase = 5;
+    }
+
+    drive_actor->setEventSimulatedValue(EV_TRUCK_ACCELERATE, accelerate);
+    drive_actor->setEventSimulatedValue(EV_TRUCK_BRAKE, brake);
+    drive_actor->setEventSimulatedValue(EV_TRUCK_STEER_LEFT, steer_left);
+    drive_actor->setEventSimulatedValue(EV_TRUCK_STEER_RIGHT, steer_right);
+
+    if (phase != m_diag_vehicle_auto_drive_phase)
+    {
+        const SimVec3 position = drive_actor->getPosition();
+        const float wheel_rotation = drive_actor->ar_num_wheels > 0 ? drive_actor->ar_wheels[0].wh_net_rp : 0.0f;
+        RoR::LogFormat("[RoR|Diag] Vehicle motion phase %d at %.2fs: pos=(%.3f, %.3f, %.3f), wheel_speed=%.3f, wheel_rotation=%.3f, steering=%.3f",
+            phase, elapsed, position.x, position.y, position.z, drive_actor->getWheelSpeed(),
+            wheel_rotation, drive_actor->ar_hydro_dir_state);
+        m_diag_vehicle_auto_drive_phase = phase;
+    }
+
+    if (phase == 5 && !m_diag_vehicle_auto_drive_done)
+    {
+        const SimVec3 displacement = drive_actor->getPosition() - m_diag_vehicle_auto_drive_start;
+        RoR::LogFormat("[RoR|Diag] Vehicle motion sequence complete: displacement=%.3f m, max_displacement=%.3f m, laps=%d, final_wheel_speed=%.3f m/s",
+            displacement.length(), m_diag_vehicle_auto_drive_max_displacement,
+            m_diag_vehicle_auto_drive_laps, drive_actor->getWheelSpeed());
+        m_diag_vehicle_auto_drive_done = true;
     }
 }
 
@@ -1251,8 +1525,7 @@ void GameContext::UpdateSimInputEvents(float dt)
 
 void GameContext::UpdateSkyInputEvents(float dt)
 {
-#ifdef USE_CAELUM
-    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::CAELUM &&
+    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::TRUSSLINE &&
         m_terrain->getSkyManager())
     {
         float time_factor = 1.0f;
@@ -1286,7 +1559,6 @@ void GameContext::UpdateSkyInputEvents(float dt)
         }
     }
 
-#endif // USE_CAELUM
     if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::SKYX &&
         m_terrain->getSkyXManager())
     {
@@ -1907,6 +2179,8 @@ void GameContext::UpdateTruckInputEvents(float dt, ActorPtr truck)
 
     truck->ar_hydro_dir_command = Ogre::Math::Clamp(sum, -1.0f, 1.0f);
 
+    // Reads per source class, so a simulated value must declare which class it
+    // belongs to - see InputEngine::setEventSimulatedValue.
     truck->ar_hydro_speed_coupling_active = (tmp_left_digital >= tmp_left_analog) && (tmp_right_digital >= tmp_right_analog);
 
     if (truck->ar_engine)

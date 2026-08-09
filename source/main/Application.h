@@ -30,6 +30,7 @@
 #include "CVar.h"
 #include "ForwardDeclarations.h"
 #include "Str.h"
+#include "VehicleTypes.h"
 
 #include <fmt/format.h>
 #include <OgreStringConverter.h>
@@ -344,14 +345,8 @@ enum class SimState
 /// @addtogroup Trucks
 /// @{
 
-enum class SimGearboxMode
-{
-    AUTO,          //!< Automatic shift
-    SEMI_AUTO,     //!< Manual shift with auto clutch
-    MANUAL,        //!< Fully manual: sequential shift
-    MANUAL_STICK,  //!< Fully manual: stick shift
-    MANUAL_RANGES, //!< Fully manual: stick shift with ranges
-};
+// `SimGearboxMode` moved (unchanged) to VehicleTypes.h so Engine.h needs no
+// application umbrella; its `ToLocalizedString` stays application-side here.
 std::string ToLocalizedString(SimGearboxMode e);
 
 /// @}
@@ -398,23 +393,27 @@ enum class GfxFlaresMode
     ALL_VEHICLES_HEAD_ONLY,  //!< All vehicles, main lights
     ALL_VEHICLES_ALL_LIGHTS, //!< All vehicles, all lights
 };
+static_assert(static_cast<int>(GfxFlaresMode::NONE) == 0, "Actor's default flare snapshot requires NONE == 0");
 std::string ToLocalizedString(GfxFlaresMode e);
 
+// Collapsed from six modes to two (ROADMAP 6.3). Everything between NONE and
+// HYDRAX either rendered the scene multiple times into RTTs - unpayable
+// bandwidth on a tiler (6.1) - or depended on the last Cg program in the
+// repository; Hydrax additionally generated Cg in code. One owned shader
+// water replaces the lot on every platform. Legacy config strings still parse
+// (AppConfig.cpp maps them all to TRUSSLINE) so existing installs migrate
+// silently.
 enum class GfxWaterMode
 {
     NONE,       //!< None
-    BASIC,      //!< Basic (fastest)
-    REFLECT,    //!< Reflection
-    FULL_FAST,  //!< Reflection + refraction (speed optimized)
-    FULL_HQ,    //!< Reflection + refraction (quality optimized)
-    HYDRAX,     //!< HydraX
+    TRUSSLINE,  //!< Trussline water - owned unified shader, no RTT, no Cg
 };
 std::string ToLocalizedString(GfxWaterMode e);
 
 enum class GfxSkyMode
 {
     SANDSTORM,  //!< Sandstorm (fastest)
-    CAELUM,     //!< Caelum (best looking, slower)
+    TRUSSLINE,  //!< Trussline procedural sky
     SKYX,       //!< SkyX (best looking, slower)
 };
 std::string ToLocalizedString(GfxSkyMode e);
@@ -505,67 +504,6 @@ enum CacheCategoryId
     CID_Fresh = 9992,
     CID_Hidden = 9993,
     CID_SearchResults = 9994,
-};
-
-enum class FlareType: char
-{
-    // DO NOT MODIFY LETTERS - de/serialized from/to truck definition file, see 'RigDef_File.h' and 'ActorExport.cpp'
-
-    NONE           = 0,
-    // Front lights
-    HEADLIGHT      = 'f',
-    HIGH_BEAM      = 'h',
-    FOG_LIGHT      = 'g',
-    // Rear lighs
-    TAIL_LIGHT     = 't',
-    BRAKE_LIGHT    = 'b',
-    REVERSE_LIGHT  = 'R',
-    // Special lights
-    SIDELIGHT      = 's',
-    BLINKER_LEFT   = 'l',
-    BLINKER_RIGHT  = 'r',
-    USER           = 'u',
-    DASHBOARD      = 'd'
-};
-
-enum class WheelBraking: int /// Wheels are braked by three mechanisms: A footbrake, a handbrake/parkingbrake, and directional brakes used for skidsteer steering.
-{
-    // DO NOT MODIFY NUMBERS - de/serialized from/to truck definition file, see RigDef_File.h, `struct BaseWheel`
-
-    NONE                 = 0, //!< = no  footbrake, no  handbrake, no  direction control -- wheel is unbraked
-    FOOT_HAND            = 1, //!< = yes footbrake, yes handbrake, no  direction control
-    FOOT_HAND_SKID_LEFT  = 2, //!< = yes footbrake, yes handbrake, yes direction control (braked when vehicle steers to the left)
-    FOOT_HAND_SKID_RIGHT = 3, //!< = yes footbrake, yes handbrake, yes direction control (braked when vehicle steers to the right)
-    FOOT_ONLY            = 4, //!< = yes footbrake, no  handbrake, no  direction control -- footbrake only, such as with the front wheels of a passenger car
-};
-
-enum class WheelPropulsion: int
-{
-    // DO NOT MODIFY NUMBERS - de/serialized from/to truck definition file, see RigDef_File.h, `struct BaseWheel`
-
-    NONE                 = 0,
-    FORWARD              = 1,
-    BACKWARD             = 2,
-};
-
-/// Used by rig-def/addonpart/tuneup formats to specify wheel rim mesh orientation.
-enum class WheelSide: char
-{
-    // DO NOT MODIFY LETTERS - de/serialized from/to truck definition file, see 'RigDef_File.h' and 'ActorExport.cpp'
-
-    INVALID   = 'n',
-    RIGHT     = 'r',
-    LEFT      = 'l'
-};
-
-enum class ExtCameraMode
-{
-    // DO NOT MODIFY NUMBERS - de/serialized from/to truck definition file, see RigDef_File.h and 'ActorExport.cpp'
-
-    INVALID = -1,
-    CLASSIC = 0,
-    CINECAM = 1,
-    NODE    = 2,
 };
 
 // Dynamic visibility control (value 0 and higher is cinecam index) - common to 'props' and 'flexbodies'
@@ -684,12 +622,29 @@ extern CVar* diag_rig_log_node_stats;
 extern CVar* diag_truck_mass;
 extern CVar* diag_envmap;
 extern CVar* diag_videocameras;
+extern CVar* diag_export_actor_scene; //!< Path prefix; if set, each spawned actor's node/beam arrays are dumped for the solver harness
 extern CVar* diag_preset_terrain;
 extern CVar* diag_preset_spawn_pos;
 extern CVar* diag_preset_spawn_rot;
 extern CVar* diag_preset_vehicle;
+extern CVar* diag_preset_vehicle_count; //!< int 1-4; repeats the preselected vehicle for short scaling benchmarks
 extern CVar* diag_preset_veh_config;
 extern CVar* diag_preset_veh_enter;
+extern CVar* diag_preset_materials;
+extern CVar* diag_camera_auto_orbit; //!< float degrees/second; deterministic vehicle visual-inspection aid
+extern CVar* diag_sky_time; //!< float day fraction (0=midnight, 0.5=noon) applied at terrain load; negative disables
+extern CVar* diag_shadow_debug_overlay; //!< bool; shows the live shadow maps on screen to verify caster depth
+extern CVar* diag_shadow_debug_pssm;    //!< bool; tints shadow receivers per cascade, to prove the receiver runs at all
+extern CVar* diag_shadow_cascade_stats; //!< bool; logs per-cascade caster counts and split ranges, without sampling the maps
+extern CVar* diag_material_probe;       //!< string material name; reports how it resolves under the shadergen scheme (mod triage)
+extern CVar* diag_overdraw_stats;       //!< bool; logs viewport batch/tri counts and fps for the 6.1 front-to-back A/B
+extern CVar* diag_auto_screenshot_delay; //!< float seconds after entering simulation; zero disables
+extern CVar* diag_auto_unload_terrain_delay; //!< float seconds after entering simulation; zero disables
+extern CVar* diag_vehicle_auto_drive; //!< float powered-motion duration in seconds; zero disables
+extern CVar* diag_vehicle_auto_drive_delay; //!< float seconds of manual control before auto-drive; zero preserves immediate start
+extern CVar* diag_vehicle_auto_drive_settle_delay; //!< float idle seconds after manual window before sampling route origin
+extern CVar* diag_vehicle_auto_drive_cycle; //!< float seconds per repeated steering cycle; zero preserves one-shot phases
+extern CVar* diag_vehicle_auto_drive_route_radius; //!< float circular route radius in metres; zero preserves timed steering
 extern CVar* diag_log_console_echo;
 extern CVar* diag_log_beam_break;
 extern CVar* diag_log_beam_deform;
@@ -789,14 +744,35 @@ extern CVar* gfx_water_mode;
 extern CVar* gfx_anisotropy;
 extern CVar* gfx_water_waves;
 extern CVar* gfx_particles_mode;
+extern CVar* gfx_particle_budget;     //!< int percent; bounds shared dust/splash/ripple pools without disabling particle features
 extern CVar* gfx_enable_videocams;
 extern CVar* gfx_window_videocams;
+extern CVar* gfx_videocam_fps;        //!< int per-camera target refresh rate; render work is phase-staggered across cameras
+extern CVar* gfx_videocam_scale;      //!< float; creation-time scale for vehicle camera render-target dimensions
+extern CVar* gfx_auxiliary_shadow_updates; //!< bool; regenerate PSSM for each auxiliary RTT instead of reusing the last main-camera maps
 extern CVar* gfx_surveymap_icons;
+extern CVar* gfx_surveymap_resolution;
 extern CVar* gfx_declutter_map;
 extern CVar* gfx_envmap_enabled;
+extern CVar* gfx_sort_front_to_back; //!< bool; render solids front-to-back (overdraw) instead of pass-grouped (batching)
+extern CVar* gfx_sky_late;          //!< bool; draw the sky after opaque geometry and depth-test it, instead of first and unconditionally
+extern CVar* diag_ab_cvar;          //!< string; name of a bool CVar the overdraw probe alternates every ~30s, to A/B it inside one thermal state
+extern CVar* gfx_envmap_lazy;       //!< bool; skip the reflection cubemap render entirely while no loaded material samples it
+extern CVar* diag_hide_touch_hud;   //!< bool; skip drawing the touch HUD, to measure what its blended overlay costs
+extern CVar* diag_render_scale_ab;  //!< bool; force render scale 0.70 vs 1.0, to split pixel-proportional cost from fixed cost
+extern CVar* diag_hud_small_ab;     //!< bool; shrink the touch HUD to 0.70 linear, to split its blended fill from its draw submission
+extern CVar* gfx_bloom;              //!< bool; full-screen bloom chain - costs an offscreen target, measure before enabling
+extern CVar* gfx_tonemap;            //!< bool; ACES-approx tonemapping injected per-material (no full-screen pass)
+extern CVar* gfx_tonemap_exposure;   //!< float; linear exposure multiplier applied before the curve
+extern CVar* gfx_tonemap_grade;      //!< float 0..1; strength of the mild colour grade
+extern CVar* gfx_tonemap_saturation; //!< float; 1.0 is neutral
 extern CVar* gfx_envmap_rate;
+extern CVar* gfx_envmap_interval;      //!< int frames between reflection-cubemap update batches; each batch still advances gfx_envmap_rate faces
 extern CVar* gfx_shadow_quality;
+extern CVar* gfx_shadow_cascades;         //!< int; PSSM cascade count, 0 = platform default (2 mobile / 3 desktop). The working shadow-cost lever on Android, where gfx_shadow_quality is inert (V-160).
 extern CVar* gfx_skidmarks_mode;
+extern CVar* gfx_skidmark_length;     //!< int vertices retained per skidmark segment
+extern CVar* gfx_skidmark_segments;   //!< int segment objects retained per wheel
 extern CVar* gfx_sight_range;
 extern CVar* gfx_camera_height;
 extern CVar* gfx_fov_external;
@@ -833,6 +809,12 @@ extern CVar* ui_default_boat_dash;         //!< string; name of the '.dashboard'
 extern CVar* ui_always_show_fullsize;
 extern CVar* ui_dashboard_cinecam;
 extern CVar* ui_keep_search;
+extern CVar* ui_mobile_layout;             //!< bool; phone layout adaptation (Android)
+extern CVar* ui_mobile_ui_scale;           //!< float; phone layout/font multiplier
+extern CVar* gfx_thermal_governor;         //!< bool; auto quality step-down on thermal pressure
+extern CVar* gfx_dynamic_resolution;       //!< bool; scale the surface buffer to hold the frame budget (V-157)
+extern CVar* gfx_dynamic_resolution_min;   //!< float; lowest render scale DRS may pick, 0.4..1.0
+extern CVar* diag_thermal_force_level;     //!< int; 0=use platform status, 1-7 force AndroidThermalLevel
 
 // ------------------------------------------------------------------------------------------------
 // Global objects
@@ -903,4 +885,3 @@ void          LogFormat(const char* format, ...); //!< Improved logging utility.
 
 inline void   LOG(const char* msg)           { RoR::Log(msg); }         //!< Legacy alias - formerly a macro
 inline void   LOG(std::string const & msg)   { RoR::Log(msg.c_str()); } //!< Legacy alias - formerly a macro
-

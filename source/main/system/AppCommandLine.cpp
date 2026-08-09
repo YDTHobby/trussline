@@ -175,7 +175,7 @@ void Console::showCommandLineUsage()
             "-version shows the version information"                "\n"
             "-joinserver=<server>:<port> (join multiplayer server)" "\n"
             "-runscript <filename> (load script, can be repeated)"  "\n"
-            "For example: RoR.exe -map simple2 -pos '518 0 518' -rot 45 -truck semi.truck -enter"));
+            "For example: Trussline.exe -map simple2 -pos '518 0 518' -rot 45 -truck semi.truck -enter"));
 }
 
 void Console::showCommandLineVersion()

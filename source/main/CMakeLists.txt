@@ -31,45 +31,24 @@ set(SOURCE_FILES
         gfx/ColoredTextAreaOverlayElement.{h,cpp}
         gfx/ColoredTextAreaOverlayElementFactory.h
         gfx/DustPool.{h,cpp}
+        gfx/DynamicResolution.{h,cpp}
         gfx/EnvironmentMap.{h,cpp}
         gfx/GfxActor.{h,cpp}
         gfx/GfxData.{h,cpp}
+        gfx/GfxQuality.{h,cpp}
         gfx/GfxScene.{h,cpp}
-        gfx/HydraxWater.{h,cpp}
         gfx/IGfxWater.h
         gfx/MovableText.{h,cpp}
         gfx/ShadowManager.{h,cpp}
         gfx/SimBuffers.{h,cpp}
         gfx/Skidmark.{h,cpp}
         gfx/SkyManager.{h,cpp}
+        gfx/TonemapSRS.{h,cpp}
         gfx/SkyXManager.{h,cpp}
         gfx/SurveyMapTextureCreator.{h,cpp}
         gfx/GfxWater.{h,cpp}
         gfx/camera/CameraManager.{h,cpp}
         gfx/camera/PerVehicleCameraContext.h
-        gfx/hydrax/CfgFileManager.{h,cpp}
-        gfx/hydrax/DecalsManager.{h,cpp}
-        gfx/hydrax/Enums.{h,cpp}
-        gfx/hydrax/FFT.{h,cpp}
-        gfx/hydrax/GodRaysManager.{h,cpp}
-        gfx/hydrax/GPUNormalMapManager.{h,cpp}
-        gfx/hydrax/Help.{h,cpp}
-        gfx/hydrax/Hydrax.{h,cpp}
-        gfx/hydrax/Image.{h,cpp}
-        gfx/hydrax/MaterialManager.{h,cpp}
-        gfx/hydrax/Mesh.{h,cpp}
-        gfx/hydrax/Module.{h,cpp}
-        gfx/hydrax/Noise.{h,cpp}
-        gfx/hydrax/Perlin.{h,cpp}
-        gfx/hydrax/Prerequisites.{h,cpp}
-        gfx/hydrax/PressurePoint.{h,cpp}
-        gfx/hydrax/ProjectedGrid.{h,cpp}
-        gfx/hydrax/RadialGrid.{h,cpp}
-        gfx/hydrax/Real.{h,cpp}
-        gfx/hydrax/RttManager.{h,cpp}
-        gfx/hydrax/SimpleGrid.{h,cpp}
-        gfx/hydrax/TextureManager.{h,cpp}
-        gfx/hydrax/Wave.{h,cpp}
         gfx/particle/ExtinguishableFireAffector.{h,cpp}
         gfx/particle/ExtinguishableFireAffectorFactory.h
         gfx/particle/FireExtinguisherAffector.{h,cpp}
@@ -97,8 +76,10 @@ set(SOURCE_FILES
         gfx/skyx/VClouds/LightningManager.{h,cpp}
         gfx/skyx/VClouds/VClouds.{h,cpp}
         gui/DashBoardManager.{h,cpp}
+        gfx/ThermalGovernor.{h,cpp}
         gui/GUIManager.{h,cpp}
         gui/GUIUtils.{h,cpp}
+        gui/MobileUi.{h,cpp}
         gui/OverlayWrapper.{h,cpp}
         gui/RTTLayer.{h,cpp}
         gui/imgui/imgui.{h,cpp}
@@ -124,10 +105,12 @@ set(SOURCE_FILES
         gui/panels/GUI_TextureToolWindow.{h,cpp}
         gui/panels/GUI_RepositorySelector.{h,cpp}
         gui/panels/GUI_GameControls.{h,cpp}
+        gui/panels/GUI_MobileControls.{h,cpp}
         gui/panels/GUI_GameAbout.{h,cpp}
         gui/panels/GUI_GameChatBox.{h,cpp}
         gui/panels/GUI_GameMainMenu.{h,cpp}
         gui/panels/GUI_GameSettings.{h,cpp}
+        gui/panels/GUI_MobileMenu.{h,cpp}
         gui/panels/GUI_MainSelector.{h,cpp}
         gui/panels/GUI_MessageBox.{h,cpp}
         gui/panels/GUI_MultiplayerSelector.{h,cpp}
@@ -144,18 +127,26 @@ set(SOURCE_FILES
         network/RoRnet.h
         physics/Actor.{h,cpp}
         physics/ApproxMath.h
+        physics/ApproxMathOgre.h
         physics/ActorExport.cpp
         physics/ActorForcesEuler.cpp
+        physics/ActorAmbient.{h,cpp}
         physics/ActorManager.{h,cpp}
+        physics/ActorNotify.{h,cpp}
+        physics/ActorSceneExport.{h,cpp}
         physics/ActorSlideNode.cpp
         physics/ActorSpawner.{h,cpp}
         physics/ActorSpawnerFlow.cpp
         physics/CmdKeyInertia.{h,cpp}
+        physics/CmdKeyInertiaConfig.{h,cpp}
         physics/Differentials.{h,cpp}
+        physics/DifferentialsMath.cpp
         physics/Savegame.cpp
         physics/SimConstants.h
         physics/SimData.{h,cpp}
+        physics/VehicleTypes.h
         physics/SlideNode.{h,cpp}
+        physics/SlideNodeMath.{h,cpp}
         physics/air/AeroEngine.h
         physics/air/AirBrake.{h,cpp}
         physics/air/Airfoil.{h,cpp}
@@ -163,8 +154,10 @@ set(SOURCE_FILES
         physics/air/TurboProp.{h,cpp}
         physics/collision/CartesianToTriangleTransform.h
         physics/collision/Collisions.{h,cpp}
+        physics/collision/CollisionWorldStorage.{h,cpp}
         physics/collision/DynamicCollisions.{h,cpp}
         physics/collision/PointColDetector.{h,cpp}
+        physics/collision/PrimitiveCollision.cpp
         physics/collision/Triangle.h
         physics/flex/Flexable.h
         physics/flex/FlexAirfoil.{h,cpp}
@@ -206,22 +199,27 @@ set(SOURCE_FILES
         terrain/TerrainGeometryManager.{h,cpp}
         terrain/Terrain.{h,cpp}
         terrain/TerrainObjectManager.{h,cpp}
-        threadpool/ThreadPool.h
+        threadpool/ThreadPool.{h,cpp}
         utils/ConfigFile.{h,cpp}
         utils/ErrorUtils.{h,cpp}
         utils/ForceFeedback.{h,cpp}
         utils/GenericFileFormat.{h,cpp}
         utils/ImprovedConfigFile.h
         utils/InputEngine.{h,cpp}
+        utils/InputSourceType.h
         utils/InterThreadStoreVector.h
         utils/Language.{h,cpp}
         utils/MeshObject.{h,cpp}
         utils/PlatformUtils.{h,cpp}
+        utils/SimReal.h
         utils/SHA1.{h,cpp}
         utils/Utils.{h,cpp}
+        utils/SimAxisAlignedBox.h
+        utils/SimAxisAlignedBoxOgre.h
         utils/Vec3.h
+        utils/Vec3Ogre.h
         utils/WriteTextToTexture.{h,cpp}
-        utils/memory/RefCountingObject.h
+        utils/memory/RefCountingObject.{h,cpp}
         utils/memory/RefCountingObjectPtr.h
         utils/bbcode/BBDocument.{h,cpp}
         )
@@ -256,6 +254,7 @@ if (ROR_USE_ANGELSCRIPT)
             scripting/bindings/TurbojetAngelscript.cpp
             scripting/bindings/TurbopropAngelscript.cpp
             scripting/bindings/VehicleAiAngelscript.cpp
+            utils/memory/RefCountingObjectAngelscript.h
             )
 endif ()
 
@@ -300,6 +299,12 @@ if (ANDROID)
     set_target_properties(${BINNAME} PROPERTIES DEBUG_POSTFIX "")
 else ()
     add_executable(${BINNAME} ${SOURCE_FILES})
+    # Keep the long-standing CMake target name for build-script compatibility,
+    # but never expose the upstream executable name to desktop users.
+    set_target_properties(${BINNAME} PROPERTIES OUTPUT_NAME "Trussline")
+    # OUTPUT_NAME does not prune an artifact created by an older configure,
+    # and the Windows installer copies every .exe from this directory.
+    file(REMOVE "${RUNTIME_OUTPUT_DIRECTORY}/RoR.exe")
 endif ()
 
 if (WIN32)
@@ -466,7 +471,9 @@ if (ANDROID)
     # no input is impossible to mistake for a working one.
     target_sources(${BINNAME} PRIVATE
             system/OISStub_Android.cpp
-            system/AndroidMain.cpp)
+            system/AndroidFramePacing.cpp
+            system/AndroidMain.cpp
+            system/AndroidPerformanceHints.cpp)
 
     # GameActivity, delivered as a Prefab package by the games-activity AAR.
     # Only available when Gradle drives the build, since Gradle is what unpacks
@@ -500,12 +507,86 @@ if (ANDROID)
                 "but has no entry point and cannot be packaged into an APK.")
     endif ()
 
+    # AGDK Game Controller (Paddleboat) is another Gradle/Prefab dependency.
+    # The raw GameActivity keyboard/touch path remains available in bare CMake
+    # builds; packaged builds gain normalized controllers and hotplug state.
+    find_package(games-controller QUIET CONFIG)
+    if (TARGET games-controller::paddleboat_static)
+        target_link_libraries(${BINNAME} PRIVATE
+                games-controller::paddleboat_static)
+        target_compile_definitions(${BINNAME} PRIVATE ROR_HAVE_PADDLEBOAT)
+        message(STATUS "AGDK Game Controller found - Paddleboat enabled")
+    else ()
+        message(STATUS
+                "AGDK Game Controller NOT found (expected outside a Gradle build). "
+                "GameActivity keyboard/touch input remains available.")
+    endif ()
+
+    # AGDK Frame Pacing (Swappy) is supplied by Gradle as a Prefab package.
+    # AndroidFramePacing.cpp always provides the narrow renderer callbacks: in
+    # a Gradle/APK build they route to Swappy; in a bare CMake verification
+    # build they retain OGRE's direct vkQueuePresentKHR behaviour.
+    find_package(games-frame-pacing QUIET CONFIG)
+    if (TARGET games-frame-pacing::swappy_static)
+        target_link_libraries(${BINNAME} PRIVATE
+                games-frame-pacing::swappy_static)
+        target_compile_definitions(${BINNAME} PRIVATE ROR_HAVE_SWAPPY)
+        message(STATUS "AGDK Frame Pacing found - Vulkan Swappy enabled")
+    else ()
+        message(STATUS
+                "AGDK Frame Pacing NOT found (expected outside a Gradle build). "
+                "Vulkan presentation will use OGRE's direct fallback.")
+    endif ()
+
     if (NOT TARGET cpufeatures)
         add_library(cpufeatures STATIC
                 ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c)
         target_include_directories(cpufeatures PUBLIC
                 ${ANDROID_NDK}/sources/android/cpufeatures)
     endif ()
+
+    # Link the leaf libraries explicitly rather than relying on OGRE to drag
+    # them in. With OGRE_BUILD_DEPENDENCIES=OFF (which the superbuild sets so
+    # the two ABIs cannot diverge) OGRE no longer references PNG or zlib, and
+    # MyGUI's image loader then fails the final link with undefined png_*
+    # symbols. Static libraries defer that resolution to the executable, so the
+    # executable has to name them.
+    set(ROR_ANDROID_LEAF_LIBS "")
+    foreach (_leaf Freetype::Freetype PNG::PNG ZLIB::ZLIB)
+        if (TARGET ${_leaf})
+            list(APPEND ROR_ANDROID_LEAF_LIBS ${_leaf})
+        endif ()
+    endforeach ()
+
+    # The render system and plugins have to be named too, and this is easy to
+    # miss: on desktop they are shared objects discovered at runtime through
+    # plugins.cfg, so nothing links them and the game still renders. On Android
+    # they are static archives. Omitting them produces a library that builds and
+    # links perfectly and then has no render system at all - Root::getRenderSystem
+    # returns nothing and startup fails somewhere far from the cause.
+    #
+    # Only what is actually needed:
+    #   RenderSystem_Vulkan            the only backend (D-002/D-003)
+    #   Plugin_GLSLangProgramManager   compiles RTSS's GLSL to SPIR-V; without it
+    #                                  Vulkan has no way to consume our shaders
+    #   Codec_STBI                     PNG/JPG decoding. OgreMain has the
+    #                                  compressed formats (DDS/ETC/ASTC/PVRTC)
+    #                                  built in but not these, and the failure is
+    #                                  silent: untextured geometry, not an error
+    #   Plugin_ParticleFX              RoR uses particles throughout
+    #
+    # Deliberately absent: Plugin_OctreeSceneManager (GfxScene calls
+    # createSceneManager() with no arguments, so the default is used) and
+    # RenderSystem_GLES2 (there is no GLES path).
+    set(ROR_ANDROID_OGRE_PLUGINS "")
+    foreach (_plug RenderSystem_Vulkan Plugin_GLSLangProgramManager Codec_STBI Plugin_ParticleFX)
+        if (TARGET ${_plug})
+            list(APPEND ROR_ANDROID_OGRE_PLUGINS ${_plug})
+        else ()
+            message(WARNING "OGRE plugin target ${_plug} not found - the Android "
+                            "build will be missing it at runtime.")
+        endif ()
+    endforeach ()
 
     set(ROR_OGRE_LINK_LIBS
             cpufeatures
@@ -514,7 +595,9 @@ if (ANDROID)
             OgrePaging
             OgreRTShaderSystem
             OgreMeshLodGenerator
-            OgreTerrain)
+            OgreTerrain
+            ${ROR_ANDROID_OGRE_PLUGINS}
+            ${ROR_ANDROID_LEAF_LIBS})
 else ()
     set(ROR_OGRE_LINK_LIBS ${OGRE_LIBRARIES})
 endif ()
@@ -540,11 +623,11 @@ endif ()
 if (ROR_USE_MYGUI)
     target_link_libraries(${BINNAME} PRIVATE MyGUI::MyGUI)
     target_compile_definitions(${BINNAME} PRIVATE USE_MYGUI)
+    if (TARGET MyGUI::OgrePlatform)
+        target_link_libraries(${BINNAME} PRIVATE MyGUI::OgrePlatform)
+    endif ()
 endif ()
 target_include_directories(${BINNAME} PRIVATE ${OGRE_INCLUDE_DIRS} ${RapidJSON_INCLUDE_DIRS})
-if (TARGET MyGUI::OgrePlatform)
-    target_link_libraries(${BINNAME} PRIVATE MyGUI::OgrePlatform)
-endif ()
 target_compile_definitions(${BINNAME} PRIVATE $<$<PLATFORM_ID:WINDOWS>:MYGUI_STATIC>)
 
 #  OPTIONAL DEPENDENCIES
@@ -581,11 +664,6 @@ if (ROR_USE_CURL)
     endif ()
 endif ()
 
-if (ROR_USE_CAELUM)
-    target_link_libraries(${BINNAME} PRIVATE Caelum::Caelum)
-    target_compile_definitions(${BINNAME} PRIVATE USE_CAELUM)
-endif ()
-
 if (ROR_USE_PAGED)
     target_link_libraries(${BINNAME} PRIVATE PagedGeometry::PagedGeometry)
     target_compile_definitions(${BINNAME} PRIVATE USE_PAGED)
@@ -620,18 +698,11 @@ else ()
     set(PLUGINS_FOLDER ".")
 endif ()
 
-if (WIN32)
-    set(CFG_OGRE_PLUGIN_CAELUM "Plugin=Caelum")
-    set(CFG_OGRE_PLUGIN_CAELUM_D "Plugin=Caelum_d")
-else ()
-    if (ROR_USE_CAELUM STREQUAL "SYSTEM")
-        set(CFG_OGRE_PLUGIN_CAELUM "Plugin=../libCaelum.so")
-        set(CFG_OGRE_PLUGIN_CAELUM_D "Plugin=../libCaelum_d.so")
-    else ()
-        set(CFG_OGRE_PLUGIN_CAELUM "Plugin=libCaelum.so")
-        set(CFG_OGRE_PLUGIN_CAELUM_D "Plugin=libCaelum_d.so")
-    endif ()
-endif ()
+# Caelum was an OGRE *plugin*, loaded via plugins.cfg. With the library gone
+# (Phase 6.3) the entries must be empty, or OGRE fails startup looking for a
+# plugin that is no longer built.
+set(CFG_OGRE_PLUGIN_CAELUM "")
+set(CFG_OGRE_PLUGIN_CAELUM_D "")
 
 configure_file(plugins.cfg.in ${RUNTIME_OUTPUT_DIRECTORY}/plugins.cfg)
 configure_file(plugins_d.cfg.in ${RUNTIME_OUTPUT_DIRECTORY}/plugins_d.cfg)
@@ -643,7 +714,11 @@ if (ROR_CREATE_CONTENT_FOLDER)
     recursive_zip_folder("${CMAKE_SOURCE_DIR}/content" "${RUNTIME_OUTPUT_DIRECTORY}/content")
 endif ()
 
-fast_copy("${CMAKE_SOURCE_DIR}/resources/managed_materials" "${RUNTIME_OUTPUT_DIRECTORY}/resources/managed_materials")
+mirror_copy("${CMAKE_SOURCE_DIR}/resources/managed_materials" "${RUNTIME_OUTPUT_DIRECTORY}/resources/managed_materials")
+# Android bundles both the packed archives and this loose material tree. Keep
+# the mirror coupled to the resource-pack target so a shader deletion cannot be
+# omitted by an otherwise-successful resource-only rebuild.
+add_dependencies(zip_folder_resources mirror_copy_managed_materials)
 fast_copy("${CMAKE_SOURCE_DIR}/resources/fonts" "${RUNTIME_OUTPUT_DIRECTORY}/languages")
 fast_copy("${CMAKE_SOURCE_DIR}/languages" "${RUNTIME_OUTPUT_DIRECTORY}/languages")
 
@@ -673,7 +748,7 @@ else ()
     set(PLUGINS_FOLDER "lib")
     configure_file(plugins.cfg.in ${CMAKE_CURRENT_BINARY_DIR}/plugins-install.cfg)
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/plugins-install.cfg DESTINATION . RENAME plugins.cfg)
-    install(PROGRAMS ${CMAKE_SOURCE_DIR}/tools/linux/RunRoR DESTINATION .)
+    install(PROGRAMS ${CMAKE_SOURCE_DIR}/tools/linux/RunTrussline DESTINATION .)
     install(FILES ${CMAKE_SOURCE_DIR}/tools/linux/.itch.toml DESTINATION .)
     install(CODE "file(GLOB_RECURSE files ${RUNTIME_OUTPUT_DIRECTORY}/*.so)
             file(INSTALL \${files} DESTINATION \${CMAKE_INSTALL_PREFIX}/lib FOLLOW_SYMLINK_CHAIN)")
@@ -682,48 +757,30 @@ endif ()
 
 #  CPack
 # -----------------------
-set(CPACK_PACKAGE_NAME "Rigs of Rods")
-set(CPACK_PACKAGE_FILE_NAME "rigs-of-rods-${CMAKE_PROJECT_VERSION}-${ROR_BUILD_INSTALLER}")
-set(CPACK_PACKAGE_DESCRIPTION "Rigs of Rods soft-body physics simulator")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Rigs of Rods is an open source vehicle simulator based on soft-body physics.")
-set(CPACK_PACKAGE_CONTACT "Edgar@AnotherFoxGuy.com")
-set(CPACK_PACKAGE_VENDOR "AnotherFoxGuy")
+set(CPACK_PACKAGE_NAME "Trussline")
+set(CPACK_PACKAGE_FILE_NAME "trussline-${CMAKE_PROJECT_VERSION}-${ROR_BUILD_INSTALLER}")
+set(CPACK_PACKAGE_DESCRIPTION "Trussline soft-body vehicle simulator")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Trussline is a GPLv3 soft-body vehicle simulator for desktop and Android.")
+set(CPACK_PACKAGE_CONTACT "YDTHobby")
+set(CPACK_PACKAGE_VENDOR "YDTHobby")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/tools/windows/license.rtf")
-set(CPACK_PACKAGE_EXECUTABLES "RoR" "Rigs of Rods")
+set(CPACK_PACKAGE_EXECUTABLES "Trussline" "Trussline")
 
 
 if (WIN32 AND NOT ROR_BUILD_INSTALLER STREQUAL "Off")
     set(CPACK_GENERATOR INNOSETUP)
     set(CPACK_ADD_REMOVE TRUE)
     set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/tools/windows/AfterInstall.txt")
-    set(CPACK_CREATE_DESKTOP_LINKS "RoR" "Rigs of Rods")
+    set(CPACK_CREATE_DESKTOP_LINKS "Trussline")
 
     set(CPACK_INNOSETUP_ALLOW_CUSTOM_DIRECTORY ON)
     set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
-    set(CPACK_INNOSETUP_ICON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/ror.ico")
-    set(CPACK_INNOSETUP_SETUP_WizardImageFile "${CMAKE_SOURCE_DIR}/tools/windows/RoRSetupLarge.bmp")
-    set(CPACK_INNOSETUP_SETUP_WizardSmallImageFile "${CMAKE_SOURCE_DIR}/tools/windows/ror-64.bmp")
-    set(CPACK_INNOSETUP_SETUP_AppId "{{EF536888-919D-47C0-8675-2F7AFA52EE27}")
+    set(CPACK_INNOSETUP_SETUP_AppId "{{A0D80F43-DCBD-45B0-94C9-492C413B084A}")
 
     set(CPACK_PACKAGE_INSTALL_DIRECTORY "${CPACK_PACKAGE_NAME}")
 
-    cpack_configure_downloads("http://prdownloads.sourceforge.net/rigs-of-rods/")
-    
-    if(ROR_BUILD_INSTALLER STREQUAL "Bundled")
-        set(CPACK_INNOSETUP_SETUP_DiskSpanning True)
-    endif()
-
     cpack_add_component("Base_Game"     DISPLAY_NAME "Game" GROUP "Main" REQUIRED TRUE)
     cpack_add_component("Base_Content"  DISPLAY_NAME "Starter content" GROUP "Main")
-
-    if(NOT ROR_BUILD_INSTALLER STREQUAL "Offline")
-        dl_contentpack("https://github.com/CuriousMike56/ContentPacks/releases/download/2022.12/ContentPack_HeavyEquipment.zip" "HeavyEquipment")
-        dl_contentpack("https://github.com/CuriousMike56/ContentPacks/releases/download/2022.12/ContentPack_LightVehicles.zip" "LightVehicles")
-        dl_contentpack("https://github.com/CuriousMike56/ContentPacks/releases/download/2022.12/ContentPack_Loads.zip" "Loads")
-        dl_contentpack("https://github.com/CuriousMike56/ContentPacks/releases/download/2022.12/ContentPack_AirSea.zip" "AirSea")
-        dl_contentpack("https://github.com/CuriousMike56/ContentPacks/releases/download/2022.12/ContentPack_Trains.zip" "Trains")
-        dl_contentpack("https://github.com/CuriousMike56/ContentPacks/releases/download/2022.12/ContentPack_Terrains.zip" "Terrains")
-    endif ()
     
     file(DOWNLOAD "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe" "${CMAKE_BINARY_DIR}/dxwebsetup.exe")
     file(DOWNLOAD "https://aka.ms/vs/17/release/vc_redist.x86.exe" "${CMAKE_BINARY_DIR}/vc_redist.x86.exe")

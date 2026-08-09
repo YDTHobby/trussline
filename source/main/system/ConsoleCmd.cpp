@@ -35,6 +35,8 @@
 #include "RoRnet.h"
 #include "RoRVersion.h"
 #include "ScriptEngine.h"
+#include "SoundManager.h"
+#include "SoundScriptManager.h"
 #include "Terrain.h"
 #include "TerrainObjectManager.h"
 #include "Utils.h"
@@ -225,7 +227,7 @@ public:
 class VerCmd: public ConsoleCmd
 {
 public:
-    VerCmd(): ConsoleCmd("ver", "[]", _L("ver - shows the Rigs of Rods version")) {}
+    VerCmd(): ConsoleCmd("ver", "[]", _L("ver - shows the Trussline version")) {}
 
     void Run(Ogre::StringVector const& args) override
     {
@@ -233,7 +235,7 @@ public:
         reply << m_name << ": ";
         Console::MessageType reply_type = Console::CONSOLE_SYSTEM_REPLY;
 
-        reply << "Rigs of Rods " << ROR_VERSION_STRING 
+        reply << "Trussline " << ROR_VERSION_STRING 
               << " (" << RORNET_VERSION << ") [" 
               << ROR_BUILD_DATE << ", " << ROR_BUILD_TIME << "]";
 
@@ -385,7 +387,7 @@ public:
 class QuitCmd: public ConsoleCmd
 {
 public:
-    QuitCmd(): ConsoleCmd("quit", "[]", _L("quit - exit Rigs of Rods")) {}
+    QuitCmd(): ConsoleCmd("quit", "[]", _L("quit - exit Trussline")) {}
 
     void Run(Ogre::StringVector const& args) override
     {

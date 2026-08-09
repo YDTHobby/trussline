@@ -34,7 +34,9 @@
 #include "PlatformCompat.h"
 #include <Overlay/OgreFontManager.h>
 #include <OIS.h>
-#include <MyGUI.h>
+#ifdef USE_MYGUI
+#    include <MyGUI.h>
+#endif
 #include <imgui.h>
 #include <rapidjson/rapidjson.h>
 #include <rapidjson/document.h>

@@ -21,6 +21,7 @@
 
 #include "Actor.h"
 #include "Application.h"
+#include "GfxActor.h"
 #include "PlatformCompat.h"
 #include "AppContext.h"
 #include "CacheSystem.h"
@@ -32,6 +33,8 @@
 #include "DiscordRpc.h"
 #include "ErrorUtils.h"
 #include "GameContext.h"
+#include "DynamicResolution.h"
+#include "GfxQuality.h"
 #include "GfxScene.h"
 #include "GUI_DirectionArrow.h"
 #include "GUI_FrictionSettings.h"
@@ -56,16 +59,28 @@
 #include "Skidmark.h"
 #include "SoundScriptManager.h"
 #include "Terrain.h"
+#include "ThermalGovernor.h"
 #include "Utils.h"
 #include <Overlay/OgreOverlaySystem.h>
+#ifdef __ANDROID__
+#   include "system/AndroidMain.h"
+#   include "system/AndroidFramePacing.h"
+#endif
+#include <chrono>
+#include <thread>
 #include <ctime>
 #include <iomanip>
 #include <string>
 #include <fstream>
+#include <vector>
 
 #ifdef USE_CURL
 #   include <curl/curl.h>
 #endif //USE_CURL
+
+// Phase 6.4 quality governor. Frame-loop lifetime, render-thread only, so a
+// file-scope instance is the whole ownership story.
+static RoR::ThermalGovernor g_thermal_governor;
 
 #ifdef __cplusplus
 extern "C" {
@@ -159,19 +174,33 @@ int main(int argc, char *argv[])
         Ogre::TextureManager::getSingleton().createManual ("EnvironmentTexture",
             Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, Ogre::TEX_TYPE_CUBE_MAP, res / 4, res / 4, 0,
             Ogre::PF_R8G8B8, Ogre::TU_RENDERTARGET, 0, false, fsaa);
-        Ogre::TextureManager::getSingleton ().createManual ("Refraction",
-            Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, Ogre::TEX_TYPE_2D, res / 2, res / 2, 0,
-            Ogre::PF_R8G8B8, Ogre::TU_RENDERTARGET, 0, false, fsaa);
-        Ogre::TextureManager::getSingleton ().createManual ("Reflection",
-            Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, Ogre::TEX_TYPE_2D, res / 2, res / 2, 0,
-            Ogre::PF_R8G8B8, Ogre::TU_RENDERTARGET, 0, false, fsaa);
+        // (The "Reflection"/"Refraction" RTTs that used to be created here died
+        // with the RTT water modes - ROADMAP 6.3. Trussline water renders the
+        // scene exactly once.)
 
         if (!App::diag_warning_texture->getBool())
         {
-            // We overwrite the default warning texture (yellow stripes) with something unobtrusive
-            Ogre::uchar data[3] = {0};
-            Ogre::PixelBox pixels(1, 1, 1, Ogre::PF_BYTE_RGB, &data);
-            Ogre::TextureManager::getSingleton()._getWarningTexture()->getBuffer()->blitFromMemory(pixels);
+            // We overwrite the default warning texture (yellow stripes) with something unobtrusive.
+            //
+            // The source box is built at the texture's own size rather than as a
+            // single pixel. This used to blit 1x1 into the 8x8 warning texture and
+            // rely on the render system stretching it - which Direct3D and OpenGL
+            // do silently, and Vulkan does not. OGRE 14's Vulkan backend asserts
+            // outright:
+            //
+            //   RuntimeAssertionException: src.getSize() == dstBox.getSize()
+            //   failed. scaling currently not supported in blitFromMemory
+            //
+            // It fires during startup, long before anything is drawn, so on
+            // Android it read as a texture-loading fault rather than as this
+            // one-line convenience. Filling the full box is correct everywhere
+            // and depends on no backend-specific behaviour.
+            const Ogre::HardwarePixelBufferSharedPtr buf =
+                Ogre::TextureManager::getSingleton()._getWarningTexture()->getBuffer();
+
+            std::vector<Ogre::uchar> data(static_cast<size_t>(buf->getWidth()) * buf->getHeight() * 3, 0);
+            Ogre::PixelBox pixels(buf->getWidth(), buf->getHeight(), 1, Ogre::PF_BYTE_RGB, data.data());
+            buf->blitFromMemory(pixels);
         }
 
         App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::FLAGS);
@@ -183,7 +212,6 @@ int main(int argc, char *argv[])
         // ShaderGenerator::initialize() runs in GfxScene::Init(). This pack was
         // declared years ago and never registered - see GfxScene::InitShaderGenerator.
         App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::RTSHADER);
-        App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::WALLPAPERS);
         App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::SCRIPTS);
 
 #ifndef NOLANG
@@ -192,9 +220,59 @@ int main(int argc, char *argv[])
         App::GetConsole()->regBuiltinCommands(); // Call after localization had been set up
 
         App::GetContentManager()->InitContentManager();
+        // Content init has now read the settings that can only be read once -
+        // shadow type (it picks the managed-material set) and texture
+        // filtering. Record them so the settings UI can tell the player when a
+        // later change needs a restart instead of silently doing nothing.
+        RoR::SnapshotGfxApplyState(RoR::GfxApplyScope::STARTUP);
 
         // Set up rendering
         App::CreateGfxScene(); // Creates OGRE SceneManager, needs content manager
+
+        // Compile selected material templates without entering a scene. This
+        // gives Android shader ports a deterministic emulator check even when a
+        // larger scene is blocked by the host Vulkan backend (R-26).
+        for (Ogre::String material_name : Ogre::StringUtil::split(App::diag_preset_materials->getStr(), ","))
+        {
+            Ogre::StringUtil::trim(material_name);
+            if (material_name.empty())
+                continue;
+
+            Ogre::MaterialPtr material = Ogre::MaterialManager::getSingleton().getByName(material_name);
+            if (!material)
+            {
+                OGRE_EXCEPT(Ogre::Exception::ERR_ITEM_NOT_FOUND,
+                    fmt::format("Diagnostic material '{}' was not found", material_name), "main");
+            }
+
+            material->load();
+            if (material->getBestTechnique() == nullptr)
+            {
+                OGRE_EXCEPT(Ogre::Exception::ERR_RENDERINGAPI_ERROR,
+                    fmt::format("Diagnostic material '{}' has no supported technique", material_name), "main");
+            }
+
+            for (Ogre::Pass* pass : material->getBestTechnique()->getPasses())
+            {
+                for (const Ogre::GpuProgramPtr& program :
+                    {pass->getVertexProgram(), pass->getFragmentProgram()})
+                {
+                    if (!program)
+                        continue;
+                    program->load();
+                    if (!program->isSupported() || program->hasCompileError())
+                    {
+                        OGRE_EXCEPT(Ogre::Exception::ERR_RENDERINGAPI_ERROR,
+                            fmt::format("Diagnostic material '{}' program '{}' failed",
+                                material_name, program->getName()), "main");
+                    }
+                    LOG(fmt::format("[RoR|Gfx] Diagnostic program loaded: {} ({})",
+                        program->getName(), program->getLanguage()));
+                }
+            }
+            LOG(fmt::format("[RoR|Gfx] Diagnostic material loaded: {}", material_name));
+        }
+
         App::GetGfxScene()->GetSceneManager()->addRenderQueueListener(overlay_system);
         App::CreateCameraManager(); // Creates OGRE Camera
         App::GetGfxScene()->GetEnvMap().SetupEnvMap(); // Needs camera
@@ -266,7 +344,22 @@ int main(int argc, char *argv[])
         }
 
         // Handle game state presets
-        if (App::cli_server_host->getStr() != "" && App::cli_server_port->getInt() != 0) // Multiplayer, commandline
+        bool restore_android_session = false;
+#ifdef __ANDROID__
+        if (RoR::AndroidHasPendingSessionRestore())
+        {
+            restore_android_session = FileExists(PathCombine(App::sys_savegames_dir->getStr(), "autosave.sav"));
+            RoR::AndroidSetPendingSessionRestore(false); // Consume once; a bad save must not create a launch loop.
+            LOG(restore_android_session
+                ? "[RoR|Android] Recovering autosave after background process death."
+                : "[RoR|Android] Ignoring process-death marker because autosave.sav is missing.");
+        }
+#endif
+        if (restore_android_session)
+        {
+            App::GetGameContext()->PushMessage(RoR::Message(MSG_SIM_LOAD_SAVEGAME_REQUESTED, "autosave.sav"));
+        }
+        else if (App::cli_server_host->getStr() != "" && App::cli_server_port->getInt() != 0) // Multiplayer, commandline
         {
             App::mp_server_host->setStr(App::cli_server_host->getStr());
             App::mp_server_port->setVal(App::cli_server_port->getInt());
@@ -333,14 +426,138 @@ int main(int argc, char *argv[])
 
         while (App::app_state->getEnum<AppState>() != AppState::SHUTDOWN)
         {
+#ifdef __ANDROID__
+            RoR::AndroidTraceScope frame_trace("Trussline.Frame");
+#endif
             App::GetAppContext()->PrepareProfiler();
             OgreBites::WindowEventUtilities::messagePump();
 
-            // Halt physics (wait for async tasks to finish)
+#ifdef __ANDROID__
+            // The activity's event queue must be drained every frame or Android
+            // declares the app unresponsive and kills it. messagePump() above is
+            // a no-op here (PlatformCompat.h) because it is desktop window-system
+            // plumbing - on Android the event loop belongs to GameActivity.
+            //
+            // Timeout 0: poll, never block. This is the render loop, and blocking
+            // here would stall frames waiting for input that may never arrive.
+            RoR::AndroidPumpEvents(0);
+
+#endif
+
+            // Halt physics (wait for async tasks to finish). On Android this
+            // must happen after draining APP_CMD_TERM_WINDOW but before waiting
+            // for the next native window, so backgrounding cannot leave a
+            // simulation task outstanding for the duration of the pause.
             if (App::app_state->getEnum<AppState>() == AppState::SIMULATION)
             {
+#ifdef __ANDROID__
+                RoR::AndroidTraceScope sync_trace("Trussline.PhysicsSync");
+#endif
                 App::GetGameContext()->GetActorManager()->SyncWithSimThread();
+#ifdef __ANDROID__
+                if (RoR::AndroidGetNativeWindow() == nullptr)
+                {
+                    LOG("[RoR|Android] Physics task synchronized before native-window wait.");
+                    if (App::sim_state->getEnum<SimState>() == SimState::RUNNING)
+                    {
+                        const bool saved = App::GetGameContext()->SaveScene("autosave.sav");
+                        const bool marked = saved && RoR::AndroidSetPendingSessionRestore(true);
+                        LOG(marked
+                            ? "[RoR|Android] Session checkpoint ready for background process-death recovery."
+                            : "[RoR|Android] Session checkpoint could not be prepared.");
+                    }
+                }
+#endif
             }
+
+#ifdef __ANDROID__
+
+            // TERM_WINDOW may arrive while the process and all game state stay
+            // alive. The OGRE callback has released its Vulkan surface; sleep
+            // this game thread until INIT_WINDOW supplies and reconstructs one.
+            // Continuing even one iteration would render through a dead
+            // swapchain (and crashes outright on some Android Vulkan drivers).
+            if (!RoR::AndroidWaitForWindow() || RoR::AndroidShouldQuit())
+            {
+                RoR::AndroidSetPendingSessionRestore(false); // Explicit activity destruction is not a recoverable kill.
+                LOG("[RoR|Android] Activity destruction requested - shutting down.");
+                App::app_state->setVal((int)AppState::SHUTDOWN);
+                continue;
+            }
+
+            if (RoR::AndroidConsumeWindowRestored())
+            {
+                RoR::AndroidSetPendingSessionRestore(false);
+                LOG("[RoR|Android] Hot resume completed; process-death checkpoint consumed.");
+            }
+
+            // Keep the swapchain the same size as the surface.
+            //
+            // The ANativeWindow size read at APP_CMD_INIT_WINDOW is not final:
+            // on the Redmi reference device the surface reports 1532x720 when
+            // first acquired and settles at the full display size once the
+            // activity is laid out. Nothing notifies OGRE, so the swapchain
+            // stays at the initial extent and every present returns
+            // VK_SUBOPTIMAL_KHR - which OGRE logs once per frame
+            // ("swapchain suboptimal or out fo date" [sic]) and otherwise
+            // ignores. The visible result is the game rendering into part of
+            // the screen with the remainder left blank.
+            //
+            // Polled rather than driven by APP_CMD_WINDOW_RESIZED because the
+            // initial settle does not necessarily arrive as a resize command,
+            // and this also covers rotation and multi-window without depending
+            // on which notification the platform chooses to send. Two cheap
+            // accessor calls per frame.
+            {
+                // Dynamic resolution runs *before* the size poll on purpose: it
+                // changes the surface buffer geometry, and the poll below is
+                // what turns that into a swapchain resize. One mechanism, not
+                // two - see DynamicResolution.h for why there is no blit.
+                //
+                // Timed here rather than reusing the simulation `dt` further
+                // down: that one is clamped and re-derived for the physics step,
+                // and DRS needs the real wall-clock interval between presents.
+                static RoR::DynamicResolution s_dynamic_resolution;
+                {
+                    using clock = std::chrono::high_resolution_clock;
+                    static clock::time_point s_last_present = clock::now();
+                    const clock::time_point present_now = clock::now();
+                    const float wall_frame_ms =
+                        std::chrono::duration<float, std::milli>(present_now - s_last_present).count();
+                    s_last_present = present_now;
+                    float gpu_time_ms = wall_frame_ms;
+                    const bool unpaced_gpu_time = TrusslineSwappyGetGpuTimeMs(&gpu_time_ms);
+                    s_dynamic_resolution.Update(gpu_time_ms, unpaced_gpu_time);
+                }
+
+                // Diagnostic: force a fixed render scale so the A/B harness can
+                // interleave two resolutions inside one run. The question it
+                // answers is which half of the frame is worth attacking -
+                // fragment work scales with pixels, draw submission and the
+                // per-vehicle CPU cost do not - and V-157's split was measured
+                // with shadows and reflections on, so it does not describe LOW.
+                // A sequential sweep cannot answer it: the thermal drift
+                // between runs is larger than the effect (V-162).
+                static bool s_scale_ab_applied = false;
+                if (App::diag_render_scale_ab->getBool() != s_scale_ab_applied)
+                {
+                    s_scale_ab_applied = App::diag_render_scale_ab->getBool();
+                    RoR::AndroidSetRenderScale(s_scale_ab_applied ? 0.70f : 1.0f);
+                }
+
+                int win_w = 0, win_h = 0;
+                Ogre::RenderWindow* rw = App::GetAppContext()->GetRenderWindow();
+                if (rw != nullptr && RoR::AndroidGetWindowSize(win_w, win_h) &&
+                    (static_cast<int>(rw->getWidth())  != win_w ||
+                     static_cast<int>(rw->getHeight()) != win_h))
+                {
+                    LOG(fmt::format("[RoR|Android] Surface is {}x{}, swapchain is {}x{} - resizing.",
+                                    win_w, win_h, rw->getWidth(), rw->getHeight()));
+                    rw->resize(win_w, win_h);
+                }
+            }
+
+#endif
 
             // Game events
             OgreProfileBegin("RoR message queue");
@@ -372,7 +589,7 @@ int main(int argc, char *argv[])
                         App::app_state->setVal((int)AppState::SHUTDOWN);
                         App::GetScriptEngine()->setEventsEnabled(false); // Hack to enable fast shutdown without cleanup.
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -552,7 +769,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetNetwork()->StartConnecting();
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -575,7 +792,7 @@ int main(int argc, char *argv[])
                             }
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -592,7 +809,7 @@ int main(int argc, char *argv[])
                         App::GetGameContext()->PushMessage(Message(MSG_GUI_OPEN_MENU_REQUESTED));
                         App::GetGuiManager()->ShowMessageBox(_LC("Network", "Network disconnected"), m.description.c_str());
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -608,7 +825,7 @@ int main(int argc, char *argv[])
                         App::GetGameContext()->PushMessage(Message(MSG_GUI_OPEN_MENU_REQUESTED));
                         App::GetGuiManager()->ShowMessageBox(_L("Network fatal error: "), m.description.c_str());
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -623,7 +840,7 @@ int main(int argc, char *argv[])
                         App::GetGuiManager()->MultiplayerSelector.SetVisible(false);
                         App::GetGameContext()->PushMessage(Message(MSG_GUI_CLOSE_MENU_REQUESTED));
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -636,7 +853,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->LoadingWindow.SetProgressNetConnect(m.description);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -675,7 +892,7 @@ int main(int argc, char *argv[])
                             }
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -695,7 +912,7 @@ int main(int argc, char *argv[])
                         App::GetGuiManager()->ShowMessageBox(
                             _LC("Network", "Multiplayer: connection failed"), m.description.c_str());
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -710,7 +927,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->MultiplayerSelector.UpdateServerlist(data);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -725,7 +942,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->MultiplayerSelector.DisplayRefreshFailed(failinfo);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -740,7 +957,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->RepositorySelector.UpdateResources(data);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -755,7 +972,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->RepositorySelector.UpdateResourceFilesAndDescription(data);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -770,7 +987,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->RepositorySelector.ShowError(failinfo);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -786,7 +1003,7 @@ int main(int argc, char *argv[])
                         App::GetGuiManager()->TopMenubar.ai_presets_extern.Parse(m.description.c_str());
                         App::GetGuiManager()->TopMenubar.RefreshAiPresets();
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -801,7 +1018,7 @@ int main(int argc, char *argv[])
                         App::GetGuiManager()->TopMenubar.ai_presets_extern_error = m.description;
                         App::GetGuiManager()->TopMenubar.RefreshAiPresets();
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -948,7 +1165,7 @@ int main(int argc, char *argv[])
                         }
                         App::sim_state->setVal((int)SimState::PAUSED);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -968,7 +1185,7 @@ int main(int argc, char *argv[])
                         }
                         App::sim_state->setVal((int)SimState::RUNNING);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1079,6 +1296,7 @@ int main(int argc, char *argv[])
                         App::GetSoundScriptManager()->SetListener(/*position:*/Ogre::Vector3::ZERO, /*direction:*/Ogre::Vector3::ZERO, /*up:*/Ogre::Vector3::UNIT_Y, /*velocity:*/Ogre::Vector3::ZERO);
                         App::GetSoundScriptManager()->getSoundManager()->CleanUp();
                         App::GetGameContext()->GetRaceSystem().ResetRaceUI();
+                        RoR::Log("[RoR] Terrain unload completed");
                     }
                     catch (...)
                     {
@@ -1140,7 +1358,7 @@ int main(int argc, char *argv[])
                             App::GetGameContext()->SpawnActor(*rq);
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1158,7 +1376,7 @@ int main(int argc, char *argv[])
                             App::GetGameContext()->ModifyActor(*rq);
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1177,7 +1395,7 @@ int main(int argc, char *argv[])
                             App::GetGameContext()->DeleteActor(*actor_ptr);
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1196,7 +1414,7 @@ int main(int argc, char *argv[])
                             App::GetGameContext()->ChangePlayerActor(*actor_ptr);
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1214,7 +1432,7 @@ int main(int argc, char *argv[])
                             App::GetGameContext()->TeleportPlayer(pos->x, pos->z);
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1242,7 +1460,7 @@ int main(int argc, char *argv[])
                             actor->setSmokeEnabled(false);
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1268,7 +1486,7 @@ int main(int argc, char *argv[])
                             actor->setSmokeEnabled(true);
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1337,7 +1555,7 @@ int main(int argc, char *argv[])
                         App::GetScriptEngine()->triggerEvent(args->type, args->arg1, args->arg2ex, args->arg3ex, args->arg4ex, args->arg5ex, args->arg6ex, args->arg7ex, args->arg8ex);
 
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1352,7 +1570,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetScriptEngine()->envokeCallback(args->eventsource->es_script_handler, args->eventsource, args->node);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1399,7 +1617,7 @@ int main(int argc, char *argv[])
                             }
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1414,7 +1632,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGameContext()->GetActorManager()->AddFreeForce(rq);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1429,7 +1647,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGameContext()->GetActorManager()->ModifyFreeForce(rq);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1445,7 +1663,7 @@ int main(int argc, char *argv[])
                         App::GetGameContext()->GetActorManager()->RemoveFreeForce(*rq);
                         App::GetGfxScene()->OnFreeForceRemoved(*rq);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1461,7 +1679,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->GameMainMenu.SetVisible(true);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1474,7 +1692,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->GameMainMenu.SetVisible(false);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1488,7 +1706,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->MainSelector.Show(*type, m.description);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1502,7 +1720,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->MainSelector.Close();
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1515,7 +1733,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->MpClientList.UpdateClients();
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1529,7 +1747,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetGuiManager()->ShowMessageBox(*conf);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1547,7 +1765,7 @@ int main(int argc, char *argv[])
                             App::GetGuiManager()->LoadingWindow.SetProgress(*percentage, m.description, false);
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1565,7 +1783,7 @@ int main(int argc, char *argv[])
                         App::GetGuiManager()->RepositorySelector.SetVisible(true);
                         App::GetGuiManager()->RepositorySelector.InstallDownloadedRepoFile(m.type, request);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1629,7 +1847,7 @@ int main(int argc, char *argv[])
                         *live_gm = *modified_gm; // Copy over
                         //DO NOT `delete` the payload - it's a weak pointer, the data are owned by `RoR::Collisions`; See `enum MsgType` in file 'Application.h'.
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1649,10 +1867,10 @@ int main(int argc, char *argv[])
                             App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
                                 fmt::format(_L("Press {} or middle mouse click to select an object"),
                                     App::GetInputEngine()->getEventCommandTrimmed(EV_COMMON_ENTER_OR_EXIT_TRUCK)), "lightbulb.png");
-                            
+
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1672,7 +1890,7 @@ int main(int argc, char *argv[])
                                                           _L("Left terrain editing mode"));
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1705,11 +1923,11 @@ int main(int argc, char *argv[])
                     try
                     {
                         App::GetCacheSystem()->LoadResource(*entry_ptr);
-                        TRIGGER_EVENT_ASYNC(SE_GENERIC_MODCACHE_ACTIVITY,  
+                        TRIGGER_EVENT_ASYNC(SE_GENERIC_MODCACHE_ACTIVITY,
                             /*ints*/ MODCACHEACTIVITY_BUNDLE_LOADED, (*entry_ptr)->number, 0, 0,
                             /*strings*/ (*entry_ptr)->resource_group);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1738,7 +1956,7 @@ int main(int argc, char *argv[])
                             // Nobody uses the RG anymore -> destroy and re-create it.
                             App::GetCacheSystem()->ReLoadResource(*entry_ptr);
 
-                            TRIGGER_EVENT_ASYNC(SE_GENERIC_MODCACHE_ACTIVITY,  
+                            TRIGGER_EVENT_ASYNC(SE_GENERIC_MODCACHE_ACTIVITY,
                                 /*ints*/ MODCACHEACTIVITY_BUNDLE_RELOADED, (*entry_ptr)->number, 0, 0,
                                 /*strings*/ (*entry_ptr)->resource_group);
 
@@ -1751,7 +1969,7 @@ int main(int argc, char *argv[])
                             failed_m = true;
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1814,7 +2032,7 @@ int main(int argc, char *argv[])
                             // Nobody uses the RG anymore -> destroy it.
                             App::GetCacheSystem()->UnLoadResource(*entry_ptr);
 
-                            TRIGGER_EVENT_ASYNC(SE_GENERIC_MODCACHE_ACTIVITY,  
+                            TRIGGER_EVENT_ASYNC(SE_GENERIC_MODCACHE_ACTIVITY,
                                 /*ints*/ MODCACHEACTIVITY_BUNDLE_UNLOADED, (*entry_ptr)->number, 0, 0);
 
                             delete entry_ptr;
@@ -1826,11 +2044,11 @@ int main(int argc, char *argv[])
                             failed_m = true;
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
-  
+
                     break;
                 }
 
@@ -1869,7 +2087,7 @@ int main(int argc, char *argv[])
                             failed_m = true;
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1879,14 +2097,14 @@ int main(int argc, char *argv[])
                 case MSG_EDI_CREATE_PROJECT_REQUESTED:
                 {
                     CreateProjectRequest* request = static_cast<CreateProjectRequest*>(m.payload);
-                    try 
+                    try
                     {
                         if (!App::GetCacheSystem()->CreateProject(request))
                         {
                             failed_m = true;
                         }
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1919,7 +2137,7 @@ int main(int argc, char *argv[])
                     {
                         App::GetCacheSystem()->DeleteProject(*entry_ptr);
                     }
-                    catch (...) 
+                    catch (...)
                     {
                         HandleMsgQueueException(m.type);
                     }
@@ -1988,15 +2206,47 @@ int main(int argc, char *argv[])
             OgreProfileEnd("RoR message queue");
 
             // Check FPS limit
-            if (App::gfx_fps_limit->getInt() > 0)
+            if (App::gfx_fps_limit->getInt() > 0
+#ifdef __ANDROID__
+                // Swappy is already holding the frame rate through its present
+                // timing, and it does it by blocking rather than spinning. Left
+                // enabled, the loop below would burn a big core every frame
+                // enforcing a cap that is already enforced - pure heat on a
+                // device whose *sustained* clocks are what every measurement in
+                // DECISIONS.md is taken at.
+                && !TrusslineSwappyIsPacing()
+#endif
+                )
             {
                 OgreProfile("RoR FPS limiter");
                 const float min_frame_time = 1.0f / Ogre::Math::Clamp(App::gfx_fps_limit->getInt(), 5, 240);
+#ifdef __ANDROID__
+                // Only reached when Swappy is unavailable. Sleep out the bulk of
+                // the wait and spin just the last millisecond: a phone has no
+                // core to spare, and Linux honours short sleeps closely enough
+                // that the tail is all the accuracy the deadline needs.
+                const auto deadline = start_time
+                    + std::chrono::duration_cast<std::chrono::high_resolution_clock::duration>(
+                          std::chrono::duration<float>(min_frame_time));
+                const auto spin_tail = std::chrono::milliseconds(1);
+                if (deadline - std::chrono::high_resolution_clock::now() > spin_tail)
+                {
+                    std::this_thread::sleep_until(deadline - spin_tail);
+                }
+                while (std::chrono::high_resolution_clock::now() < deadline)
+                {
+                    // Busy-wait the remainder.
+                }
+#else
+                // Desktop keeps the pure spin: Windows' default timer
+                // granularity is coarse enough that sleeping here would
+                // overshoot the deadline and hold the frame rate *under* the cap.
                 float dt = std::chrono::duration<float>(std::chrono::high_resolution_clock::now() - start_time).count();
                 while (dt < min_frame_time)
                 {
                     dt = std::chrono::duration<float>(std::chrono::high_resolution_clock::now() - start_time).count();
                 }
+#endif
             } // Check FPS limit block
 
             OgreProfileBegin("RoR Main Loop");
@@ -2034,6 +2284,10 @@ int main(int argc, char *argv[])
                     actor->ar_hydro_speed_coupling_enabled = is_player_actor && App::io_hydro_coupling->getBool();
                 }
             }
+
+            // Wall-clock diagnostics must keep progressing even when an
+            // unfocused desktop window suppresses input handling.
+            App::GetGameContext()->UpdateDiagnosticEvents();
 
             // Process input events
             OgreProfileBegin("Input processing");
@@ -2175,6 +2429,9 @@ int main(int argc, char *argv[])
                 App::sim_state->getEnum<SimState>() == SimState::PAUSED ||    // Avoid dangling (DISPOSED) pointers in simbuffer
                 App::sim_state->getEnum<SimState>() == SimState::EDITOR_MODE) // Needed for character movement
             {
+#ifdef __ANDROID__
+                RoR::AndroidTraceScope snapshot_trace("Trussline.SimSnapshot");
+#endif
                 App::GetGfxScene()->BufferSimulationData();
             }
 
@@ -2188,25 +2445,39 @@ int main(int argc, char *argv[])
             // Advance simulation
             if (App::sim_state->getEnum<SimState>() == SimState::RUNNING)
             {
+#ifdef __ANDROID__
+                RoR::AndroidTraceScope launch_trace("Trussline.PhysicsLaunch");
+#endif
                 if (App::GetGameContext()->GetTerrain()->getWater())
                 {
                     App::GetGameContext()->GetTerrain()->getWater()->FrameStepWaveField(dt_sim);
                 }
+                App::GetGfxScene()->UpdateActorPrePhysicsVisuals(dt_sim);
                 App::GetGameContext()->UpdateActors(); // *** Start new physics tasks. No reading from Actor N/B beyond this point.
             }
             OgreProfileEnd("Simulation");
 
             // Scene and GUI updates
             OgreProfileBegin("Scene and GUI"); // Adds up to existing profile
-            if (App::app_state->getEnum<AppState>() == AppState::MAIN_MENU)
             {
-                App::GetGuiManager()->DrawMainMenuGui();
-            }
-            else if (App::app_state->getEnum<AppState>() == AppState::SIMULATION)
-            {
-                App::GetGfxScene()->UpdateScene(dt_sim); // Draws GUI as well
+#ifdef __ANDROID__
+                RoR::AndroidTraceScope scene_trace("Trussline.SceneAndGui");
+#endif
+                if (App::app_state->getEnum<AppState>() == AppState::MAIN_MENU)
+                {
+                    App::GetGuiManager()->DrawMainMenuGui();
+                }
+                else if (App::app_state->getEnum<AppState>() == AppState::SIMULATION)
+                {
+                    App::GetGfxScene()->UpdateScene(dt_sim); // Draws GUI as well
+                }
             }
             OgreProfileEnd("Scene and GUI");
+
+            // Phase 6.4: react to sustained thermal pressure by spending less,
+            // rather than continuing to miss the frame budget. No-op off Android
+            // and on runtimes without a thermal manager.
+            g_thermal_governor.Update(dt);
 
             OgreProfileEnd("RoR Main Loop");
 
@@ -2218,6 +2489,9 @@ int main(int argc, char *argv[])
             }
             else
             {
+#ifdef __ANDROID__
+                RoR::AndroidTraceScope render_trace("Trussline.RenderOneFrame");
+#endif
                 App::GetAppContext()->GetOgreRoot()->renderOneFrame();
                 if (!render_window->isActive() && render_window->isVisible())
                 {

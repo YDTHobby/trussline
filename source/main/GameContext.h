@@ -156,7 +156,7 @@ public:
     // (defined in Savegame.cpp)
 
     void                LoadScene(std::string const& filename); //!< Matching terrain must be already loaded
-    void                SaveScene(std::string const& filename);
+    bool                SaveScene(std::string const& filename);
     std::string         GetQuicksaveFilename(); //!< For currently loaded terrain (cvar 'sim_terrain_name')
     std::string         ExtractSceneName(std::string const& filename);
     std::string         ExtractSceneTerrain(std::string const& filename); //!< Returns terrain filename
@@ -171,6 +171,7 @@ public:
     SceneMouse&         GetSceneMouse() { return m_scene_mouse; }
     void                TeleportPlayer(float x, float z);
     void                UpdateGlobalInputEvents();
+    void                UpdateDiagnosticEvents();
     void                UpdateSimInputEvents(float dt);
     void                UpdateSkyInputEvents(float dt);
     void                UpdateCommonInputEvents(float dt, ActorPtr actor);
@@ -211,6 +212,24 @@ private:
     RepairMode          m_recovery_mode;                     //!< Aka 'advanced repair' or 'interactive reset'
     SceneMouse          m_scene_mouse;                       //!< Mouse interaction with scene
     Ogre::Timer         m_timer;
+    Ogre::Timer         m_diag_auto_screenshot_timer;
+    bool                m_diag_auto_screenshot_armed = false;
+    bool                m_diag_auto_screenshot_done = false;
+    Ogre::Timer         m_diag_auto_unload_terrain_timer;
+    bool                m_diag_auto_unload_terrain_armed = false;
+    bool                m_diag_auto_unload_terrain_done = false;
+    Ogre::Timer         m_diag_vehicle_auto_drive_timer;
+    ActorInstanceID_t   m_diag_vehicle_auto_drive_actor_id = ACTORINSTANCEID_INVALID;
+    SimVec3             m_diag_vehicle_auto_drive_start;
+    SimVec3             m_diag_vehicle_auto_drive_forward;
+    SimVec3             m_diag_vehicle_auto_drive_right;
+    int                 m_diag_vehicle_auto_drive_phase = -1;
+    int                 m_diag_vehicle_auto_drive_waypoint = 1;
+    int                 m_diag_vehicle_auto_drive_laps = 0;
+    int                 m_diag_vehicle_auto_drive_telemetry_bucket = -1;
+    float               m_diag_vehicle_auto_drive_max_displacement = 0.0f;
+    bool                m_diag_vehicle_auto_drive_started = false;
+    bool                m_diag_vehicle_auto_drive_done = false;
     Ogre::Vector3       prev_pos = Ogre::Vector3::ZERO;
 };
 

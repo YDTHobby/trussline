@@ -27,6 +27,12 @@
 
 #include "RefCountingObjectPtr.h"
 
+#ifdef TL_SOLVER_STANDALONE
+#   include "RefCountingObject.h" // base for the cache-type stand-ins at the end of this file
+#   include <string>
+#endif
+
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -35,6 +41,8 @@
 
 namespace RoR
 {
+    enum class GfxFlaresMode;
+
     typedef int ActorInstanceID_t; //!< Unique sequentially generated ID of an actor in session. Use `ActorManager::GetActorById()`
     static const ActorInstanceID_t ACTORINSTANCEID_INVALID = 0;
 
@@ -142,7 +150,6 @@ namespace RoR
     class  GfxScene;
     class  GUIManager;
     struct GuiManagerImpl;
-    class  HydraxWater;
     class  InputEngine;
     class  IGfxWater;
     class  Landusemap;
@@ -256,6 +263,31 @@ namespace RoR
     typedef std::vector<ActorPtr> ActorPtrVec;
     typedef std::vector<TerrainEditorObjectPtr> TerrainEditorObjectPtrVec;
     typedef std::vector<CacheEntryPtr> CacheEntryPtrVec;
+
+#ifdef TL_SOLVER_STANDALONE
+    // Complete-type stand-ins for application-only subsystems (modcache,
+    // autopilot, dashboard, vehicle AI, OpenAL sound instances). The
+    // standalone build needs them because constructing/destroying an `Actor`
+    // or `ActorSpawnRequest` instantiates the ctor/dtor cleanup paths of
+    // their intrusive handles, which require complete pointees; the only
+    // member ever read is `CacheEntry::fname` (by `Actor::Actor`). Never
+    // linked with the application, so no ODR conflict can arise.
+    class CacheEntry : public RefCountingObject<CacheEntry>
+    {
+    public:
+        std::string fname;
+    };
+
+    class TuneupDef : public RefCountingObject<TuneupDef> {};
+    class Autopilot : public RefCountingObject<Autopilot> {};
+    class DashBoardManager : public RefCountingObject<DashBoardManager> {};
+    class VehicleAI : public RefCountingObject<VehicleAI> {};
+    class SoundScriptInstance : public RefCountingObject<SoundScriptInstance> {};
+
+    // `Actor::m_gfx_actor` is a unique_ptr, whose destructor static_asserts a
+    // complete type; standalone it is never non-null, so empty suffices.
+    class GfxActor {};
+#endif // TL_SOLVER_STANDALONE
 
     namespace GUI
     {
