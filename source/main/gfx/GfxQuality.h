@@ -67,11 +67,23 @@ const char* const* GfxQualityNames();
 
 /// What a changed graphics setting still needs before the player can see it.
 /// Ordered by severity - RESTART implies everything RELOAD would have done.
+///
+/// The comments below are the *complete* bound sets, not examples. Anything a
+/// preset writes that is consumed once and then never re-read has to appear in
+/// one of them, or the UI will report NONE and the player will be told a change
+/// took effect that did not.
 enum class GfxApplyNeed
 {
     NONE = 0,
-    RELOAD,   //!< Consumed while a terrain loads: cascades, vegetation, sight range.
-    RESTART,  //!< Consumed once at startup: shadow type, texture filtering.
+    //! Consumed while a terrain loads: shadow cascades, vegetation, sight
+    //! range, particle budget, skidmark budget, vehicle cameras, overview map
+    //! resolution.
+    RELOAD,
+    //! Consumed once at startup: shadow type, texture filtering, anisotropy,
+    //! tonemapping. Shadow type selects a managed-materials resource group that
+    //! is never destroyed; the other three are read once by ContentManager and
+    //! GfxScene::InitShaderGenerator on the single call out of main().
+    RESTART,
 };
 
 /// Which set of values the running process has actually consumed.

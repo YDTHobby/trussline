@@ -226,8 +226,12 @@ namespace {
 struct ApplySnapshot
 {
     bool valid = false;
+    // Startup scope.
     int  shadow_type = 0;
     int  texture_filter = 0;
+    int  anisotropy = 0;
+    bool tonemap = false;
+    // Terrain scope.
     int  shadow_cascades = 0;
     int  vegetation = 0;
     int  sight_range = 0;
@@ -237,6 +241,7 @@ struct ApplySnapshot
     int  skidmark_segments = 0;
     int  videocams = 0;
     float videocam_scale = 1.f;
+    int  surveymap_resolution = 0;
 };
 
 ApplySnapshot g_startup_snapshot;
@@ -258,6 +263,8 @@ void RoR::SnapshotGfxApplyState(GfxApplyScope scope)
     {
         g_startup_snapshot.shadow_type    = App::gfx_shadow_type->getInt();
         g_startup_snapshot.texture_filter = App::gfx_texture_filter->getInt();
+        g_startup_snapshot.anisotropy     = App::gfx_anisotropy->getInt();
+        g_startup_snapshot.tonemap        = App::gfx_tonemap->getBool();
         g_startup_snapshot.valid = true;
     }
     else
@@ -271,6 +278,7 @@ void RoR::SnapshotGfxApplyState(GfxApplyScope scope)
         g_terrain_snapshot.skidmark_segments = App::gfx_skidmark_segments->getInt();
         g_terrain_snapshot.videocams       = App::gfx_enable_videocams->getInt();
         g_terrain_snapshot.videocam_scale  = App::gfx_videocam_scale->getFloat();
+        g_terrain_snapshot.surveymap_resolution = App::gfx_surveymap_resolution->getInt();
         g_terrain_snapshot.valid = true;
     }
 }
@@ -280,11 +288,13 @@ RoR::GfxApplyNeed RoR::GfxPendingApply()
     g_pending_detail.clear();
     GfxApplyNeed need = GfxApplyNeed::NONE;
 
-    // Restart-bound first, because it subsumes the reload case: both
-    // `gfx_shadow_type` and `gfx_texture_filter` are read once, from
-    // ContentManager, on the single call out of main(). The managed-materials
-    // resource group that shadow type selects is never destroyed, so nothing
-    // short of a new process can change either.
+    // Restart-bound first, because it subsumes the reload case. All four are
+    // read once on the single call out of main(): shadow type, texture filter
+    // and anisotropy from ContentManager, tonemapping from
+    // GfxScene::InitShaderGenerator. The managed-materials resource group that
+    // shadow type selects is never destroyed, and the tonemap sub-render-state
+    // is only registered with the shader generator if the CVar was true at that
+    // moment - so nothing short of a new process can change any of them.
     if (g_startup_snapshot.valid)
     {
         if (App::gfx_shadow_type->getInt() != g_startup_snapshot.shadow_type)
@@ -292,10 +302,20 @@ RoR::GfxApplyNeed RoR::GfxPendingApply()
             need = GfxApplyNeed::RESTART;
             AppendDetail(g_pending_detail, "shadows");
         }
-        if (App::gfx_texture_filter->getInt() != g_startup_snapshot.texture_filter)
+        // Anisotropy rides with the filter rather than getting its own entry:
+        // the two are set by the same MaterialManager call and "texture
+        // filtering" is the one phrase that names either for a player. Appended
+        // once even when both moved.
+        if (App::gfx_texture_filter->getInt() != g_startup_snapshot.texture_filter ||
+            App::gfx_anisotropy->getInt() != g_startup_snapshot.anisotropy)
         {
             need = GfxApplyNeed::RESTART;
             AppendDetail(g_pending_detail, "texture filtering");
+        }
+        if (App::gfx_tonemap->getBool() != g_startup_snapshot.tonemap)
+        {
+            need = GfxApplyNeed::RESTART;
+            AppendDetail(g_pending_detail, "tone mapping");
         }
     }
 
@@ -317,6 +337,8 @@ RoR::GfxApplyNeed RoR::GfxPendingApply()
         if (App::gfx_enable_videocams->getInt() != g_terrain_snapshot.videocams ||
             App::gfx_videocam_scale->getFloat() != g_terrain_snapshot.videocam_scale)
             AppendDetail(reload_detail, "vehicle cameras");
+        if (App::gfx_surveymap_resolution->getInt() != g_terrain_snapshot.surveymap_resolution)
+            AppendDetail(reload_detail, "overview map");
 
         if (!reload_detail.empty())
         {
