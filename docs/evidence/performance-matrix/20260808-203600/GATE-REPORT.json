@@ -1,5 +1,5 @@
 ﻿{
-    "evaluated_at_local":  "2026-08-08T21:13:50.6040799-06:00",
+    "evaluated_at_local":  "2026-08-09T08:30:28.1483091-06:00",
     "policy":  "android/tests/performance-gates.json",
     "thresholds":  {
                        "effective_fps_min":  29.9,
@@ -7,7 +7,8 @@
                        "frame_p99_ms_max":  40.0
                    },
     "evidence_roots":  [
-                           "docs/evidence/performance-matrix/20260808-203600"
+                           "docs/evidence/performance-matrix/20260808-203600",
+                           "docs/evidence/performance-matrix/20260808-213931"
                        ],
     "devices":  [
                     {
@@ -19,7 +20,20 @@
                         "gpu_vendor_id":  "0x13b5",
                         "gpu_device_name":  "Mali-G52 MC2",
                         "gpu_family":  "0x13b5|Mali-G52 MC2",
-                        "physical":  true
+                        "physical":  true,
+                        "matrix_settle_seconds":  10
+                    },
+                    {
+                        "root":  "docs/evidence/performance-matrix/20260808-213931",
+                        "serial":  "XSPJKJYX9DR4MBYD",
+                        "model":  "23106RN0DA",
+                        "product_name":  "gale_global",
+                        "hardware":  "mt6768",
+                        "gpu_vendor_id":  "0x13b5",
+                        "gpu_device_name":  "Mali-G52 MC2",
+                        "gpu_family":  "0x13b5|Mali-G52 MC2",
+                        "physical":  true,
+                        "matrix_settle_seconds":  20
                     }
                 ],
     "gates":  {
@@ -34,7 +48,8 @@
                                              "gpu_vendor_id":  "0x13b5",
                                              "gpu_device_name":  "Mali-G52 MC2",
                                              "gpu_family":  "0x13b5|Mali-G52 MC2",
-                                             "physical":  true
+                                             "physical":  true,
+                                             "matrix_settle_seconds":  10
                                          },
                               "notes":  [
 
@@ -51,7 +66,8 @@
                                                 "gpu_vendor_id":  "0x13b5",
                                                 "gpu_device_name":  "Mali-G52 MC2",
                                                 "gpu_family":  "0x13b5|Mali-G52 MC2",
-                                                "physical":  true
+                                                "physical":  true,
+                                                "matrix_settle_seconds":  10
                                             },
                                  "notes":  [
 
@@ -88,7 +104,8 @@
                                           "gpu_vendor_id":  "0x13b5",
                                           "gpu_device_name":  "Mali-G52 MC2",
                                           "gpu_family":  "0x13b5|Mali-G52 MC2",
-                                          "physical":  true
+                                          "physical":  true,
+                                          "matrix_settle_seconds":  10
                                       },
                          "scenarios":  {
                                            "low-terrain":  {
@@ -99,6 +116,7 @@
                                                                "frame_p99_ms":  35.118,
                                                                "same_pid_survived":  true,
                                                                "fault_matches":  0,
+                                                               "settle_seconds":  10,
                                                                "config_contract_passed":  true,
                                                                "passed":  true,
                                                                "reasons":  [
@@ -113,6 +131,7 @@
                                                            "frame_p99_ms":  35.482,
                                                            "same_pid_survived":  true,
                                                            "fault_matches":  0,
+                                                           "settle_seconds":  10,
                                                            "config_contract_passed":  true,
                                                            "passed":  true,
                                                            "reasons":  [
@@ -127,6 +146,7 @@
                                                              "frame_p99_ms":  34.65,
                                                              "same_pid_survived":  true,
                                                              "fault_matches":  0,
+                                                             "settle_seconds":  10,
                                                              "config_contract_passed":  true,
                                                              "passed":  true,
                                                              "reasons":  [
@@ -141,6 +161,7 @@
                                                              "frame_p99_ms":  35.642,
                                                              "same_pid_survived":  true,
                                                              "fault_matches":  0,
+                                                             "settle_seconds":  10,
                                                              "config_contract_passed":  true,
                                                              "passed":  true,
                                                              "reasons":  [
@@ -155,6 +176,7 @@
                                                               "frame_p99_ms":  35.734,
                                                               "same_pid_survived":  true,
                                                               "fault_matches":  0,
+                                                              "settle_seconds":  10,
                                                               "config_contract_passed":  true,
                                                               "passed":  true,
                                                               "reasons":  [
@@ -169,6 +191,7 @@
                                                              "frame_p99_ms":  34.9,
                                                              "same_pid_survived":  true,
                                                              "fault_matches":  0,
+                                                             "settle_seconds":  10,
                                                              "config_contract_passed":  true,
                                                              "passed":  true,
                                                              "reasons":  [
@@ -183,6 +206,7 @@
                                                              "frame_p99_ms":  34.704,
                                                              "same_pid_survived":  true,
                                                              "fault_matches":  0,
+                                                             "settle_seconds":  10,
                                                              "config_contract_passed":  true,
                                                              "passed":  true,
                                                              "reasons":  [
@@ -197,6 +221,7 @@
                                                               "frame_p99_ms":  34.931,
                                                               "same_pid_survived":  true,
                                                               "fault_matches":  0,
+                                                              "settle_seconds":  10,
                                                               "config_contract_passed":  true,
                                                               "passed":  true,
                                                               "reasons":  [
@@ -211,11 +236,14 @@
                                                             "frame_p99_ms":  64.102,
                                                             "same_pid_survived":  true,
                                                             "fault_matches":  0,
+                                                            "settle_seconds":  10,
                                                             "config_contract_passed":  false,
                                                             "passed":  false,
                                                             "reasons":  [
                                                                             "config gfx_envmap_interval=\u00271\u0027 (expected \u00272\u0027)",
                                                                             "config gfx_videocam_fps=\u002730\u0027 (expected \u002720\u0027)",
+                                                                            "config gfx_auxiliary_shadow_updates missing (expected \u0027false\u0027)",
+                                                                            "settle 10 s \u003c required 20 s",
                                                                             "fps 29.185 \u003c 29.90",
                                                                             "p99 64.102 ms \u003e 40.0 ms"
                                                                         ]
@@ -228,13 +256,56 @@
                                                                  "frame_p99_ms":  54.815,
                                                                  "same_pid_survived":  true,
                                                                  "fault_matches":  0,
-                                                                 "config_contract_passed":  true,
+                                                                 "settle_seconds":  10,
+                                                                 "config_contract_passed":  false,
                                                                  "passed":  false,
                                                                  "reasons":  [
+                                                                                 "config gfx_auxiliary_shadow_updates missing (expected \u0027false\u0027)",
+                                                                                 "settle 10 s \u003c required 20 s",
                                                                                  "fps 29.432 \u003c 29.90",
                                                                                  "p99 54.815 ms \u003e 40.0 ms"
                                                                              ]
                                                              }
+                                       }
+                     },
+                     {
+                         "identity":  {
+                                          "root":  "docs/evidence/performance-matrix/20260808-213931",
+                                          "serial":  "XSPJKJYX9DR4MBYD",
+                                          "model":  "23106RN0DA",
+                                          "product_name":  "gale_global",
+                                          "hardware":  "mt6768",
+                                          "gpu_vendor_id":  "0x13b5",
+                                          "gpu_device_name":  "Mali-G52 MC2",
+                                          "gpu_family":  "0x13b5|Mali-G52 MC2",
+                                          "physical":  true,
+                                          "matrix_settle_seconds":  20
+                                      },
+                         "scenarios":  {
+                                           "low-terrain":  null,
+                                           "low-daf":  null,
+                                           "low-agora":  null,
+                                           "low-water":  null,
+                                           "low-relief":  null,
+                                           "low-daf-2":  null,
+                                           "low-daf-4":  null,
+                                           "medium-daf":  null,
+                                           "high-daf":  {
+                                                            "scenario":  "high-daf",
+                                                            "capture":  "20260808-213953",
+                                                            "effective_fps":  30.148,
+                                                            "frame_p95_ms":  34.24,
+                                                            "frame_p99_ms":  34.94,
+                                                            "same_pid_survived":  true,
+                                                            "fault_matches":  0,
+                                                            "settle_seconds":  20,
+                                                            "config_contract_passed":  true,
+                                                            "passed":  true,
+                                                            "reasons":  [
+
+                                                                        ]
+                                                        },
+                                           "high-balanced":  null
                                        }
                      }
                  ]
