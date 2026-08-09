@@ -1,7 +1,8 @@
 // based on the MyGUI UnitTests
 
-#include "MyGUI_LayerItem.h"
 #include "RTTLayer.h"
+#ifdef USE_MYGUI
+#include "MyGUI_LayerItem.h"
 #include "MyGUI_Enumerator.h"
 #include "MyGUI_FactoryManager.h"
 #include "MyGUI_RenderManager.h"
@@ -139,3 +140,7 @@ void RTTLayerManager::RecycleRttLayer(RTTLayer* rttLayer)
     LOG(fmt::format("[RoR|Dashboard] Recycling RTTLayer '{}'", rttLayer->getName()));
     mReusableRttLayers.push_back(rttLayer);
 }
+#else
+RoR::RTTLayer* RoR::RTTLayerManager::CreateOrReuseRttLayer() { return nullptr; }
+void RoR::RTTLayerManager::RecycleRttLayer(RoR::RTTLayer*) {}
+#endif

@@ -25,10 +25,13 @@
 #include "Actor.h"
 #include "SimData.h"
 #include "Language.h"
+#include "MobileUi.h"
 #include "Engine.h"
 #include "GameContext.h"
 #include "GfxActor.h"
 #include "GUIManager.h"
+#include "GUI_TopMenubar.h"
+#include "SoundScriptManager.h"
 #include "Utils.h"
 #include "GUIUtils.h"
 
@@ -48,27 +51,55 @@ float VehicleInfoTPanel::GetPanelWidth()
 
 void VehicleInfoTPanel::Draw(RoR::GfxActor* actorx)
 {
+    if (MobileUi::IsEnabled())
+    {
+        // On a phone this content lives in the VEHICLE group of the one system
+        // surface (GUI_MobileMenu), which cannot collide with the menu the way
+        // this window did. `UpdateStats` still runs from its own call site, so
+        // the stats the menu renders stay live.
+        return;
+    }
+
     // === DETERMINE VISIBILITY ===
 
     // Show only once for 5 sec, with a notice
+    // The startup demo advertises the hover/edge reveal, which no longer exists
+    // on a phone - and five seconds of a translucent full-width panel over the
+    // driving HUD is pure clutter there.
     bool show_translucent = false;
-    if (App::ui_show_vehicle_buttons->getBool() && actorx && !m_startupdemo_init)
+    if (!MobileUi::IsEnabled())
     {
-        m_startupdemo_timer.reset();
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
-                                      fmt::format(_LC("VehicleButtons", "Hover the mouse on the left to see controls")), "lightbulb.png");
-        m_startupdemo_init = true;
-    }
-    if (App::ui_show_vehicle_buttons->getBool() && m_startupdemo_timer.getMilliseconds() < 5000)
-    {
-        show_translucent = true;
+        if (App::ui_show_vehicle_buttons->getBool() && actorx && !m_startupdemo_init)
+        {
+            m_startupdemo_timer.reset();
+            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
+                                          fmt::format(_LC("VehicleButtons", "Hover the mouse on the left to see controls")),
+                                          "lightbulb.png");
+            m_startupdemo_init = true;
+        }
+        if (App::ui_show_vehicle_buttons->getBool() && m_startupdemo_timer.getMilliseconds() < 5000)
+        {
+            show_translucent = true;
+        }
     }
 
-    // Show when mouse is on the left of screen
-    if (m_visibility_mode != TPANELMODE_OPAQUE 
-        && App::ui_show_vehicle_buttons->getBool()
-        && App::GetGuiManager()->AreStaticMenusAllowed()
-        && (ImGui::GetIO().MousePos.x <= MIN_PANEL_WIDTH + ImGui::GetStyle().WindowPadding.x*2))
+    // Show when mouse is on the left of screen.
+    const float reveal_edge = MIN_PANEL_WIDTH + ImGui::GetStyle().WindowPadding.x*2;
+    const bool reveal_allowed = App::ui_show_vehicle_buttons->getBool()
+        && App::GetGuiManager()->AreStaticMenusAllowed();
+
+    // No edge reveal on a phone. It fired on any tap within ~294px of the left
+    // edge, which is the band the menubar hamburger sits in - so opening the
+    // menu also summoned this panel, and because the panel shares the menu's
+    // exact rect and carries NoBringToFrontOnFocus, it landed underneath with
+    // its tabs covered (owner report, with a device capture). It would also
+    // fight the steering pad, which now owns the whole left half. The panel is
+    // reached explicitly instead: menubar > Simulation > Show vehicle
+    // description, or EV_COMMON_TRUCK_INFO.
+    if (!MobileUi::IsEnabled()
+        && m_visibility_mode != TPANELMODE_OPAQUE
+        && reveal_allowed
+        && (ImGui::GetIO().MousePos.x <= reveal_edge))
     {
         show_translucent = true;
     }
@@ -94,15 +125,25 @@ void VehicleInfoTPanel::Draw(RoR::GfxActor* actorx)
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBringToFrontOnFocus;
 
-    ImGui::SetNextWindowPos(ImVec2(theme.screen_edge_padding.x, (theme.screen_edge_padding.y + 110)));
-
-    if (m_current_focus == TPANELFOCUS_COMMANDS)
+    if (MobileUi::IsEnabled())
     {
-      ImGui::SetNextWindowContentWidth(this->GetPanelWidth());
+        // Design frame 4: fixed modal-style window, 200,44  1200x648  r32.
+        ImGui::SetNextWindowPos(ImVec2(MobileUi::Cx(200.f), MobileUi::Cx(44.f)));
+        ImGui::SetNextWindowSize(ImVec2(MobileUi::Cx(1200.f), MobileUi::Cx(648.f)));
+        flags &= ~ImGuiWindowFlags_AlwaysAutoResize;
     }
     else
     {
-      ImGui::SetNextWindowContentWidth(MIN_PANEL_WIDTH);
+        ImGui::SetNextWindowPos(ImVec2(theme.screen_edge_padding.x, (theme.screen_edge_padding.y + 110)));
+
+        if (m_current_focus == TPANELFOCUS_COMMANDS)
+        {
+          ImGui::SetNextWindowContentWidth(this->GetPanelWidth());
+        }
+        else
+        {
+          ImGui::SetNextWindowContentWidth(MIN_PANEL_WIDTH);
+        }
     }
 
     switch (m_visibility_mode)
@@ -121,6 +162,16 @@ void VehicleInfoTPanel::Draw(RoR::GfxActor* actorx)
             break;
     }
     ImGui::Begin("VehicleInfoTPanel", nullptr, flags);
+
+    if (MobileUi::IsEnabled())
+    {
+        // The panel keeps its desktop translucency modes; the design's frame 4
+        // wants a solid window, so paint one under the content.
+        ImDrawList* bg = ImGui::GetWindowDrawList();
+        const ImVec2 wp = ImGui::GetWindowPos();
+        bg->AddRectFilled(wp, ImVec2(wp.x + ImGui::GetWindowWidth(), wp.y + ImGui::GetWindowHeight()),
+                MobileUi::Col::SURFACE_WINDOW, MobileUi::Cx(32.f));
+    }
 
     // === DECIDE WHAT THE WINDOW WILL DISPLAY ===
 
@@ -391,6 +442,14 @@ void VehicleInfoTPanel::DrawVehicleStatsUI(RoR::GfxActor* actorx)
     GUIManager::GuiTheme& theme = App::GetGuiManager()->GetTheme();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0));
 
+    // Design frame 4 splits the list: structure left, drivetrain right, with
+    // the G-force strip across the bottom. Desktop keeps the single column.
+    const bool two_columns = MobileUi::IsEnabled();
+    if (two_columns)
+    {
+        ImGui::BeginChild("tl-stats-structure", ImVec2(MobileUi::Cx(536.f), MobileUi::Cx(376.f)), false);
+    }
+
     if (m_stat_health < 1.0f)
     {
         const float value = static_cast<float>( Round((1.0f - m_stat_health) * 100.0f, 2) );
@@ -435,6 +494,13 @@ void VehicleInfoTPanel::DrawVehicleStatsUI(RoR::GfxActor* actorx)
     }
 
     ImGui::NewLine();
+
+    if (two_columns)
+    {
+        ImGui::EndChild();
+        ImGui::SameLine(0.f, MobileUi::Cx(66.f));
+        ImGui::BeginChild("tl-stats-drivetrain", ImVec2(MobileUi::Cx(534.f), MobileUi::Cx(376.f)), false);
+    }
 
     const float n0_velo_len   = actorx->GetSimDataBuffer().simbuf_node0_velo.length();
     if ((actorx->GetSimDataBuffer().simbuf_has_engine) && (actorx->GetSimDataBuffer().simbuf_driveable == TRUCK))
@@ -562,6 +628,37 @@ void VehicleInfoTPanel::DrawVehicleStatsUI(RoR::GfxActor* actorx)
 
     ImGui::NewLine();
 
+    if (two_columns)
+    {
+        // Bottom strip: label plus three equal current(max) cells (frame 4).
+        ImGui::EndChild();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 strip_mn = ImGui::GetCursorScreenPos();
+        const ImVec2 strip_mx(strip_mn.x + MobileUi::Cx(1136.f), strip_mn.y + MobileUi::Cx(60.f));
+        dl->AddRectFilled(strip_mn, strip_mx, IM_COL32(255, 255, 255, 10), MobileUi::Cx(20.f));
+        dl->AddRect(strip_mn, strip_mx, MobileUi::Col::RIM_SOFT, MobileUi::Cx(20.f), 0, MobileUi::Cx(2.f));
+        MobileUi::TextTracked(dl, MobileUi::FontMicro(), MobileUi::Cx(20.f),
+                ImVec2(strip_mn.x + MobileUi::Cx(24.f), strip_mn.y + MobileUi::Cx(20.f)),
+                MobileUi::Col::TEXT_LO, "G-FORCES", 0.14f);
+        const char* g_names[3] = {"Vertical", "Sagittal", "Lateral"};
+        const float g_cur[3] = {m_stat_gcur_x, m_stat_gcur_y, m_stat_gcur_z};
+        const float g_max[3] = {m_stat_gmax_x, m_stat_gmax_y, m_stat_gmax_z};
+        for (int i = 0; i < 3; ++i)
+        {
+            const float cell_x = strip_mn.x + MobileUi::Cx(220.f + i * 306.f);
+            dl->AddText(MobileUi::FontBody(), MobileUi::Cx(24.f),
+                    ImVec2(cell_x, strip_mn.y + MobileUi::Cx(16.f)),
+                    MobileUi::Col::TEXT_MID, g_names[i]);
+            const std::string val = fmt::format("{: 5.2f}g ({:1.2f}g)", g_cur[i], g_max[i]);
+            dl->AddText(MobileUi::FontBody(), MobileUi::Cx(24.f),
+                    ImVec2(cell_x + MobileUi::Cx(118.f), strip_mn.y + MobileUi::Cx(16.f)),
+                    MobileUi::Col::TEXT_HI, val.c_str());
+        }
+        ImGui::Dummy(ImVec2(MobileUi::Cx(1136.f), MobileUi::Cx(60.f)));
+        ImGui::PopStyleVar(); // ItemSpacing
+        return;
+    }
+
     DrawStatsLine(_LC("SimActorStats", "G-Forces:"), "");
     DrawStatsBullet("Vertical:", fmt::format("{: 6.2f}g  ({:1.2f}g)", m_stat_gcur_x, m_stat_gmax_x));
     DrawStatsBullet("Sagittal:", fmt::format("{: 6.2f}g  ({:1.2f}g)", m_stat_gcur_y, m_stat_gmax_y));
@@ -626,10 +723,235 @@ void VehicleInfoTPanel::DrawVehicleDiagUI(RoR::GfxActor* actorx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// Phone layouts
+//
+// The desktop panel renders vehicle controls as a bullet plus a *keyboard
+// shortcut label* - BACK, END, COMMA, PGUP. On a phone those rows are pure
+// noise: they name a key that does not exist and nothing about them is
+// tappable. Here each one is a real row that acts on the vehicle.
+// ---------------------------------------------------------------------------
+
+void VehicleInfoTPanel::DrawMobileOverviewCards(MobileUi::CardColumns& cols, ImDrawList* dl,
+        RoR::GfxActor* actorx)
+{
+    using namespace MobileUi;
+    if (actorx == nullptr || actorx->GetActor() == nullptr)
+    {
+        return;
+    }
+    ActorPtr actor = actorx->GetActor();
+
+    {
+        Card card = ColumnsNext(cols, dl, "SIMULATION");
+        if (RowAction(card, "repair", "Repair vehicle", nullptr, nullptr, false))
+        {
+            ActorModifyRequest* rq = new ActorModifyRequest;
+            rq->amr_actor = actor->ar_instance_id;
+            rq->amr_type  = ActorModifyRequest::Type::RESET_ON_SPOT;
+            App::GetGameContext()->PushMessage(Message(MSG_SIM_MODIFY_ACTOR_REQUESTED, (void*)rq));
+        }
+        bool physics_paused = actor->ar_physics_paused;
+        if (RowToggle(card, "physpause", "Pause vehicle physics", nullptr, &physics_paused))
+        {
+            actor->ar_physics_paused = physics_paused;
+        }
+        ColumnsCommit(cols, card);
+    }
+
+    const int num_headlights = actor->countFlaresByType(FlareType::HEADLIGHT);
+    const int num_taillights = actor->countFlaresByType(FlareType::TAIL_LIGHT);
+    const int num_blinkleft = actor->countFlaresByType(FlareType::BLINKER_LEFT);
+    const int num_blinkright = actor->countFlaresByType(FlareType::BLINKER_RIGHT);
+    const bool has_horn = (actor->getTruckType() == TRUCK);
+    if (num_headlights || num_taillights || num_blinkleft || num_blinkright || has_horn)
+    {
+        Card card = ColumnsNext(cols, dl, "LIGHTS & SIGNALS");
+        if (num_headlights || num_taillights)
+        {
+            bool on = actor->getHeadlightsVisible();
+            if (RowToggle(card, "headlights", "Head lights", nullptr, &on))
+            {
+                actor->toggleHeadlights();
+            }
+        }
+        if (num_blinkleft)
+        {
+            bool on = (actor->getBlinkType() == BLINK_LEFT);
+            if (RowToggle(card, "blinkl", "Left blinker", nullptr, &on))
+            {
+                actor->toggleBlinkType(BLINK_LEFT);
+            }
+        }
+        if (num_blinkright)
+        {
+            bool on = (actor->getBlinkType() == BLINK_RIGHT);
+            if (RowToggle(card, "blinkr", "Right blinker", nullptr, &on))
+            {
+                actor->toggleBlinkType(BLINK_RIGHT);
+            }
+        }
+        if (num_blinkleft && num_blinkright)
+        {
+            bool on = (actor->getBlinkType() == BLINK_WARN);
+            if (RowToggle(card, "blinkw", "Warning lights", nullptr, &on))
+            {
+                actor->toggleBlinkType(BLINK_WARN);
+            }
+        }
+        if (has_horn && actor->ar_is_police)
+        {
+            bool on = SOUND_GET_STATE(actor->ar_instance_id, SS_TRIG_HORN);
+            if (RowToggle(card, "siren", "Siren", nullptr, &on))
+            {
+                SOUND_TOGGLE(actor, SS_TRIG_HORN);
+            }
+        }
+        ColumnsCommit(cols, card);
+    }
+
+    if (actor->ar_engine)
+    {
+        Card card = ColumnsNext(cols, dl, "ENGINE");
+        bool ignition = actor->ar_engine->hasContact();
+        if (RowToggle(card, "ignition", "Ignition", nullptr, &ignition))
+        {
+            actor->ar_engine->toggleContact();
+        }
+        if (RowAction(card, "starter", "Starter", "Hold is not needed - taps crank once",
+                nullptr, false))
+        {
+            actor->ar_engine->startEngine();
+        }
+        if (RowAction(card, "shiftup", "Shift up", nullptr, nullptr, false))
+        {
+            actor->ar_engine->shift(1);
+        }
+        if (RowAction(card, "shiftdn", "Shift down", nullptr, nullptr, false))
+        {
+            actor->ar_engine->shift(-1);
+        }
+        if (RowAction(card, "shiftn", "Shift to neutral", nullptr, nullptr, false))
+        {
+            actor->ar_engine->shiftTo(0);
+        }
+        ColumnsCommit(cols, card);
+    }
+
+    {
+        Card card = ColumnsNext(cols, dl, "TRACTION");
+        bool parking = actor->getParkingBrake();
+        if (RowToggle(card, "parkbrake", "Parking brake", nullptr, &parking))
+        {
+            actor->parkingbrakeToggle();
+        }
+        if (actor->tc_mode || actor->alb_mode)
+        {
+            bool tc = (actor->tc_mode != 0);
+            if (RowToggle(card, "tc", "Traction control", nullptr, &tc))
+            {
+                actor->tractioncontrolToggle();
+            }
+            bool abs = (actor->alb_mode != 0);
+            if (RowToggle(card, "abs", "Anti-lock brakes", nullptr, &abs))
+            {
+                actor->antilockbrakeToggle();
+            }
+        }
+        if (actor->getAxleDiffMode() != 0 && RowAction(card, "axlediff", "Axle differential",
+                "Cycles the available modes", nullptr, false))
+        {
+            actor->toggleAxleDiffMode();
+            actor->displayAxleDiffMode();
+        }
+        if (actor->getWheelDiffMode() != 0 && RowAction(card, "wheeldiff", "Wheel differential",
+                "Cycles the available modes", nullptr, false))
+        {
+            actor->toggleWheelDiffMode();
+            actor->displayWheelDiffMode();
+        }
+        ColumnsCommit(cols, card);
+    }
+}
+
+void VehicleInfoTPanel::DrawMobileStatsCards(MobileUi::CardColumns& cols, ImDrawList* dl,
+        RoR::GfxActor* actorx)
+{
+    using namespace MobileUi;
+    if (actorx == nullptr || actorx->GetActor() == nullptr)
+    {
+        return;
+    }
+    ActorPtr actor = actorx->GetActor();
+    const int num_beams = actor->ar_num_beams;
+
+    {
+        Card card = ColumnsNext(cols, dl, "STRUCTURE");
+        if (m_stat_health < 1.0f)
+        {
+            RowValue(card, _LC("SimActorStats", "Health"),
+                    fmt::format("{:.1f}%", (1.0f - m_stat_health) * 100.0f).c_str());
+        }
+        else
+        {
+            RowValue(card, _LC("SimActorStats", "Destruction"), "100%");
+        }
+        RowValue(card, _LC("SimActorStats", "Beams"), fmt::format("{}", num_beams).c_str());
+        RowValue(card, _LC("SimActorStats", "Broken"),
+                fmt::format("{}", m_stat_broken_beams).c_str());
+        RowValue(card, _LC("SimActorStats", "Deformed"),
+                fmt::format("{}", m_stat_deformed_beams).c_str());
+        RowValue(card, _LC("SimActorStats", "Nodes"),
+                fmt::format("{}", actor->ar_num_nodes).c_str());
+        RowValue(card, _LC("SimActorStats", "Mass"),
+                fmt::format("{:.0f} kg", m_stat_mass_Kg).c_str());
+        ColumnsCommit(cols, card);
+    }
+
+    if (actor->ar_engine)
+    {
+        Card card = ColumnsNext(cols, dl, "DRIVETRAIN");
+        RowValue(card, _LC("SimActorStats", "Engine RPM"),
+                fmt::format("{:.0f}", actor->ar_engine->getRPM()).c_str());
+        RowValue(card, _LC("SimActorStats", "Gear"),
+                fmt::format("{}", actor->ar_engine->getGear()).c_str());
+        RowValue(card, _LC("SimActorStats", "Torque"),
+                fmt::format("{:.0f} Nm", actor->ar_engine->getEngineTorque()).c_str());
+        ColumnsCommit(cols, card);
+    }
+
+    {
+        Card card = ColumnsNext(cols, dl, "SPEED");
+        // fabs, or a wheel creeping backwards by a hair renders "-0 km/h".
+        RowValue(card, _LC("SimActorStats", "Current"),
+                fmt::format("{:.0f} km/h", std::fabs(actor->ar_wheel_speed) * 3.6f).c_str());
+        ColumnsCommit(cols, card);
+    }
+
+    {
+        Card card = ColumnsNext(cols, dl, "G-FORCES");
+        RowValue(card, "Vertical", fmt::format("{:.2f} g  (max {:.2f})",
+                m_stat_gcur_x, m_stat_gmax_x).c_str());
+        RowValue(card, "Lateral", fmt::format("{:.2f} g  (max {:.2f})",
+                m_stat_gcur_y, m_stat_gmax_y).c_str());
+        RowValue(card, "Longitudinal", fmt::format("{:.2f} g  (max {:.2f})",
+                m_stat_gcur_z, m_stat_gmax_z).c_str());
+        ColumnsCommit(cols, card);
+    }
+}
+
 void VehicleInfoTPanel::SetVisible(TPanelMode mode, TPanelFocus focus)
 {
     m_visibility_mode = mode;
     m_requested_focus = focus; // Cannot be handled here, must be handled in Draw() while window is open.
+
+    if (mode == TPANELMODE_OPAQUE && MobileUi::IsEnabled())
+    {
+        // This panel and the legacy dropdowns share the top of the same rect,
+        // and the panel carries NoBringToFrontOnFocus - so with both up the
+        // dropdown sits over this window's tab bar. Only one at a time.
+        App::GetGuiManager()->TopMenubar.CloseLegacyMenu();
+    }
 }
 
 void VehicleInfoTPanel::UpdateStats(float dt, ActorPtr actor)

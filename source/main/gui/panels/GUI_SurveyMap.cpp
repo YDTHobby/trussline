@@ -33,6 +33,7 @@
 #include "GUIUtils.h"
 #include "InputEngine.h"
 #include "Language.h"
+#include "MobileUi.h"
 #include "OgreImGui.h"
 #include "SurveyMapTextureCreator.h"
 #include "Terrain.h"
@@ -79,10 +80,10 @@ void SurveyMap::Draw()
     // Calculate window position
     Ogre::RenderWindow* rw = RoR::App::GetAppContext()->GetRenderWindow();
     ImVec2 view_size(0, 0);
-    ImVec2 view_padding(8, 8);
+    ImVec2 view_padding(8 * MobileUi::GetScale(), 8 * MobileUi::GetScale());
     if (mMapMode == SurveyMapMode::BIG)
     {
-        view_padding.y = 40; // Extra space for hints
+        view_padding.y = 40 * MobileUi::GetScale(); // Extra space for hints
         view_size.y = (rw->getWidth() * 0.55f) -
             ((2 * App::GetGuiManager()->GetTheme().screen_edge_padding.y) + (2 * WINDOW_PADDING));
         Vector3 terrn_size = App::GetGameContext()->GetTerrain()->getMaxTerrainSize(); // Y is 'up'!
@@ -121,7 +122,8 @@ void SurveyMap::Draw()
 
         float x = ImGui::GetIO().DisplaySize.x -
             (view_size.x + App::GetGuiManager()->GetTheme().screen_edge_padding.x);
-        ImGui::SetNextWindowPos(ImVec2(x, 100.f));
+        // Clears the top menubar, which is taller under the phone layout scale.
+        ImGui::SetNextWindowPos(ImVec2(x, 100.f * MobileUi::GetScale()));
     }
     ImGui::Begin("SurveyMap", nullptr, flags);
 
@@ -473,9 +475,12 @@ void SurveyMap::CreateTerrainTextures()
 
     ConfigOptionMap ropts = App::GetAppContext()->GetOgreRoot()->getRenderSystem()->getConfigOptions();
     int fsaa = StringConverter::parseInt(ropts["FSAA"].currentValue, 0);
+    int map_resolution = std::max(256, std::min(4096, App::gfx_surveymap_resolution->getInt()));
+    LogManager::getSingleton().logMessage(
+        "Survey map texture resolution: " + StringConverter::toString(map_resolution));
 
     SurveyMapTextureCreator texCreatorStatic(terrain_size.y);
-    texCreatorStatic.init(4096, fsaa);
+    texCreatorStatic.init(map_resolution, fsaa);
     texCreatorStatic.update(mMapCenter + mMapCenterOffset, mTerrainSize);
     mMapTexture = texCreatorStatic.convertTextureToStatic(
         "SurveyMapStatic", App::GetGameContext()->GetTerrain()->getTerrainFileResourceGroup());

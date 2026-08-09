@@ -22,6 +22,11 @@ public:
 
     static void NewFrame(const FrameEvent& evt);
 
+    /// `NewFrame` is static (it is wired to a frame event), but rebuilding the
+    /// font atlas needs the renderable that owns the texture and material. One
+    /// overlay exists per process, so it registers itself here.
+    static ImGuiOverlay* s_instance;
+
     void _findVisibleObjects(Camera* cam, RenderQueue* queue, Viewport* vp);
 
     void initialise(); // RIGSOFRODS: Private and non-virtual in OGRE... how does it even work?
@@ -50,6 +55,11 @@ private:
 
         void createMaterial();
         void createFontTexture();
+
+        /// Re-bake the mobile atlas against the current display and re-upload it.
+        /// Safe only between frames - call before `ImGui::NewFrame()`, which is
+        /// where the current font pointer is refreshed.
+        void rebuildFontTexture();
 
         const MaterialPtr& getMaterial() const { return mMaterial; }
 

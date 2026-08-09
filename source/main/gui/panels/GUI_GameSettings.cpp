@@ -22,9 +22,11 @@
 #include "AppContext.h"
 #include "CacheSystem.h"
 #include "GameContext.h"
+#include "GfxQuality.h"
 #include "GUIManager.h"
 #include "GUIUtils.h"
 #include "Language.h"
+#include "MobileUi.h"
 #include "SoundManager.h"
 
 #ifdef USE_OPENAL
@@ -34,16 +36,216 @@
 using namespace RoR;
 using namespace GUI;
 
+// ---------------------------------------------------------------------------
+// Phone layouts
+//
+// These mirror the desktop bodies of the same name. They are parallel rather
+// than shared on purpose: beyond the CVar rows the desktop bodies carry
+// cross-CVar conditionals, non-CVar data sources, value transforms and side
+// effects, and a renderer general enough for all of that is an interpreter with
+// escape hatches - every one of which is somewhere the *desktop* rendering
+// could drift. The constraint that matters most here is that desktop behaviour
+// does not change, so the duplication buys exactly the thing worth buying.
+// ---------------------------------------------------------------------------
+
+bool GameSettings::DrawSectionCards(int section, MobileUi::CardColumns& cols, ImDrawList* dl,
+        MobileUi::Picker& picker)
+{
+    using namespace MobileUi;
+
+    if (section == 1) // Android graphics: exactly three measured presets.
+    {
+        Card card = ColumnsNext(cols, dl, "GRAPHICS QUALITY");
+        const GfxQualityLevel detected = DetectGfxQualityPreset();
+        int picked = (detected == GfxQualityLevel::CUSTOM) ? -1 : static_cast<int>(detected);
+        if (RowSegmented(card, "graphics_quality", "Quality",
+                "Low targets this phone at a locked 30 FPS. Higher tiers trade performance for detail.",
+                GfxQualityNames(), 3, &picked) && picked >= 0)
+        {
+            ApplyGfxQualityPreset(static_cast<GfxQualityLevel>(picked));
+        }
+
+        switch (GfxPendingApply())
+        {
+        case GfxApplyNeed::RESTART:
+        {
+            char msg[192];
+            std::snprintf(msg, sizeof(msg), "Quit and reopen to apply: %s.",
+                    GfxPendingApplyDetail());
+            RowNote(card, msg, MobileUi::Col::WARN);
+            if (RowAction(card, "quit_graphics_apply", "Quit to apply",
+                    "Reopen Trussline to finish", nullptr, false))
+            {
+                App::GetGameContext()->PushMessage(Message(MSG_APP_SHUTDOWN_REQUESTED));
+            }
+            break;
+        }
+        case GfxApplyNeed::RELOAD:
+        {
+            char msg[192];
+            std::snprintf(msg, sizeof(msg), "Reload the terrain to apply: %s.",
+                    GfxPendingApplyDetail());
+            RowNote(card, msg, MobileUi::Col::WARN);
+            break;
+        }
+        default:
+            RowNote(card, "All tiers use the 30 FPS frame pacer.");
+            break;
+        }
+        ColumnsCommit(cols, card);
+
+        return true;
+    }
+
+    if (section == 2) // Audio
+    {
+#ifdef USE_OPENAL
+        {
+            Card card = ColumnsNext(cols, dl, "LEVELS");
+            DrawMRowFloatSlider(card, App::audio_master_volume,
+                    _LC("GameSettings", "Master volume"), 0.f, 1.f);
+            DrawMRowCheckbox(card, App::audio_menu_music, _LC("GameSettings", "Main menu music"));
+            ColumnsCommit(cols, card);
+        }
+        {
+            Card card = ColumnsNext(cols, dl, "SOUND DETAIL");
+            DrawMRowCheckbox(card, App::audio_enable_creak, _LC("GameSettings", "Creak sound"));
+            DrawMRowCheckbox(card, App::audio_enable_efx,
+                    _LC("GameSettings", "Spatial sound"), "Reverb and environmental audio");
+            RowNote(card, "Doppler and spatial routing use device-safe defaults.");
+            ColumnsCommit(cols, card);
+        }
+        // The audio-device combo is deliberately absent: Android exposes one
+        // OpenSL device, so it is a one-entry no-op. Same treatment the render
+        // system already gets.
+#endif // USE_OPENAL
+        return true;
+    }
+
+    if (section == 3) // Gameplay
+    {
+        {
+            Card card = ColumnsNext(cols, dl, "DRIVING");
+            DrawMRowCombo(card, App::sim_gearbox_mode, _LC("GameSettings", "Gearbox mode"),
+                    m_combo_items_gearbox_mode.c_str(), &picker);
+            DrawMRowCheckbox(card, App::sim_spawn_running,
+                    _LC("GameSettings", "Engines spawn running"));
+            DrawMRowCheckbox(card, App::sim_realistic_commands,
+                    _LC("GameSettings", "Realistic machinery controls"));
+            ColumnsCommit(cols, card);
+        }
+        {
+            Card card = ColumnsNext(cols, dl, "FEATURES");
+            DrawMRowCheckbox(card, App::sim_replay_enabled, _LC("GameSettings", "Replay mode"));
+            DrawMRowCheckbox(card, App::sim_races_enabled, _LC("GameSettings", "Races"));
+            DrawMRowCheckbox(card, App::sim_tuning_enabled, _LC("GameSettings", "Vehicle tuning"));
+            DrawMRowCheckbox(card, App::sim_quickload_dialog,
+                    _LC("GameSettings", "Confirm quickload"));
+            ColumnsCommit(cols, card);
+        }
+        return true;
+    }
+
+    if (section == 4) // Interface
+    {
+        {
+            Card card = ColumnsNext(cols, dl, "DISPLAY");
+            DrawMRowCheckbox(card, App::gfx_speedo_imperial, _LC("GameSettings", "Imperial units"));
+            DrawMRowFloatSlider(card, App::ui_mobile_ui_scale,
+                    _LC("GameSettings", "Phone UI scale"), 1.f, 3.f);
+            RowNote(card, "UI scale applies after reopening Trussline.");
+            ColumnsCommit(cols, card);
+        }
+        {
+            Card card = ColumnsNext(cols, dl, "HUD");
+            DrawMRowCheckbox(card, App::ui_show_live_repair_controls,
+                    _LC("GameSettings", "Live repair controls"));
+            DrawMRowCheckbox(card, App::ui_show_vehicle_buttons,
+                    _LC("GameSettings", "Vehicle commands menu"));
+            DrawMRowCheckbox(card, App::gfx_surveymap_icons,
+                    _LC("GameSettings", "Overview map icons"));
+            ColumnsCommit(cols, card);
+        }
+        // The UI-preset combo's desktop control is a hover tooltip table, which
+        // touch cannot reach at all; porting it needs a comparison card of its
+        // own rather than a broken copy. Tracked, not silently dropped.
+        return true;
+    }
+
+    if (section == 5) // General
+    {
+        {
+            Card card = ColumnsNext(cols, dl, "APPLICATION");
+            int sshot_select = (App::app_screenshot_format->getStr() == "png") ? 0 : 1;
+            static const char* const SSHOT[] = {"PNG", "JPG"};
+            if (RowSegmented(card, "sshot", _LC("GameSettings", "Screenshot format"), nullptr,
+                    SSHOT, 2, &sshot_select))
+            {
+                App::app_screenshot_format->setStr((sshot_select == 0) ? "png" : "jpg");
+            }
+            DrawMRowCheckbox(card, App::app_skip_main_menu, _LC("GameSettings", "Skip main menu"));
+            ColumnsCommit(cols, card);
+        }
+        {
+            Card card = ColumnsNext(cols, dl, "PRIVACY");
+            DrawMRowCheckbox(card, App::app_disable_online_api,
+                    _LC("GameSettings", "Disable online API"));
+            ColumnsCommit(cols, card);
+        }
+        // Async-physics is a platform policy on Android, not a useful player
+        // choice. Raw mod paths/cache maintenance stay behind config tooling
+        // until the Phase 8 content flow owns them. Their CVars and desktop UI
+        // are unchanged.
+        return true;
+    }
+
+    return false; // no card layout yet; caller falls back to the desktop body
+}
+
+void GameSettings::DrawSectionBody(int section)
+{
+    switch (section)
+    {
+    case 0: App::GetGuiManager()->MobileControls.DrawSettings(); break;
+    case 1: this->DrawGraphicsSettings(); break;
+    case 2: this->DrawAudioSettings(); break;
+    case 3: this->DrawGameplaySettings(); break;
+    case 4: this->DrawUiSettings(); break;
+    case 5: this->DrawGeneralSettings(); break;
+    default: break;
+    }
+}
+
 void GameSettings::Draw()
 {
+    if (MobileUi::IsEnabled())
+    {
+        // The phone has one full-screen system surface rather than a settings
+        // window - see GUI_MobileMenu. Routing here keeps every existing
+        // "open settings" call site working.
+        App::GetGuiManager()->MobileMenu.SetVisible(true);
+        this->SetVisible(false);
+        return;
+    }
+
     const int flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar;
-    ImGui::SetNextWindowSize(ImVec2(670.f, 400.f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(MobileUi::WindowSize(670.f, 400.f), ImGuiCond_FirstUseEver);
     if (m_bump_height != 0)
     {
         ImGui::SetNextWindowSize(m_window_size + ImVec2(0, m_bump_height));
         m_bump_height = 0.f;
     }
-    ImGui::SetNextWindowPosCenter(ImGuiCond_Appearing);
+    if (MobileUi::IsEnabled())
+    {
+        // Centring a window clamped to nearly the full height put the title bar -
+        // and with it the only close button - under the system strip. Anchor at
+        // the safe inset instead so the close affordance is always reachable.
+        ImGui::SetNextWindowPos(MobileUi::SafeAreaPadding(), ImGuiCond_Appearing);
+    }
+    else
+    {
+        ImGui::SetNextWindowPosCenter(ImGuiCond_Appearing);
+    }
     bool keep_open = true;
     ImGui::Begin(_LC("GameSettings", "Game settings"), &keep_open, flags);
 
@@ -53,6 +255,18 @@ void GameSettings::Draw()
         - ((2.f * ImGui::GetStyle().WindowPadding.y) + (3.f * ImGui::GetItemsLineHeightWithSpacing())
             + ImGui::GetStyle().ItemSpacing.y);
 
+#ifdef __ANDROID__
+    // Phase 5.5: the Mobile tab is the one Android users actually need, so it
+    // leads. Render System is omitted entirely - arm64 + Vulkan is a hard
+    // constraint (AGENTS.md 3), leaving the tab a one-entry no-op.
+    if (ImGui::BeginTabItem("Mobile"))
+    {
+        ImGui::BeginChild("Settings-Mobile-scroll", ImVec2(0.f, child_height), false);
+        App::GetGuiManager()->MobileControls.DrawSettings();
+        ImGui::EndChild();
+        ImGui::EndTabItem();
+    }
+#else
     if (ImGui::BeginTabItem(_LC("GameSettings", "Render System")))
     {
         ImGui::BeginChild("Settings-Render-scroll", ImVec2(0.f, child_height), false);
@@ -60,6 +274,7 @@ void GameSettings::Draw()
         ImGui::EndChild();
         ImGui::EndTabItem();
     }
+#endif
     if (ImGui::BeginTabItem(_LC("GameSettings", "General")))
     {
         ImGui::BeginChild("Settings-General-scroll", ImVec2(0.f, child_height), false);
@@ -95,14 +310,19 @@ void GameSettings::Draw()
         ImGui::EndChild();
         ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem(_LC("GameSettings", "Controls")))
+    // The desktop Controls tab fronts the keyboard/OIS binding editor. Android
+    // has no OIS (D-006); its equivalent is Paddleboat remapping plus the touch
+    // layouts, both of which live in the Mobile tab above.
+    if (!MobileUi::IsEnabled() && ImGui::BeginTabItem(_LC("GameSettings", "Controls")))
     {
         ImGui::BeginChild("Settings-Controls-scroll", ImVec2(0.f, child_height), false);
         this->DrawControlSettings();
         ImGui::EndChild();
         ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem(_LC("GameSettings", "Diagnostic")))
+    // Developer diagnostics: dense checkbox lists that assume a desktop canvas.
+    // Hidden on a phone alongside the other RETIRE surfaces (MOBILE-UI-AUDIT.md).
+    if (!MobileUi::HidesDeveloperTools() && ImGui::BeginTabItem(_LC("GameSettings", "Diagnostic")))
     {
         ImGui::BeginChild("Settings-Diag-scroll", ImVec2(0.f, child_height), false);
         this->DrawDiagSettings();
@@ -298,7 +518,7 @@ void GameSettings::DrawGameplaySettings()
     DrawGCheckbox(App::sim_no_self_collisions, _LC("GameSettings", "No intra truck collisions"));
     DrawGCheckbox(App::sim_no_collisions, _LC("GameSettings", "No inter truck collisions"));
 
-    DrawGCheckbox(App::io_discord_rpc, _LC("GameSettings", "Discord Rich Presence"));
+    ImGui::TextDisabled("%s", _LC("GameSettings", "Discord Rich Presence is unavailable until Trussline has its own application ID."));
 
     DrawGCheckbox(App::sim_quickload_dialog, _LC("GameSettings", "Show confirm. UI dialog for quickload"));
 
@@ -368,8 +588,10 @@ void GameSettings::DrawUiSettings()
 
     this->DrawUiPresetCombo();
 
+#ifdef USE_MYGUI
     this->DrawUiDefaultDashboard(m_ui_known_dash_truck, App::ui_default_truck_dash, CID_DashboardsTruck, _LC("GameSettings", "Default truck dashboard"));
     this->DrawUiDefaultDashboard(m_ui_known_dash_boat, App::ui_default_boat_dash, CID_DashboardsBoat, _LC("GameSettings", "Default boat dashboard"));
+#endif
 
     DrawGCheckbox(App::gfx_speedo_imperial, _LC("GameSettings", "Imperial units"));
 
@@ -489,7 +711,9 @@ void GameSettings::DrawDiagSettings()
     DrawGCheckbox(App::diag_log_beam_deform,     _LC("GameSettings", "Log beam deforming"));
     DrawGCheckbox(App::diag_log_beam_trigger,    _LC("GameSettings", "Log beam triggers"));
     DrawGCheckbox(App::diag_allow_window_resize, _LC("GameSettings", "Allow game window resizing"));
+#ifdef USE_MYGUI
     DrawGCheckbox(App::diag_use_mygui_logfile,   _LC("GameSettings", "Enable MyGUI.log (needs restart)"));
+#endif
     if (ImGui::Button(_LC("GameSettings", "Rebuild cache")))
     {
         App::GetGuiManager()->GameSettings.SetVisible(false);
@@ -551,7 +775,16 @@ void GameSettings::SetVisible(bool v)
         App::GetGuiManager()->GameMainMenu.SetVisible(true);
     }
 
-    // Pre-format combobox strings.
+    this->EnsureComboItems();
+}
+
+void GameSettings::EnsureComboItems()
+{
+    // Pre-format combobox strings. This used to live inside SetVisible, which
+    // was fine while opening the settings window was the only way to reach a
+    // combo. The phone menu is opened straight from the in-sim hamburger and
+    // never calls SetVisible, so the strings were still empty and every combo
+    // row silently rendered nothing - the gearbox mode row simply vanished.
     if (m_combo_items_gearbox_mode == "")
     {
         ImAddItemToComboboxString(m_combo_items_gearbox_mode, ToLocalizedString(SimGearboxMode::AUTO));
@@ -582,8 +815,14 @@ void GameSettings::SetVisible(bool v)
     if (m_combo_items_sky_mode == "")
     {
         ImAddItemToComboboxString(m_combo_items_sky_mode, ToLocalizedString(GfxSkyMode::SANDSTORM));
-        ImAddItemToComboboxString(m_combo_items_sky_mode, ToLocalizedString(GfxSkyMode::CAELUM));
+        ImAddItemToComboboxString(m_combo_items_sky_mode, ToLocalizedString(GfxSkyMode::TRUSSLINE));
+#ifndef __ANDROID__
+        // Not offered on Android: SkyX aborts inside the Mali driver (V-129) and
+        // is redundant since V-130's owned procedural sky, which works on that
+        // same driver. Listing an option that hard-crashes the device is worse
+        // than not having it.
         ImAddItemToComboboxString(m_combo_items_sky_mode, ToLocalizedString(GfxSkyMode::SKYX));
+#endif
         ImTerminateComboboxString(m_combo_items_sky_mode);
     }
 
@@ -608,11 +847,7 @@ void GameSettings::SetVisible(bool v)
     if (m_combo_items_water_mode == "")
     {
         ImAddItemToComboboxString(m_combo_items_water_mode, ToLocalizedString(GfxWaterMode::NONE));
-        ImAddItemToComboboxString(m_combo_items_water_mode, ToLocalizedString(GfxWaterMode::BASIC));
-        ImAddItemToComboboxString(m_combo_items_water_mode, ToLocalizedString(GfxWaterMode::REFLECT));
-        ImAddItemToComboboxString(m_combo_items_water_mode, ToLocalizedString(GfxWaterMode::FULL_FAST));
-        ImAddItemToComboboxString(m_combo_items_water_mode, ToLocalizedString(GfxWaterMode::FULL_HQ));
-        ImAddItemToComboboxString(m_combo_items_water_mode, ToLocalizedString(GfxWaterMode::HYDRAX));
+        ImAddItemToComboboxString(m_combo_items_water_mode, ToLocalizedString(GfxWaterMode::TRUSSLINE));
         ImTerminateComboboxString(m_combo_items_water_mode);
     }
 

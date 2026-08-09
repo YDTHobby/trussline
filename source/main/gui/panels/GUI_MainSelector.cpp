@@ -31,10 +31,10 @@
 #include "GUI_LoadingWindow.h"
 #include "InputEngine.h"
 #include "Language.h"
+#include "MobileUi.h"
 #include "ScriptEngine.h"
 #include "Utils.h"
 
-#include <MyGUI.h>
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -120,7 +120,13 @@ void MainSelector::Draw()
 
     ImGuiWindowFlags win_flags = ImGuiWindowFlags_NoCollapse;
     ImGui::SetNextWindowPosCenter(ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2((ImGui::GetIO().DisplaySize.x / 1.4), (ImGui::GetIO().DisplaySize.y / 1.2)), ImGuiCond_FirstUseEver);
+    // The selector is the primary touch surface on Android - terrain, then
+    // vehicle. Give it the full display minus the safe inset rather than the
+    // desktop's inset-in-a-window proportions.
+    const ImVec2 selector_size = MobileUi::IsEnabled()
+        ? MobileUi::WindowSize(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y)
+        : ImVec2((ImGui::GetIO().DisplaySize.x / 1.4), (ImGui::GetIO().DisplaySize.y / 1.2));
+    ImGui::SetNextWindowSize(selector_size, ImGuiCond_FirstUseEver);
     bool keep_open = true;
     if (!ImGui::Begin(_LC("MainSelector", "Loader"), &keep_open, win_flags))
     {
@@ -470,14 +476,15 @@ void MainSelector::Draw()
             ImGui::SameLine();
         }
         ImGui::SameLine(ImGui::GetWindowWidth()-280);
-        if (ImGui::Button(_LC("MainSelector", "OK"), ImVec2(120.f, 0.0f)) ||
+        if (ImGui::Button(_LC("MainSelector", "OK"), ImVec2(120.f * MobileUi::GetScale(), MobileUi::ButtonHeight())) ||
             ImGui::IsKeyPressed(ImGui::GetKeyIndex(ImGuiKey_Enter)))
         {
             this->Apply();
         }
     }
     ImGui::SameLine(ImGui::GetWindowWidth()-150);
-    if (ImGui::Button(_LC("MainSelector", "Cancel"), ImVec2(120.f, 0.0f)) || ImGui::IsKeyPressed(ImGui::GetKeyIndex(ImGuiKey_Escape)))
+    if (ImGui::Button(_LC("MainSelector", "Cancel"), ImVec2(120.f * MobileUi::GetScale(), MobileUi::ButtonHeight())) ||
+        ImGui::IsKeyPressed(ImGui::GetKeyIndex(ImGuiKey_Escape)))
     {
         this->Cancel();
     }

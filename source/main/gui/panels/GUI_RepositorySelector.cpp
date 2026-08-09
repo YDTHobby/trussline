@@ -428,6 +428,52 @@ void DownloadResourceFile(RepoFileInstallRequest request)
 
             App::GetGameContext()->PushMessage(Message(MSG_NET_DOWNLOAD_REPOFILE_FAILURE, new RepoFileInstallRequest(request)));
         }
+        else
+        {
+            // HTTP 200 is not proof of a mod. The repository is hosted behind
+            // Anubis bot protection, which answers non-browser clients with a
+            // JavaScript proof-of-work challenge page - `<title>Making sure
+            // you're not a bot!</title>`, ~7 KB of text/html - and it does so
+            // with **status 200**. Verified against the live host 2026-08-05.
+            //
+            // Checking only the status code therefore writes that HTML into
+            // `<mod>.zip` and reports success, and the player gets a "downloaded"
+            // mod that is not an archive at all, failing later with an unrelated
+            // error. Check what actually arrived, and say so plainly.
+            const size_t received = static_cast<size_t>(datastream->size());
+            char magic[4] = {0, 0, 0, 0};
+            if (received >= sizeof(magic))
+            {
+                datastream->seek(0);
+                datastream->read(magic, sizeof(magic));
+            }
+            // Every ZIP begins "PK\x03\x04" (or PK\x05\x06 for an empty one).
+            const bool looks_like_zip = received >= 4 && magic[0] == 'P' && magic[1] == 'K'
+                && (magic[2] == 0x03 || magic[2] == 0x05 || magic[2] == 0x07);
+
+            if (!looks_like_zip)
+            {
+                Ogre::LogManager::getSingleton().stream()
+                    << "[RoR|Repository] Download of '" << request.rfir_filename
+                    << "' returned HTTP 200 but the payload is not an archive ("
+                    << received << " bytes, magic "
+                    << int(magic[0]) << "," << int(magic[1]) << "," << int(magic[2])
+                    << "). The repository host answers non-browser clients with a"
+                       " bot-protection challenge page at status 200.";
+
+                App::GetConsole()->putMessage(
+                    Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR,
+                    fmt::format("Could not download '{}': the repository returned a "
+                                "bot-protection page instead of the file. Download it in a "
+                                "web browser and place the .zip in your 'mods' folder.",
+                        request.rfir_filename));
+
+                App::GetGameContext()->PushMessage(
+                    Message(MSG_NET_DOWNLOAD_REPOFILE_FAILURE, new RepoFileInstallRequest(request)));
+                curl_easy_cleanup(curl);
+                return;
+            }
+        }
     }
     catch (Ogre::Exception& oex)
     {
@@ -447,7 +493,7 @@ RepositorySelector::RepositorySelector()
 {
     // No WorkQueue channel or request handler to register since OGRE 14 -
     // background work is submitted as a task per request instead.
-    m_fallback_thumbnail = FetchIcon("ror.png");
+    m_fallback_thumbnail = FetchIcon("information.png");
 }
 
 RepositorySelector::~RepositorySelector()
@@ -466,7 +512,7 @@ void RepositorySelector::Draw()
     Ogre::TexturePtr tex3 = FetchIcon("star.png");
     Ogre::TexturePtr tex4 = FetchIcon("arrow_left.png");
 
-    ImGui::Begin(_LC("RepositorySelector", "Rigs of Rods Repository"), &keep_open, window_flags);
+    ImGui::Begin("Trussline Content Repository", &keep_open, window_flags);
 
     if (m_resourceview_item_arraypos != RESOURCEITEMARRAYPOS_INVALID
         && ImGui::ImageButton(reinterpret_cast<ImTextureID>(tex4->getHandle()), ImVec2(16, 16)))

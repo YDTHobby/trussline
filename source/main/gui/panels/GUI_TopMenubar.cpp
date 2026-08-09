@@ -24,6 +24,7 @@
 /// @date   06/2017
 
 #include "GUI_TopMenubar.h"
+#include "GfxActor.h"
 
 #include "Application.h"
 #include "Actor.h"
@@ -38,6 +39,7 @@
 #include "GUI_MainSelector.h"
 #include "InputEngine.h"
 #include "Language.h"
+#include "MobileUi.h"
 #include "Network.h"
 #include "PlatformUtils.h"
 #include "Replay.h"
@@ -68,15 +70,10 @@ using namespace GUI;
 
 #if defined(USE_CURL)
 
-static size_t CurlWriteFunc(void *ptr, size_t size, size_t nmemb, std::string* data)
-{
-    data->append((char*)ptr, size * nmemb);
-    return size * nmemb;
-}
-
 void FetchAiPresetsThreadFunc()
 {
-    // If local file 'savegames/waypoints.json' exists, load it; otherwise download from GitHub.
+    // Trussline may load a user-provided local preset, but it must not silently
+    // fetch data maintained and branded by the upstream community project.
     // -----------------------------------------------------------------------------------------
 
     if (FileExists(PathCombine(App::sys_savegames_dir->getStr(), "waypoints.json")))
@@ -99,40 +96,9 @@ void FetchAiPresetsThreadFunc()
         return; // DONE
     }
 
-    std::string url = "https://raw.githubusercontent.com/RigsOfRods-Community/ai-waypoints/main/waypoints.json";
-    std::string response_payload;
-    long response_code = 0;
-
-    CURL *curl = curl_easy_init();
-    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
-#ifdef _WIN32
-    curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
-#endif // _WIN32
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, CurlWriteFunc);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response_payload);
-
-    CURLcode curl_result = curl_easy_perform(curl);
-    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
-
-    curl_easy_cleanup(curl);
-    curl = nullptr;
-
-    if (curl_result != CURLE_OK || response_code != 200)
-    {
-        Ogre::LogManager::getSingleton().stream()
-            << "[RoR|Repository] Failed to download AI presets;"
-            << " Error: '" << curl_easy_strerror(curl_result) << "'; HTTP status code: " << response_code;
-        Message m(MSG_NET_FETCH_AI_PRESETS_FAILURE);
-        m.description = "Failed to download AI presets.";
-        App::GetGameContext()->PushMessage(m);
-    }
-    else
-    {
-        Message m(MSG_NET_FETCH_AI_PRESETS_SUCCESS);
-        m.description = response_payload;
-        App::GetGameContext()->PushMessage(m);
-    }
+    Message m(MSG_NET_FETCH_AI_PRESETS_FAILURE);
+    m.description = "No local AI preset file was found.";
+    App::GetGameContext()->PushMessage(m);
 }
 
 #endif // defined(USE_CURL)
@@ -208,12 +174,87 @@ void TopMenubar::Draw(float dt)
         return;
     }
 
+    // --- Mobile: there is no menubar. --------------------------------------
+    //
+    // The pill was the classic bar restyled - the same seven buttons, the same
+    // dropdowns, just rounded. That made it a second top-level menu competing
+    // with `MobileMenu` for the same screen and the same z-order, which is the
+    // structural problem `MobileMenu` exists to remove. So the bar itself is
+    // gone on mobile: the hamburger opens `MobileMenu`, and the three surfaces
+    // `MobileMenu` cannot host yet - tuning, vehicle AI and the developer tools
+    // - open as standalone panels with their own close control.
+    //
+    // Note what this deliberately does *not* do: it does not move those three
+    // bodies. They are ~1370 lines living inside the dropdown switch below, and
+    // `place_dropdown` already ignores the bar's cursor positions on mobile and
+    // returns a fixed canvas rect. Only the chrome around them changes.
+    if (MobileUi::IsEnabled())
+    {
+        if (m_open_menu == TopMenu::TOPMENU_NONE)
+        {
+            // Design frame 1 puts this at x40; the reference device's camera
+            // cutout swallows the left ~92px in landscape, so 104 it is.
+            const ImVec2 ham_pos(MobileUi::Cx(104.f), MobileUi::Cx(52.f));
+            const ImVec2 ham_size(MobileUi::Cx(96.f), MobileUi::Cx(96.f));
+            ImGui::SetNextWindowPos(ham_pos);
+            ImGui::SetNextWindowSize(ham_size);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
+            ImGui::Begin("Menubar hamburger", nullptr,
+                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground);
+            const bool tapped = ImGui::InvisibleButton("##hamburger", ham_size);
+            const bool held = ImGui::IsItemActive();
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 ham_max(ham_pos.x + ham_size.x, ham_pos.y + ham_size.y);
+            MobileUi::Surface(dl, ham_pos, ham_max, MobileUi::Cx(28.f),
+                    held ? MobileUi::Col::ACCENT : MobileUi::Col::SURFACE_CONTROL, held);
+            for (int i = 0; i < 3; ++i)
+            {
+                const float y = ham_pos.y + MobileUi::Cx(30.f + 16.f * i);
+                dl->AddRectFilled(ImVec2(ham_pos.x + MobileUi::Cx(28.f), y),
+                        ImVec2(ham_max.x - MobileUi::Cx(28.f), y + MobileUi::Cx(4.f)),
+                        MobileUi::Col::TEXT_HI, MobileUi::Cx(2.f));
+            }
+            ImGui::End();
+            ImGui::PopStyleVar();
+            if (tapped)
+            {
+                // The hamburger opens the one system surface, not a pill that
+                // then has to arbitrate with everything else on screen.
+                App::GetGuiManager()->MobileMenu.Open(GUI::MobileMenu::SEC_SESSION);
+                if (App::mp_state->getEnum<MpState>() != MpState::CONNECTED)
+                {
+                    App::GetGameContext()->PushMessage(Message(MSG_SIM_PAUSE_REQUESTED));
+                }
+            }
+            this->DrawSpecialStateBox(MobileUi::Cx(160.f));
+            return;
+        }
+
+        // A legacy panel is open. The bar used to carry the close control; with
+        // it gone the panel needs its own, or the only way out is the back key.
+        this->DrawMobileLegacyClose();
+    }
+
     ImGui::PushStyleColor(ImGuiCol_WindowBg, theme.semitransparent_window_bg);
     ImGui::PushStyleColor(ImGuiCol_Button,   ImVec4(0,0,0,0)); // Fully transparent
 
     // The panel
     int flags = ImGuiWindowFlags_NoCollapse  | ImGuiWindowFlags_NoResize    | ImGuiWindowFlags_NoMove
               | ImGuiWindowFlags_NoTitleBar  | ImGuiWindowFlags_AlwaysAutoResize;
+
+    // Declared out here because the dropdown switch below reads them for desktop
+    // placement, and on mobile the bar that assigns them never runs.
+    ImVec2 window_pos(0.f, 0.f);
+    ImVec2 sim_cursor(0.f, 0.f);
+    ImVec2 tuning_cursor(0.f, 0.f);
+    ImVec2 ai_cursor(0.f, 0.f);
+    ImVec2 actors_cursor(0.f, 0.f);
+    ImVec2 savegames_cursor(0.f, 0.f);
+    ImVec2 settings_cursor(0.f, 0.f);
+    ImVec2 tools_cursor(0.f, 0.f);
+
+    if (!MobileUi::IsEnabled())
+    {
     ImGui::SetNextWindowContentSize(ImVec2(menubar_content_width, 0.f));
     ImGui::SetNextWindowPos(window_target_pos);
     ImGui::Begin("Top menubar", nullptr, flags);
@@ -224,35 +265,30 @@ void TopMenubar::Draw(float dt)
     }
 
     // The 'simulation' button
-    ImVec2 window_pos = ImGui::GetWindowPos();
-    ImVec2 sim_cursor = ImGui::GetCursorPos();
-    ImGui::Button(sim_title.c_str());
-    if ((m_open_menu != TopMenu::TOPMENU_SIM) && ImGui::IsItemHovered())
+    window_pos = ImGui::GetWindowPos();
+    sim_cursor = ImGui::GetCursorPos();
+    if (this->DrawMenuButton(TopMenu::TOPMENU_SIM, sim_title.c_str()))
     {
         m_open_menu = TopMenu::TOPMENU_SIM;
     }
 
     // The 'Tuning' button - only shown if enabled
-    ImVec2 tuning_cursor = ImVec2(0, 0);
     if (this->IsMenuEnabled(TopMenu::TOPMENU_TUNING))
     {
         ImGui::SameLine(); 
         tuning_cursor = ImGui::GetCursorPos();
-        ImGui::Button(tuning_title.c_str());
-        if ((m_open_menu != TopMenu::TOPMENU_TUNING) && ImGui::IsItemHovered())
+        if (this->DrawMenuButton(TopMenu::TOPMENU_TUNING, tuning_title.c_str()))
         {
             m_open_menu = TopMenu::TOPMENU_TUNING;
         }
     } 
 
     // The 'AI' button - only shown in singleplayer
-    ImVec2 ai_cursor = ImVec2(0, 0);
     if (this->IsMenuEnabled(TopMenu::TOPMENU_AI))
     {
         ImGui::SameLine();
         ai_cursor = ImGui::GetCursorPos();
-        ImGui::Button(ai_title.c_str());
-        if ((m_open_menu != TopMenu::TOPMENU_AI) && ImGui::IsItemHovered())
+        if (this->DrawMenuButton(TopMenu::TOPMENU_AI, ai_title.c_str()))
         {
             m_open_menu = TopMenu::TOPMENU_AI;
         }
@@ -261,9 +297,8 @@ void TopMenubar::Draw(float dt)
     ImGui::SameLine();
 
     // The 'vehicles' button
-    ImVec2 actors_cursor = ImGui::GetCursorPos();
-    ImGui::Button(actors_title.c_str());
-    if ((m_open_menu != TopMenu::TOPMENU_ACTORS) && ImGui::IsItemHovered())
+    actors_cursor = ImGui::GetCursorPos();
+    if (this->DrawMenuButton(TopMenu::TOPMENU_ACTORS, actors_title.c_str()))
     {
         m_open_menu = TopMenu::TOPMENU_ACTORS;
     }
@@ -271,9 +306,8 @@ void TopMenubar::Draw(float dt)
     ImGui::SameLine();
 
     // The 'savegames' button
-    ImVec2 savegames_cursor = ImGui::GetCursorPos();
-    ImGui::Button(savegames_title.c_str());
-    if ((m_open_menu != TopMenu::TOPMENU_SAVEGAMES) && ImGui::IsItemHovered())
+    savegames_cursor = ImGui::GetCursorPos();
+    if (this->DrawMenuButton(TopMenu::TOPMENU_SAVEGAMES, savegames_title.c_str()))
     {
         m_open_menu = TopMenu::TOPMENU_SAVEGAMES;
         m_quicksave_name = App::GetGameContext()->GetQuicksaveFilename();
@@ -289,23 +323,19 @@ void TopMenubar::Draw(float dt)
     ImGui::SameLine();
 
     // The 'settings' button
-    ImVec2 settings_cursor = ImGui::GetCursorPos();
-    ImGui::Button(settings_title.c_str());
-    if ((m_open_menu != TopMenu::TOPMENU_SETTINGS) && ImGui::IsItemHovered())
+    settings_cursor = ImGui::GetCursorPos();
+    if (this->DrawMenuButton(TopMenu::TOPMENU_SETTINGS, settings_title.c_str()))
     {
         m_open_menu = TopMenu::TOPMENU_SETTINGS;
-#ifdef USE_CAELUM
-        if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::CAELUM)
+        if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::TRUSSLINE)
             m_daytime = App::GetGameContext()->GetTerrain()->getSkyManager()->GetTime();
-#endif // USE_CAELUM
     }
 
     ImGui::SameLine();
 
     // The 'tools' button
-    ImVec2 tools_cursor = ImGui::GetCursorPos();
-    ImGui::Button(tools_title.c_str());
-    if ((m_open_menu != TopMenu::TOPMENU_TOOLS) && ImGui::IsItemHovered())
+    tools_cursor = ImGui::GetCursorPos();
+    if (this->DrawMenuButton(TopMenu::TOPMENU_TOOLS, tools_title.c_str()))
     {
         m_open_menu = TopMenu::TOPMENU_TOOLS;
     }
@@ -315,6 +345,18 @@ void TopMenubar::Draw(float dt)
     ImGui::End();
 
     this->DrawSpecialStateBox(window_target_pos.y + topmenu_final_size.y + 10.f);
+    } // !MobileUi::IsEnabled() - the bar itself is desktop-only now.
+
+    // Design frame 3: dropdowns sit at (52 + 26*index, 152) at a fixed 460
+    // width, indexed in bar order, instead of hanging under their buttons.
+    auto place_dropdown = [](int design_index, ImVec2 desktop_pos) -> ImVec2 {
+        if (!MobileUi::IsEnabled())
+            return desktop_pos;
+        ImGui::SetNextWindowSizeConstraints(
+                ImVec2(MobileUi::Cx(460.f), 0.f),
+                ImVec2(MobileUi::Cx(460.f), MobileUi::Cx(540.f)));
+        return ImVec2(MobileUi::Cx(116.f + 26.f * design_index), MobileUi::Cx(152.f));
+    };
 
     ImVec2 menu_pos;
     ActorPtr current_actor = App::GetGameContext()->GetPlayerActor();
@@ -323,7 +365,7 @@ void TopMenubar::Draw(float dt)
     case TopMenu::TOPMENU_SIM:
         menu_pos.y = window_pos.y + sim_cursor.y + MENU_Y_OFFSET;
         menu_pos.x = sim_cursor.x + window_pos.x - ImGui::GetStyle().WindowPadding.x;
-        ImGui::SetNextWindowPos(menu_pos);
+        ImGui::SetNextWindowPos(place_dropdown(0, menu_pos));
         if (ImGui::Begin(_LC("TopMenubar", "Sim menu"), nullptr, static_cast<ImGuiWindowFlags_>(flags)))
         {
             // TODO: Display hotkeys on the right side of the menu (with different text color)
@@ -475,7 +517,7 @@ void TopMenubar::Draw(float dt)
     case TopMenu::TOPMENU_ACTORS:
         menu_pos.y = window_pos.y + actors_cursor.y + MENU_Y_OFFSET;
         menu_pos.x = actors_cursor.x + window_pos.x - ImGui::GetStyle().WindowPadding.x;
-        ImGui::SetNextWindowPos(menu_pos);
+        ImGui::SetNextWindowPos(place_dropdown(3, menu_pos));
         if (ImGui::Begin(_LC("TopMenubar", "Actors menu"), nullptr, static_cast<ImGuiWindowFlags_>(flags)))
         {
             if (App::mp_state->getEnum<MpState>() != MpState::CONNECTED)
@@ -506,7 +548,7 @@ void TopMenubar::Draw(float dt)
     case TopMenu::TOPMENU_SAVEGAMES:
         menu_pos.y = window_pos.y + savegames_cursor.y + MENU_Y_OFFSET;
         menu_pos.x = savegames_cursor.x + window_pos.x - ImGui::GetStyle().WindowPadding.x;
-        ImGui::SetNextWindowPos(menu_pos);
+        ImGui::SetNextWindowPos(place_dropdown(4, menu_pos));
         if (ImGui::Begin(_LC("TopMenubar", "Savegames"), nullptr, static_cast<ImGuiWindowFlags_>(flags)))
         {
             if (ImGui::Button(_LC("TopMenubar", "Quicksave")))
@@ -574,7 +616,7 @@ void TopMenubar::Draw(float dt)
     case TopMenu::TOPMENU_SETTINGS:
         menu_pos.y = window_pos.y + settings_cursor.y + MENU_Y_OFFSET;
         menu_pos.x = settings_cursor.x + window_pos.x - ImGui::GetStyle().WindowPadding.x;
-        ImGui::SetNextWindowPos(menu_pos);
+        ImGui::SetNextWindowPos(place_dropdown(5, menu_pos));
         if (ImGui::Begin(_LC("TopMenubar", "Settings menu"), nullptr, static_cast<ImGuiWindowFlags_>(flags)))
         {
             // AUDIO SETTINGS
@@ -641,8 +683,7 @@ void TopMenubar::Draw(float dt)
             }
 
             // SKY SETTINGS
-#ifdef USE_CAELUM
-            if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::CAELUM)
+            if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::TRUSSLINE)
             {
                 ImGui::Separator();
                 ImGui::TextColored(GRAY_HINT_TEXT, "%s", _LC("TopMenubar", "Time of day:"));
@@ -658,12 +699,11 @@ void TopMenubar::Draw(float dt)
                     DrawGIntSlider(App::gfx_sky_time_speed, _LC("TopMenubar", "Speed"), 10, 2000);
                 }
             }       
-#endif // USE_CAELUM
 
             // WATER SETTINGS
             if (RoR::App::gfx_water_waves->getBool() && App::mp_state->getEnum<MpState>() != MpState::CONNECTED && App::GetGameContext()->GetTerrain()->getWater())
             {
-                if (App::gfx_water_mode->getEnum<GfxWaterMode>() != GfxWaterMode::HYDRAX && App::gfx_water_mode->getEnum<GfxWaterMode>() != GfxWaterMode::NONE)
+                if (App::gfx_water_mode->getEnum<GfxWaterMode>() != GfxWaterMode::NONE)
                 {
                     ImGui::PushID("waves");
                     ImGui::TextColored(GRAY_HINT_TEXT, "%s", _LC("TopMenubar", "Waves Height:"));
@@ -703,10 +743,16 @@ void TopMenubar::Draw(float dt)
     case TopMenu::TOPMENU_TOOLS:
         menu_pos.y = window_pos.y + tools_cursor.y + MENU_Y_OFFSET;
         menu_pos.x = tools_cursor.x + window_pos.x - ImGui::GetStyle().WindowPadding.x;
-        ImGui::SetNextWindowPos(menu_pos);
+        ImGui::SetNextWindowPos(place_dropdown(6, menu_pos));
         if (ImGui::Begin(_LC("TopMenubar", "Tools menu"), nullptr, static_cast<ImGuiWindowFlags_>(flags)))
         {
-            if (ImGui::Button(_LC("TopMenubar", "Friction settings")))
+            // The developer diagnostics below assume a pixel-precise mouse, a
+            // keyboard and a desktop-sized canvas. Rather than ship them
+            // half-usable on a phone they are hidden there; desktop is unchanged.
+            // See MOBILE-UI-AUDIT.md - the RETIRE rows.
+            const bool show_dev_tools = !MobileUi::HidesDeveloperTools();
+
+            if (show_dev_tools && ImGui::Button(_LC("TopMenubar", "Friction settings")))
             {
                 App::GetGuiManager()->FrictionSettings.SetVisible(true);
                 m_open_menu = TopMenu::TOPMENU_NONE;
@@ -718,19 +764,19 @@ void TopMenubar::Draw(float dt)
                 m_open_menu = TopMenu::TOPMENU_NONE;
             }
 
-            if (ImGui::Button(_LC("TopMenubar", "Texture tool")))
+            if (show_dev_tools && ImGui::Button(_LC("TopMenubar", "Texture tool")))
             {
                 App::GetGuiManager()->TextureToolWindow.SetVisible(true);
                 m_open_menu = TopMenu::TOPMENU_NONE;
             }
 
-            if (ImGui::Button(_LC("TopMenubar", "Collisions debug")))
+            if (show_dev_tools && ImGui::Button(_LC("TopMenubar", "Collisions debug")))
             {
                 App::GetGuiManager()->CollisionsDebug.SetVisible(true);
                 m_open_menu = TopMenu::TOPMENU_NONE;
             }
 
-            if (current_actor != nullptr)
+            if (show_dev_tools && current_actor != nullptr)
             {
                 if (ImGui::Button(_LC("TopMenubar", "Node / Beam utility")))
                 {
@@ -844,7 +890,7 @@ void TopMenubar::Draw(float dt)
     case TopMenu::TOPMENU_AI:
         menu_pos.y = window_pos.y + ai_cursor.y + MENU_Y_OFFSET;
         menu_pos.x = ai_cursor.x + window_pos.x - ImGui::GetStyle().WindowPadding.x;
-        ImGui::SetNextWindowPos(menu_pos);
+        ImGui::SetNextWindowPos(place_dropdown(2, menu_pos));
         if (ImGui::Begin(_LC("TopMenubar", "AI menu"), nullptr, static_cast<ImGuiWindowFlags_>(flags)))
         {
             if (ImGui::IsWindowHovered())
@@ -1453,7 +1499,7 @@ void TopMenubar::Draw(float dt)
     case TopMenu::TOPMENU_TUNING:
         menu_pos.y = window_pos.y + tuning_cursor.y + MENU_Y_OFFSET;
         menu_pos.x = tuning_cursor.x + window_pos.x - ImGui::GetStyle().WindowPadding.x;
-        ImGui::SetNextWindowPos(menu_pos);
+        ImGui::SetNextWindowPos(place_dropdown(1, menu_pos));
         if (ImGui::Begin(_LC("TopMenubar", "Tuning menu"), nullptr, static_cast<ImGuiWindowFlags_>(flags)))
         {
             this->RefreshTuningMenu(); // make sure our local context is valid
@@ -2070,6 +2116,76 @@ void TopMenubar::Draw(float dt)
     ImGui::PopStyleColor(2); // WindowBg, Button
 }
 
+void TopMenubar::DrawMobileLegacyClose()
+{
+    // Sits above the dropdown's fixed rect (canvas 116..576 x 152..692), tucked
+    // against the right edge of the widest one so it never overlaps their
+    // content. The bar used to own this; nothing else does now.
+    const ImVec2 pos(MobileUi::Cx(480.f), MobileUi::Cx(56.f));
+    const ImVec2 size(MobileUi::Cx(96.f), MobileUi::Cx(80.f));
+    ImGui::SetNextWindowPos(pos);
+    ImGui::SetNextWindowSize(size);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
+    ImGui::Begin("Legacy menu close", nullptr,
+            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground);
+    const bool tapped = ImGui::InvisibleButton("##legacyclose", size);
+    const bool held = ImGui::IsItemActive();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 mx(pos.x + size.x, pos.y + size.y);
+    MobileUi::Surface(dl, pos, mx, MobileUi::Cx(24.f),
+            held ? MobileUi::Col::ACCENT : MobileUi::Col::SURFACE_CONTROL, held);
+    const ImVec2 c((pos.x + mx.x) * 0.5f, (pos.y + mx.y) * 0.5f);
+    const float a = MobileUi::Cx(18.f);
+    const float t = MobileUi::Cx(4.f);
+    dl->AddLine(ImVec2(c.x - a, c.y - a), ImVec2(c.x + a, c.y + a), MobileUi::Col::TEXT_HI, t);
+    dl->AddLine(ImVec2(c.x - a, c.y + a), ImVec2(c.x + a, c.y - a), MobileUi::Col::TEXT_HI, t);
+    ImGui::End();
+    ImGui::PopStyleVar();
+
+    if (tapped)
+    {
+        m_open_menu = TopMenu::TOPMENU_NONE;
+    }
+
+    this->DrawSpecialStateBox(MobileUi::Cx(160.f));
+}
+
+bool TopMenubar::DrawMenuButton(TopMenu menu, const char* title)
+{
+    // Design frame 3: the open menu's item renders as an accent pill.
+    const bool accent = MobileUi::IsEnabled() && (m_open_menu == menu);
+    if (accent)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::ColorConvertU32ToFloat4(MobileUi::Col::ACCENT));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, 1.f, 1.f, 1.f));
+    }
+    else if (MobileUi::IsEnabled())
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(MobileUi::Col::TEXT_MID));
+    }
+    const bool pressed = ImGui::Button(title);
+    if (accent)
+        ImGui::PopStyleColor(2);
+    else if (MobileUi::IsEnabled())
+        ImGui::PopStyleColor(1);
+
+    if (!MobileUi::WantsTapToToggleMenus())
+    {
+        return (m_open_menu != menu) && ImGui::IsItemHovered();
+    }
+
+    if (!pressed)
+    {
+        return false;
+    }
+    if (m_open_menu == menu)
+    {
+        m_open_menu = TopMenu::TOPMENU_NONE; // Tapping the open menu closes it.
+        return false;
+    }
+    return true;
+}
+
 bool TopMenubar::ShouldDisplay(ImVec2 window_pos)
 {
     if (!App::GetGuiManager()->AreStaticMenusAllowed())
@@ -2080,6 +2196,44 @@ bool TopMenubar::ShouldDisplay(ImVec2 window_pos)
     if (ImGui::IsMouseDown(1))
     {
         return false;
+    }
+
+    if (MobileUi::IsEnabled())
+    {
+        // The pause menu and the bar both hug the top edge; showing both reads
+        // as clutter, and everything the bar offers is reachable after resume.
+        if (App::GetGuiManager()->GameMainMenu.IsVisible())
+        {
+            return false;
+        }
+
+        // Upstream reveals the menubar only while the pointer rests in the top
+        // strip and closes menus when it leaves their hoverbox. Touch has no
+        // resting pointer, so on a phone that logic hides the only in-sim
+        // gateway to savegames, settings and tools. Keep the bar visible and
+        // close menus on an explicit tap outside instead.
+        if (ai_menu)
+        {
+            m_open_menu = TopMenu::TOPMENU_AI;
+            return true;
+        }
+
+        if (m_open_menu != TopMenu::TOPMENU_NONE && ImGui::IsMouseClicked(0))
+        {
+            const ImVec2 tap = ImGui::GetIO().MousePos;
+            const bool in_menu =
+                (tap.x >= m_open_menu_hoverbox_min.x) && (tap.x <= m_open_menu_hoverbox_max.x) &&
+                (tap.y >= m_open_menu_hoverbox_min.y) && (tap.y <= m_open_menu_hoverbox_max.y);
+            // The expanded pill spans 104,52 to 1372,140 in canvas space.
+            const bool in_menubar =
+                (tap.x >= MobileUi::Cx(104.f)) && (tap.x <= MobileUi::Cx(1372.f)) &&
+                (tap.y >= MobileUi::Cx(52.f)) && (tap.y <= MobileUi::Cx(140.f));
+            if (!in_menu && !in_menubar)
+            {
+                m_open_menu = TopMenu::TOPMENU_NONE;
+            }
+        }
+        return true;
     }
 
     if (ai_menu)

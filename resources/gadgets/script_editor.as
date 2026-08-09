@@ -578,7 +578,7 @@ class ScriptEditorWindow
                 imgui_utils::ImHyperlink('https://www.angelcode.com/angelscript/sdk/docs/manual/doc_script.html', "The script language");
 
                 ImGui::Separator();
-                ImGui::TextDisabled("Rigs of Rods:");
+                ImGui::TextDisabled("Upstream API documentation:");
                 imgui_utils::ImHyperlink('https://developer.rigsofrods.org/d2/d42/group___script_side_a_p_is.html', "Script-side APIs");
 
                 ImGui::EndMenu();

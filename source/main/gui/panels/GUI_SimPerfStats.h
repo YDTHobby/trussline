@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <string>
 
 namespace RoR {
@@ -29,13 +31,18 @@ namespace GUI {
 class SimPerfStats
 {
 public:
-    void SetVisible(bool vis) { m_is_visible = vis; }
+    void SetVisible(bool vis);
     bool IsVisible() const { return m_is_visible; }
 
     void Draw();
 
 private:
+    static const size_t FRAME_TIME_SAMPLE_COUNT = 240u;
+
     bool         m_is_visible = false;
+    std::array<float, FRAME_TIME_SAMPLE_COUNT> m_frame_times_ms = {};
+    size_t       m_frame_time_count = 0u;
+    size_t       m_frame_time_next = 0u;
     std::string Convert(const float f); // converts const float to std::string with precision
 };
 

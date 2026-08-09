@@ -25,13 +25,31 @@
 #include "AppContext.h"
 #include "GUIManager.h"
 #include "Language.h"
+#include <algorithm>
 #include <iomanip>
+#include <vector>
 
 #include <imgui.h>
 #include <Ogre.h>
 
 using namespace RoR;
 using namespace GUI;
+
+namespace {
+const float TARGET_FRAME_TIME_MS = 33.333333f;
+const float FRAME_GRAPH_MAX_MS = TARGET_FRAME_TIME_MS * 2.0f;
+}
+
+void SimPerfStats::SetVisible(bool vis)
+{
+    if (vis && !m_is_visible)
+    {
+        m_frame_times_ms.fill(0.0f);
+        m_frame_time_count = 0u;
+        m_frame_time_next = 0u;
+    }
+    m_is_visible = vis;
+}
 
 void SimPerfStats::Draw()
 {
@@ -45,6 +63,11 @@ void SimPerfStats::Draw()
     ImGui::Begin("FPS", &m_is_visible, flags);
 
     const Ogre::RenderTarget::FrameStats& stats = App::GetAppContext()->GetRenderWindow()->getStatistics();
+
+    const float frame_time_ms = ImGui::GetIO().DeltaTime * 1000.0f;
+    m_frame_times_ms[m_frame_time_next] = frame_time_ms;
+    m_frame_time_next = (m_frame_time_next + 1u) % FRAME_TIME_SAMPLE_COUNT;
+    m_frame_time_count = std::min(m_frame_time_count + 1u, FRAME_TIME_SAMPLE_COUNT);
 
     std::string title = fmt::format("FPS: {:5.1f}, Batch: {:5}, Tri: {:6}", stats.lastFPS, stats.batchCount, stats.triangleCount);
     ImGui::SetCursorPosX((ImGui::GetWindowSize().x - ImGui::CalcTextSize(title.c_str()).x) * 0.5f);
@@ -78,6 +101,46 @@ void SimPerfStats::Draw()
     ImGui::PlotHistogram("", &stats.worstFPS, 1, 0, this->Convert(stats.worstFPS).c_str(), 0.f, stats.bestFPS, histogram_size);
     ImGui::SameLine();
     ImGui::PlotHistogram("", &stats.bestFPS, 1, 0, this->Convert(stats.bestFPS).c_str(), 0.f, stats.bestFPS, histogram_size);
+
+    std::vector<float> ordered_frame_times;
+    ordered_frame_times.reserve(m_frame_time_count);
+    float frame_time_sum = 0.0f;
+    float frame_time_max = 0.0f;
+    size_t frames_over_budget = 0u;
+    for (size_t i = 0u; i < m_frame_time_count; ++i)
+    {
+        const float sample = m_frame_times_ms[i];
+        ordered_frame_times.push_back(sample);
+        frame_time_sum += sample;
+        frame_time_max = std::max(frame_time_max, sample);
+        frames_over_budget += sample > TARGET_FRAME_TIME_MS ? 1u : 0u;
+    }
+    std::sort(ordered_frame_times.begin(), ordered_frame_times.end());
+    const float frame_time_average = m_frame_time_count > 0u ?
+        frame_time_sum / static_cast<float>(m_frame_time_count) : 0.0f;
+    const size_t p95_index = m_frame_time_count > 0u ?
+        static_cast<size_t>((m_frame_time_count - 1u) * 0.95f) : 0u;
+    const float frame_time_p95 = m_frame_time_count > 0u ? ordered_frame_times[p95_index] : 0.0f;
+    const float over_budget_percent = m_frame_time_count > 0u ?
+        100.0f * static_cast<float>(frames_over_budget) / static_cast<float>(m_frame_time_count) : 0.0f;
+
+    ImGui::Separator();
+    ImGui::Text("Frame time: %5.2f ms  avg %5.2f  p95 %5.2f  max %5.2f",
+        frame_time_ms, frame_time_average, frame_time_p95, frame_time_max);
+    ImGui::Text("30 fps budget: %.2f ms  over budget: %.1f%% (%zu/%zu)",
+        TARGET_FRAME_TIME_MS, over_budget_percent, frames_over_budget, m_frame_time_count);
+    const int plot_offset = m_frame_time_count == FRAME_TIME_SAMPLE_COUNT ?
+        static_cast<int>(m_frame_time_next) : 0;
+    ImGui::PlotLines("##FrameTimeHistory", m_frame_times_ms.data(),
+        static_cast<int>(m_frame_time_count), plot_offset, nullptr, 0.0f,
+        FRAME_GRAPH_MAX_MS, ImVec2(360.0f, 80.0f));
+    const ImVec2 graph_min = ImGui::GetItemRectMin();
+    const ImVec2 graph_max = ImGui::GetItemRectMax();
+    const float target_y = graph_max.y -
+        (TARGET_FRAME_TIME_MS / FRAME_GRAPH_MAX_MS) * (graph_max.y - graph_min.y);
+    ImGui::GetWindowDrawList()->AddLine(
+        ImVec2(graph_min.x, target_y), ImVec2(graph_max.x, target_y),
+        IM_COL32(255, 190, 64, 220), 1.0f);
 
     ImGui::End();
     ImGui::PopStyleColor(1); // WindowBg

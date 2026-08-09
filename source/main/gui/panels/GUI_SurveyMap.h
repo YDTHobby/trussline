@@ -44,6 +44,7 @@ namespace GUI {
 ///  * dynamic texture, used in SMALL map when zoomed-in
 /// Settings:
 ///  * gfx_surveymap_icons - Disables icons, toggle with input `EV_SURVEY_MAP_TOGGLE_ICONS`
+///  * gfx_surveymap_resolution - Static terrain texture edge length (256..4096)
 ///  * gfx_declutter_map - Hides icon captions (terrain object names+types, telepoint names, MP usernames)
 class SurveyMap
 {

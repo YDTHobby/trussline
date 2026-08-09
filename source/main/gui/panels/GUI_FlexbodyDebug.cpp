@@ -21,6 +21,7 @@
 
 
 #include "GUI_FlexbodyDebug.h"
+#include "GfxActor.h"
 
 #include "Actor.h"
 #include "Application.h"

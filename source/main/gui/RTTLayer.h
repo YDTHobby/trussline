@@ -2,13 +2,19 @@
 
 #pragma once
 
-#include "MyGUI_Prerequest.h"
-#include "MyGUI_Types.h"
-#include "MyGUI_OverlappedLayer.h"
+#include <string>
+#include <vector>
+
+#ifdef USE_MYGUI
+#    include "MyGUI_Prerequest.h"
+#    include "MyGUI_Types.h"
+#    include "MyGUI_OverlappedLayer.h"
+#endif
 
 namespace RoR {
 
 /// RTT texture 'slot' within MyGUI system; we can only create them, not destroy, so we reuse.
+#ifdef USE_MYGUI
 class RTTLayer : public MyGUI::OverlappedLayer
 {
     MYGUI_RTTI_DERIVED( RTTLayer )
@@ -34,6 +40,15 @@ private:
     std::string mTextureName;
     bool mOutOfDate;
 };
+#else
+class RTTLayer
+{
+public:
+    const std::string& getTextureName() const { return m_texture_name; }
+private:
+    std::string m_texture_name;
+};
+#endif
 
 /// Global object, see `RoR::GUIManager::GetRttLayerManager()`
 class RTTLayerManager

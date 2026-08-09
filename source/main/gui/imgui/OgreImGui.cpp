@@ -28,6 +28,7 @@
 #include "Actor.h"
 #include "AppContext.h"
 #include "ContentManager.h"
+#include "MobileUi.h"
 #include "OgreImGuiOverlay.h"
 
 #include <imgui.h>
@@ -40,6 +41,10 @@ void OgreImGui::Init()
     m_imgui_overlay = std::unique_ptr<Ogre::ImGuiOverlay>(new Ogre::ImGuiOverlay());
 
     ImGuiIO& io = ImGui::GetIO();
+
+#ifdef __ANDROID__
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+#endif
 
     // Disable 'imgui.ini' - we don't need to persist window positions.
     io.IniFilename = nullptr;
@@ -76,9 +81,21 @@ void OgreImGui::Init()
     io.KeyMap[ImGuiKey_KeyPad9] = OIS::KC_NUMPAD9;
     io.KeyMap[ImGuiKey_Slash] = OIS::KC_SLASH;
 
-    // Load font
-    m_imgui_overlay->addFont("rigsofrods/fonts/Roboto-Medium",
-        ContentManager::ResourcePack::FONTS.resource_group_name);
+    // Load font.
+    //
+    // Skipped on mobile, and that is load-bearing rather than an optimisation.
+    // `ImGUIRenderable::createFontTexture` only builds the mobile atlas when
+    // `io.Fonts` is *empty* - and this call had already filled it, so the mobile
+    // atlas was never built at all. Every `MobileUi::Font*()` returned nullptr,
+    // `ResolveFont` fell back to `ImGui::GetFont()`, and the whole design type
+    // scale - six faces at six sizes - was in fact this one face rescaled to
+    // every size on the fly. That is the real cause of "the text is soft"; the
+    // per-face size mismatches are a rounding error next to it.
+    if (!RoR::MobileUi::IsEnabled())
+    {
+        m_imgui_overlay->addFont("rigsofrods/fonts/Roboto-Medium",
+            ContentManager::ResourcePack::FONTS.resource_group_name);
+    }
 
     // Start rendering
     m_imgui_overlay->setZOrder(300);

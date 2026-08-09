@@ -65,6 +65,11 @@ public:
     void Draw(float dt);
     bool ShouldDisplay(ImVec2 window_pos);
 
+    /// Draws one menubar button and reports whether its menu should open now.
+    /// Desktop keeps upstream's open-on-hover; the phone layout toggles on tap,
+    /// because touch has no hover state (MOBILE-UI-AUDIT.md defect X-4).
+    bool DrawMenuButton(TopMenu menu, const char* title);
+
     bool IsVisible() { return m_open_menu != TopMenu::TOPMENU_NONE; };
 
     // Vehicle AI
@@ -122,10 +127,23 @@ public:
     CacheEntryPtr tuning_hovered_addonpart;
     void RefreshTuningMenu();
 
-private:
+public:
+    /// Public so the phone menu can hide the legacy rows the bar would have
+    /// hidden - tuning and vehicle AI are single-player only.
     bool IsMenuEnabled(TopMenu which);
 
+private:
+
+    /// Public so the phone menu can host the same actor list in its Vehicles
+    /// section - the mobile menubar no longer opens dropdowns of its own.
+    /// @note Mirrored for the phone layout; see GUI_MobileMenu.cpp.
+public:
     void DrawActorListSinglePlayer();
+    /// Savegame slot names, indexed 1..5; empty means the slot is unused.
+    const std::string& GetSavegameName(int slot) const { return m_savegame_names[slot]; }
+    const std::string& GetQuicksaveName() const { return m_quicksave_name; }
+    bool  HasQuickload() const { return m_quickload; }
+private:
     void DrawMpUserToActorList(RoRnet::UserInfo &user); // Multiplayer
     void DrawSpecialStateBox(float top_offset);
 
@@ -134,9 +152,27 @@ private:
     void DrawTuningProtectedChkRightAligned(const int subject_id, bool is_protected, ModifyProjectRequestType request_type_set,  ModifyProjectRequestType request_type_reset, const std::string& subject = "");
     void DrawTuningForceRemoveControls(const int subject_id, const std::string& name, const bool is_unwanted, const bool is_force_removed, ModifyProjectRequestType request_type_set,  ModifyProjectRequestType request_type_reset);
 
+    /// Phone only: the close chip that replaces the retired pill's X.
+    void DrawMobileLegacyClose();
+
     ImVec2  m_open_menu_hoverbox_min;
     ImVec2  m_open_menu_hoverbox_max;
     TopMenu m_open_menu = TopMenu::TOPMENU_NONE;
+
+public:
+    /// Open one of the legacy dropdowns directly.
+    ///
+    /// On mobile there is no bar to click, and `MobileMenu` cannot host tuning,
+    /// vehicle AI or the developer tools yet - each is a several-hundred-line
+    /// body inside `Draw`'s dropdown switch. This hands them out as standalone
+    /// panels instead of silently losing them. `IsVisible()` then reports true,
+    /// which is what keeps `MobileMenu` and the touch HUD out of the way.
+    void OpenLegacyMenu(TopMenu menu) { m_open_menu = menu; }
+
+    /// Close whatever legacy dropdown is open. Safe when none is.
+    void CloseLegacyMenu() { m_open_menu = TopMenu::TOPMENU_NONE; }
+
+private:
 
     ImVec2  m_state_box_hoverbox_min;
     ImVec2  m_state_box_hoverbox_max;

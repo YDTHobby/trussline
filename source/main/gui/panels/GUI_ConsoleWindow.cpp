@@ -27,6 +27,7 @@
 #include "GUI_AngelScriptExamples.h"
 
 #include "Language.h"
+#include "MobileUi.h"
 
 using namespace RoR;
 using namespace GUI;
@@ -41,7 +42,10 @@ void ConsoleWindow::Draw()
 {
     ImGuiWindowFlags win_flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_MenuBar;
     ImGui::SetNextWindowPosCenter(ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2((ImGui::GetIO().DisplaySize.x / 1.6), (ImGui::GetIO().DisplaySize.y / 1.3)), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(MobileUi::IsEnabled()
+        ? MobileUi::WindowSize(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y)
+        : ImVec2((ImGui::GetIO().DisplaySize.x / 1.6), (ImGui::GetIO().DisplaySize.y / 1.3)),
+        ImGuiCond_FirstUseEver);
     bool keep_open = true;
     ImGui::Begin("Console", &keep_open, win_flags);
 
@@ -54,11 +58,12 @@ void ConsoleWindow::Draw()
         }
         if (ImGui::BeginMenu(_LC("Console", "Commands")))
         {
-            ImGui::Dummy(ImVec2(700.f, 1.f)); // Manually resize width (DearIMGUI bug workaround)
+            const float cmd_scale = MobileUi::GetScale();
+            ImGui::Dummy(ImVec2(700.f * cmd_scale, 1.f)); // Manually resize width (DearIMGUI bug workaround)
             ImGui::Columns(3);
-            ImGui::SetColumnWidth(0, 100); // TODO: Calculate dynamically
-            ImGui::SetColumnWidth(1, 170); // TODO: Calculate dynamically
-            ImGui::SetColumnWidth(2, 500); // TODO: Calculate dynamically
+            ImGui::SetColumnWidth(0, 100 * cmd_scale); // TODO: Calculate dynamically
+            ImGui::SetColumnWidth(1, 170 * cmd_scale); // TODO: Calculate dynamically
+            ImGui::SetColumnWidth(2, 500 * cmd_scale); // TODO: Calculate dynamically
 
             for (auto& cmd_pair: App::GetConsole()->getCommands())
             {
@@ -80,11 +85,12 @@ void ConsoleWindow::Draw()
         ImGui::SetNextWindowSize(ImVec2((ImGui::GetIO().DisplaySize.x / 2), (ImGui::GetIO().DisplaySize.y / 1.5)));
         if (ImGui::BeginMenu(_LC("Console", "AngelScript")))
         {
-            ImGui::Dummy(ImVec2(720.f, 1.f)); // Manually resize width (DearIMGUI bug workaround)
+            const float as_scale = MobileUi::GetScale();
+            ImGui::Dummy(ImVec2(720.f * as_scale, 1.f)); // Manually resize width (DearIMGUI bug workaround)
             ImGui::Columns(3);
-            ImGui::SetColumnWidth(0, 230);
-            ImGui::SetColumnWidth(1, 160);
-            ImGui::SetColumnWidth(2, 400);
+            ImGui::SetColumnWidth(0, 230 * as_scale);
+            ImGui::SetColumnWidth(1, 160 * as_scale);
+            ImGui::SetColumnWidth(2, 400 * as_scale);
 
             m_angelscript_examples.Draw();
  
@@ -95,7 +101,7 @@ void ConsoleWindow::Draw()
 
         if (ImGui::BeginMenu(_LC("Console", "Script Monitor")))
         {
-            ImGui::Dummy(ImVec2(440.f, 1.f)); // Manually resize width (DearIMGUI bug workaround)
+            ImGui::Dummy(ImVec2(440.f * MobileUi::GetScale(), 1.f)); // Manually resize width (DearIMGUI bug workaround)
             m_script_monitor.Draw();
             ImGui::EndMenu();
         }

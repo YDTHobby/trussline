@@ -21,6 +21,10 @@
 
 #include "Application.h"
 #include "GUIManager.h"
+#include "MobileUi.h"
+
+#include <string>
+#include <vector>
 
 namespace RoR {
 
@@ -74,6 +78,29 @@ void DrawGFloatBox(CVar* cvar, const char* label);
 void DrawGTextEdit(CVar* cvar, const char* label, Str<1000>& buf);
 
 bool DrawGCombo(CVar* cvar, const char* label, const char* values);
+
+// Mobile settings rows bound to a CVar. Identical read/write semantics to the
+// DrawG* family above - only the presentation differs, so the two layouts can
+// disagree about grouping without disagreeing about behaviour. Desktop never
+// calls these.
+// @note Mirrored for the phone layout; see GUI_MobileMenu.cpp.
+bool DrawMRowCheckbox   (MobileUi::Card& card, CVar* cvar, const char* label, const char* sub = nullptr);
+bool DrawMRowIntCheck   (MobileUi::Card& card, CVar* cvar, const char* label, const char* sub = nullptr);
+bool DrawMRowIntSlider  (MobileUi::Card& card, CVar* cvar, const char* label, int v_min, int v_max, const char* sub = nullptr);
+bool DrawMRowFloatSlider(MobileUi::Card& card, CVar* cvar, const char* label, float v_min, float v_max, const char* sub = nullptr);
+
+/// `values` is the same '\0'-separated, '\0\0'-terminated string `DrawGCombo`
+/// takes, so `GameSettings`' cached `m_combo_items_*` members feed this
+/// unchanged. Renders as a segmented strip when the options fit, otherwise as
+/// an action row that fills `picker` - the surface then draws
+/// `MobileUi::PickerPane` in place of its content.
+bool DrawMRowCombo      (MobileUi::Card& card, CVar* cvar, const char* label, const char* values,
+                         MobileUi::Picker* picker, const char* sub = nullptr);
+
+/// Splits a `DrawGCombo`-style value string into its entries. The returned
+/// pointers alias `out_storage`, so it must outlive them.
+int  SplitComboItems    (const char* values, std::vector<std::string>& out_storage,
+                         std::vector<const char*>& out_items);
 
 Ogre::TexturePtr FetchIcon(const char* name);
 

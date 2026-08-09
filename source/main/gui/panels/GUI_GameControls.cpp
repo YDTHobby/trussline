@@ -28,6 +28,9 @@
 #include "GUI_LoadingWindow.h"
 #include "GUIManager.h"
 #include "InputEngine.h"
+#ifdef __ANDROID__
+#    include "AndroidMain.h"
+#endif
 
 #include <fmt/format.h>
 
@@ -128,6 +131,10 @@ void GameControls::Draw()
 
         ImGui::BeginTabBar("GameSettingsTabs");
 
+#ifdef __ANDROID__
+        this->DrawAndroidControllerTabItem();
+#endif
+
         this->DrawControlsTabItem("Airplane", "AIRPLANE");
         this->DrawControlsTabItem("Boat", "BOAT");
         this->DrawControlsTabItem("Camera", "CAMERA");
@@ -152,6 +159,48 @@ void GameControls::Draw()
         }
     }
 }
+
+#ifdef __ANDROID__
+void GameControls::DrawAndroidControllerTabItem()
+{
+    if (!ImGui::BeginTabItem("Mobile controller"))
+        return;
+
+    ImGui::TextWrapped("Left stick steers, right stick orbits the camera, and analog L2/R2 remain brake/accelerator. Button actions below are saved immediately and apply to Bluetooth or USB controllers normalized by Paddleboat.");
+    if (ImGui::Button("Restore recommended defaults"))
+        AndroidResetControllerBindings();
+    App::GetGuiManager()->MobileControls.DrawSettings();
+    ImGui::Separator();
+
+    ImGui::BeginChild("mobile-controller-bindings");
+    for (int button = 0; button < AndroidGetControllerButtonCount(); ++button)
+    {
+        ImGui::PushID(button);
+        ImGui::Text("%s", AndroidGetControllerButtonName(button));
+        ImGui::SameLine(210.0f);
+        const AndroidControllerAction current = AndroidGetControllerBinding(button);
+        if (ImGui::BeginCombo("##action", AndroidGetControllerActionName(current)))
+        {
+            for (int action_index = 0;
+                 action_index < static_cast<int>(AndroidControllerAction::COUNT);
+                 ++action_index)
+            {
+                const AndroidControllerAction action =
+                    static_cast<AndroidControllerAction>(action_index);
+                const bool selected = action == current;
+                if (ImGui::Selectable(AndroidGetControllerActionName(action), selected))
+                    AndroidSetControllerBinding(button, action);
+                if (selected)
+                    ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    ImGui::EndTabItem();
+}
+#endif
 
 void GameControls::DrawEvent(RoR::events ev_code)
 {

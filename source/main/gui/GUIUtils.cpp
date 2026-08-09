@@ -20,10 +20,12 @@
 #include "GUIUtils.h"
 
 #include "Actor.h"
+#include "CameraManager.h"
 #include "Utils.h"
 #include "PlatformUtils.h"
 
 #include "imgui_internal.h" // ImTextCharFromUtf8
+#include <cstring> // strlen
 #include <regex>
 #include <stdio.h> // sscanf
 
@@ -365,6 +367,134 @@ bool RoR::DrawGCombo(CVar* cvar, const char* label, const char* values)
     {
         cvar->setVal(selection);
         return true;
+    }
+    return false;
+}
+
+// --------------------------------
+// Mobile settings rows
+//
+// These wrap the exact same CVar reads and writes as the DrawG* family above.
+// Keeping the binding here rather than in MobileUi keeps that layer free of
+// game headers - it knows about Dear ImGui and nothing else.
+
+int RoR::SplitComboItems(const char* values, std::vector<std::string>& out_storage,
+        std::vector<const char*>& out_items)
+{
+    out_storage.clear();
+    out_items.clear();
+    if (values == nullptr)
+        return 0;
+    // ImGui's combo format: entries separated by '\0', the list closed by an
+    // empty entry. GameSettings pre-builds these, so they feed in unchanged.
+    for (const char* p = values; *p != '\0'; p += std::strlen(p) + 1)
+    {
+        out_storage.push_back(p);
+    }
+    out_items.reserve(out_storage.size());
+    for (size_t i = 0; i < out_storage.size(); ++i)
+    {
+        out_items.push_back(out_storage[i].c_str());
+    }
+    return static_cast<int>(out_items.size());
+}
+
+bool RoR::DrawMRowCheckbox(MobileUi::Card& card, CVar* cvar, const char* label, const char* sub)
+{
+    bool val = cvar->getBool();
+    if (MobileUi::RowToggle(card, cvar->getName().c_str(), label, sub, &val))
+    {
+        cvar->setVal(val);
+        return true;
+    }
+    return false;
+}
+
+bool RoR::DrawMRowIntCheck(MobileUi::Card& card, CVar* cvar, const char* label, const char* sub)
+{
+    bool val = (cvar->getInt() != 0);
+    if (MobileUi::RowToggle(card, cvar->getName().c_str(), label, sub, &val))
+    {
+        cvar->setVal(val ? 1 : 0);
+        return true;
+    }
+    return false;
+}
+
+bool RoR::DrawMRowIntSlider(MobileUi::Card& card, CVar* cvar, const char* label, int v_min,
+        int v_max, const char* sub)
+{
+    int val = cvar->getInt();
+    if (MobileUi::RowSliderInt(card, cvar->getName().c_str(), label, sub, &val, v_min, v_max, "%d"))
+    {
+        cvar->setVal(val);
+        return true;
+    }
+    return false;
+}
+
+bool RoR::DrawMRowFloatSlider(MobileUi::Card& card, CVar* cvar, const char* label, float v_min,
+        float v_max, const char* sub)
+{
+    float val = cvar->getFloat();
+    if (MobileUi::RowSliderFloat(card, cvar->getName().c_str(), label, sub, &val, v_min, v_max, "%.2f"))
+    {
+        cvar->setVal(val);
+        return true;
+    }
+    return false;
+}
+
+bool RoR::DrawMRowCombo(MobileUi::Card& card, CVar* cvar, const char* label, const char* values,
+        MobileUi::Picker* picker, const char* sub)
+{
+    std::vector<std::string> storage;
+    std::vector<const char*> items;
+    const int count = SplitComboItems(values, storage, items);
+    if (count == 0)
+    {
+        return false;
+    }
+
+    int selection = cvar->getInt();
+    if (selection < 0 || selection >= count)
+    {
+        selection = 0;
+    }
+
+    // Three short options fit a segmented strip and read instantly. More than
+    // that, or long labels, and the strip becomes unreadable - those get a
+    // picker, which replaces the content pane rather than opening a popup.
+    bool fits_strip = (count <= 3);
+    for (int i = 0; i < count && fits_strip; ++i)
+    {
+        if (storage[i].length() > 14)
+            fits_strip = false;
+    }
+
+    if (fits_strip)
+    {
+        if (MobileUi::RowSegmented(card, cvar->getName().c_str(), label, sub, &items[0], count, &selection))
+        {
+            cvar->setVal(selection);
+            return true;
+        }
+        return false;
+    }
+
+    if (MobileUi::RowAction(card, cvar->getName().c_str(), label, sub, items[selection], false)
+        && picker != nullptr)
+    {
+        picker->cvar = cvar;
+        picker->title = label;
+        // Copy the whole '\0'-separated block, terminator included: the caller's
+        // buffer is a cached member that can be rebuilt while the picker is up.
+        size_t total = 0;
+        for (const char* p = values; *p != '\0'; p += std::strlen(p) + 1)
+        {
+            total += std::strlen(p) + 1;
+        }
+        picker->values.assign(values, total);
     }
     return false;
 }

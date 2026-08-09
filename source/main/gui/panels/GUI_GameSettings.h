@@ -20,6 +20,7 @@
 #pragma once
 
 #include "Application.h"
+#include "MobileUi.h"
 #include "OgreImGui.h"
 
 namespace RoR {
@@ -32,6 +33,24 @@ public:
 
     bool IsVisible() const { return m_is_visible; }
     void SetVisible(bool v);
+
+    /// Renders one desktop tab body by index, for the phone menu to host inside
+    /// a card while that section is still awaiting conversion. Index order
+    /// matches `MobileMenu::Section`'s GAME group.
+    /// @note Mirrored for the phone layout in GUI_MobileMenu.cpp.
+    void DrawSectionBody(int section);
+
+    /// Builds the cached '\0'-separated combo strings if they are not built
+    /// yet. Idempotent, and required before any section is rendered - combo
+    /// rows draw nothing at all from an empty string.
+    void EnsureComboItems();
+
+    /// The phone layout of one section, as cards. Returns false when that
+    /// section has no card layout yet and the caller should fall back to
+    /// `DrawSectionBody`. Every CVar, conditional and build guard here mirrors
+    /// the desktop body of the same name - keep them in step.
+    bool DrawSectionCards(int section, MobileUi::CardColumns& cols, ImDrawList* dl,
+            MobileUi::Picker& picker);
 
     CacheCategoryId default_dash_being_selected = CID_None;
 

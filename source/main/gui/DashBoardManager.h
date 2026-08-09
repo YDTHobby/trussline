@@ -31,7 +31,9 @@
 #include "RefCountingObjectPtr.h"
 #include "RTTLayer.h"
 
-#include <MyGUI.h>
+#ifdef USE_MYGUI
+#    include <MyGUI.h>
+#endif
 
 #include <string>
 #include <vector>
@@ -278,6 +280,7 @@ protected:
     int loadedRTTDashboards = 0;
 };
 
+#ifdef USE_MYGUI
 class DashBoard
 {
     friend class DashBoardManager;
@@ -391,5 +394,17 @@ protected:
     bool parseLink(std::string& linkArgs, int& linkID, char& condition, float& conditionArgument, const std::string& filename, const std::string& name);
     std::vector<layoutLink_t> controls;
 };
+#else
+class DashBoard
+{
+public:
+    void setVisible(bool, bool = true) {}
+    void update(float) {}
+    void updateFeatures() {}
+    void windowResized() {}
+    bool getIsTextureLayer() const { return false; }
+    bool getVisible() const { return false; }
+};
+#endif
 
 } // namespace RoR

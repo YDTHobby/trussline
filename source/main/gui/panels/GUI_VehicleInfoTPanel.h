@@ -27,6 +27,7 @@
 #pragma once
 
 #include "ForwardDeclarations.h"
+#include "MobileUi.h"
 // MSVC picked all of these up through the precompiled header; clang does not,
 // and the Android build has PCH off.
 #include "imgui/imgui.h"      // ImVec2, ImVec4
@@ -50,6 +51,13 @@ public:
 
     void UpdateStats(float dt, ActorPtr actor); //!< Caution: touches live data, must be synced with sim. thread
     void Draw(RoR::GfxActor* actorx);
+
+    /// The phone layouts, rendered as cards inside GUI_MobileMenu's VEHICLE
+    /// group rather than in this panel's own window. `UpdateStats` still runs
+    /// from its usual call site and still feeds the stats below.
+    /// @note Mirrored for the phone layout; see GUI_MobileMenu.cpp.
+    void DrawMobileOverviewCards(MobileUi::CardColumns& cols, ImDrawList* dl, RoR::GfxActor* actorx);
+    void DrawMobileStatsCards(MobileUi::CardColumns& cols, ImDrawList* dl, RoR::GfxActor* actorx);
 
 private:
     /// @name The T panel itself

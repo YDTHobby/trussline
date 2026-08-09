@@ -42,6 +42,9 @@ private:
     void DrawEvent(RoR::events ev_code); //!< One line in table
     void DrawControlsTab(const char* prefix); //!< Draws table with events matching prefix.
     void DrawControlsTabItem(const char* name, const char* prefix); //!< Wraps `DrawControlsTab()` with scrollbar and tabs-bar logic.
+#ifdef __ANDROID__
+    void DrawAndroidControllerTabItem();
+#endif
 
     // Edit bindings (used for both expert and interactive modes)
     void ApplyChanges();

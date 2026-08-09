@@ -29,6 +29,7 @@
 #include "Application.h"
 #include "GUIManager.h"
 #include "Language.h"
+#include "MobileUi.h"
 #include "RoRVersion.h"
 #include "Utils.h"
 #include "RoRnet.h"
@@ -40,11 +41,18 @@ void GameAbout::Draw()
 {
     GUIManager::GuiTheme const& theme = App::GetGuiManager()->GetTheme();
 
-    ImGui::SetNextWindowSize(ImVec2(475.f, ImGui::GetIO().DisplaySize.y - 40.f), ImGuiCond_Appearing);
+    ImGui::SetNextWindowSize(
+        ImVec2(MobileUi::WindowSize(475.f, 0.f).x, ImGui::GetIO().DisplaySize.y - 40.f),
+        ImGuiCond_Appearing);
     ImGui::SetNextWindowPosCenter(ImGuiCond_Appearing);
     ImGuiWindowFlags win_flags = ImGuiWindowFlags_NoCollapse;
     bool keep_open = true;
-    ImGui::Begin(_LC("About", "About Rigs of Rods"), &keep_open, win_flags);
+    ImGui::Begin("About Trussline", &keep_open, win_flags);
+
+    ImGui::TextUnformatted("Trussline");
+    ImGui::TextWrapped("A GPLv3 soft-body vehicle simulator derived from the Rigs of Rods project. Trussline is an independent fork and is not affiliated with or endorsed by the upstream project.");
+    ImGui::TextWrapped("Complete copyright and license details are provided in LICENSE and NOTICE.");
+    ImGui::Separator();
 
     ImGui::TextDisabled("%s: ", _LC("About", "Version"));
     ImGui::SameLine();
@@ -60,17 +68,17 @@ void GameAbout::Draw()
 
     ImGui::Separator();
 
-    ImGui::TextColored(theme.value_blue_text_color, "%s:", _LC("About", "Authors"));
+    ImGui::TextColored(theme.value_blue_text_color, "%s:", "Upstream project authors");
     ImGui::Text("%s%s", "Pierre-Michel Ricordel (pricorde):",  " Physics Genius, Original Author, Core Developer, retired");
     ImGui::Text("%s%s", "Thomas Fischer (tdev):",              " Core Developer, inactive");
 
     ImGui::NewLine();
-    ImGui::TextColored(theme.value_blue_text_color, "%s:", _LC("About", "Current Developers"));
+    ImGui::TextColored(theme.value_blue_text_color, "%s:", "Upstream project maintainers");
     ImGui::Text("%s%s", "Petr Ohlidal (only_a_ptr):",  " Core Developer, active");
     ImGui::Text("%s%s", "Edgar (AnotherFoxGuy):",      " Various fixes and features, developer web services, active");
 
     ImGui::NewLine();
-    ImGui::TextColored(theme.value_blue_text_color, "%s:", _LC("About", "Server Contributors"));
+    ImGui::TextColored(theme.value_blue_text_color, "%s:", "Upstream community infrastructure contributors");
     ImGui::Text("%s%s", "Austin:",       " Server funding");
     ImGui::Text("%s%s", "DarthCain:",    " Forum software funding");
     ImGui::Text("%s%s", "Zentro:",       " Systems administrator, web designer");
@@ -78,7 +86,7 @@ void GameAbout::Draw()
     ImGui::Text("%s%s", "CuriousMike:",  " Repository & multiplayer server management");
 
     ImGui::NewLine();
-    ImGui::TextColored(theme.value_blue_text_color, "%s:", _LC("About", "Code Contributors"));
+    ImGui::TextColored(theme.value_blue_text_color, "%s:", "Upstream code contributors");
     ImGui::Text("%s%s", "Estama:",       " Physics Core Optimizations, Collision/Friction code, Support Beams");
     ImGui::Text("%s%s", "Lifter:",       " Triggers, Animators, Animated Props, Shocks2");
     ImGui::Text("%s%s", "Aperion:",      " Slidenodes, Axles, Improved Engine code, Rigidifiers, Networking code");
@@ -105,14 +113,14 @@ void GameAbout::Draw()
     ImGui::Text("%s%s", "Ezequiel (Eze):",              " Various features, fixes");
 
     ImGui::NewLine();
-    ImGui::TextColored(theme.value_blue_text_color, "%s:", _LC("About", "Core Content Contributors"));
+    ImGui::TextColored(theme.value_blue_text_color, "%s:", "Upstream base-content contributors");
     ImGui::Text("%s%s", "donoteat:",       " Improved spawner models, terrain work");
     ImGui::Text("%s%s", "kevinmce:",       " Old character");
     ImGui::Text("%s%s", "vido89",          " Character animations");
 
     ImGui::NewLine();
-    ImGui::TextColored(theme.value_blue_text_color, "%s:", _LC("About", "Mod Contributors"));
-    ImGui::Text("%s%s", "The Rigs of Rods community:",  " Provides us with lots of mods to play with");
+    ImGui::TextColored(theme.value_blue_text_color, "%s:", "Upstream community");
+    ImGui::TextWrapped("Additional upstream contributors are credited in the repository history and NOTICE. Community mods are not part of Trussline and are not distributed with it.");
 
     ImGui::NewLine();
     ImGui::TextColored(theme.value_blue_text_color, "%s:", _LC("About", "Testers"));
@@ -121,20 +129,20 @@ void GameAbout::Draw()
     ImGui::NewLine();
     ImGui::TextColored(theme.value_blue_text_color, "%s:", _LC("About", "Used Libs"));
     ImGui::Text("%s%s", "Ogre3D:",         " 3D rendering engine");
-#ifdef USE_CAELUM
-    ImGui::Text("%s%s", "Caelum:",         " Atmospheric effects");
-#endif
-    ImGui::Text("%s%s", "Hydrax:",         " Water rendering");
 #ifdef USE_ANGELSCRIPT
     ImGui::Text("%s%s", "AngelScript:",    " Scripting Backend");
 #endif
 #ifdef USE_OPENAL
     ImGui::Text("%s%s", "OpenAL Soft:",    " Sound engine");
 #endif
+#ifdef USE_MYGUI
     ImGui::Text("%s%s", "MyGUI:",          " Legacy GUI System");
+#endif
     ImGui::Text("%s%s", "Dear ImGui:",     " GUI System");
     ImGui::Text("%s%s", "mofilereader:",   " Used for Internationalization");
+#ifndef __ANDROID__
     ImGui::Text("%s%s", "OIS:",            " Used as Input System");
+#endif
 
     ImGui::Text("%s%s", "pagedgeometry:",  " Used for foliage (grass, trees, etc)");
 

@@ -39,6 +39,7 @@
 #include "GUI_GameAbout.h"
 #include "GUI_GameChatBox.h"
 #include "GUI_GameSettings.h"
+#include "GUI_MobileMenu.h"
 #include "GUI_LoadingWindow.h"
 #include "GUI_MessageBox.h"
 #include "GUI_MultiplayerSelector.h"
@@ -51,13 +52,16 @@
 #include "GUI_SurveyMap.h"
 #include "GUI_TextureToolWindow.h"
 #include "GUI_GameControls.h"
+#include "GUI_MobileControls.h"
 #include "GUI_TopMenubar.h"
 
 // Deps
 #include "PlatformCompat.h"
-#include <MyGUI.h>
-#include <MyGUI_OgrePlatform.h>
-#include <MyGUI_UString.h>
+#ifdef USE_MYGUI
+#    include <MyGUI.h>
+#    include <MyGUI_OgrePlatform.h>
+#    include <MyGUI_UString.h>
+#endif
 #include <OgreOverlay.h>
 
 #include <string>
@@ -117,6 +121,7 @@ public:
     GUI::GameMainMenu           GameMainMenu;
     GUI::GameAbout              GameAbout;
     GUI::GameSettings           GameSettings;
+    GUI::MobileMenu             MobileMenu;
     GUI::VehicleInfoTPanel      VehicleInfoTPanel;
     GUI::SimPerfStats           SimPerfStats;
     GUI::MessageBoxDialog       MessageBoxDialog;
@@ -127,6 +132,7 @@ public:
     GUI::FrictionSettings       FrictionSettings;
     GUI::TextureToolWindow      TextureToolWindow;
     GUI::GameControls           GameControls;
+    GUI::MobileControls         MobileControls;
     GUI::RepositorySelector     RepositorySelector;
     GUI::NodeBeamUtils          NodeBeamUtils;
     GUI::LoadingWindow          LoadingWindow;
@@ -175,10 +181,11 @@ public:
 private:
     void SetupImGui();
 
+#ifdef USE_MYGUI
     void eventRequestTag(const MyGUI::UString& _tag, MyGUI::UString& _result);
-
     MyGUI::Gui*          m_mygui                    = nullptr;
     MyGUI::OgrePlatform* m_mygui_platform           = nullptr;
+#endif
     OgreImGui            m_imgui;
     GuiTheme             m_theme;
     RTTLayerManager      m_rtt_layer_manager;                //!< Manages dashboard RTT layers (reusable).

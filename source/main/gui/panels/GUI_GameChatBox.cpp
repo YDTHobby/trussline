@@ -29,6 +29,7 @@
 #include "GUIUtils.h"
 #include "Language.h"
 #include "InputEngine.h"
+#include "MobileUi.h"
 
 #include <cstring> // strtok, strncmp
 #include <fmt/format.h>
@@ -75,9 +76,14 @@ void GameChatBox::Draw()
 
     if (initialized)
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
-                                      fmt::format(_LC("ChatBox", "Press {} to spawn a vehicle"),
-                   App::GetInputEngine()->getEventCommandTrimmed(EV_COMMON_GET_NEW_VEHICLE)), "lightbulb.png");
+        // Touch has its own SPAWN VEHICLE button, and this toast lands under
+        // the camera cutout - a clipped keyboard hint helps nobody there.
+        if (!MobileUi::IsEnabled())
+        {
+            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
+                                          fmt::format(_LC("ChatBox", "Press {} to spawn a vehicle"),
+                       App::GetInputEngine()->getEventCommandTrimmed(EV_COMMON_GET_NEW_VEHICLE)), "lightbulb.png");
+        }
         initialized = false;
     }
 

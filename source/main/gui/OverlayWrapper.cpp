@@ -41,6 +41,7 @@
 #include "GameContext.h"
 #include "GfxActor.h"
 #include "GfxScene.h"
+#include "InputEngine.h"
 #include "Language.h"
 #include "RoRVersion.h"
 #include "ScrewProp.h"

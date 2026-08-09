@@ -72,7 +72,7 @@ Script setup function - invoked once when script is loaded.
 */
 void main()
 {
-    log("Hello Rigs of Rods!");
+    log("Hello Trussline!");
 }
 
 /*

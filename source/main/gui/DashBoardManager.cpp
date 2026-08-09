@@ -24,11 +24,13 @@
 
 
 #include "DashBoardManager.h"
+#include "GfxActor.h"
 
 #include "Actor.h"
 #include "Application.h"
 #include "CacheSystem.h"
 #include "Console.h"
+#include "Engine.h"
 #include "GenericFileFormat.h"
 #include "gui/GUIManager.h"
 #include "RTTLayer.h"
@@ -153,7 +155,9 @@ DashBoardManager::DashBoardManager(ActorPtr actor) : visible(true), m_actor(acto
     INITDATA(DD_GUISETTING_SPEEDO_KPH   , DC_FLOAT, "guisetting_speedo_kph");
 
     // load dash fonts
+#ifdef USE_MYGUI
     MyGUI::ResourceManager::getInstance().load("MyGUI_FontsDash.xml");
+#endif
 }
 
 DashBoardManager::~DashBoardManager()
@@ -452,6 +456,12 @@ bool GetGuisettingTextureName(const std::string& logLabel, const std::string& ma
 
 DashBoard* DashBoardManager::loadDashBoard(std::string const& filename, BitMask_t flags, RTTLayer* rttLayer)
 {
+#ifndef USE_MYGUI
+    (void)filename;
+    (void)flags;
+    (void)rttLayer;
+    return nullptr;
+#else
     // filename may be either '.layout' file (classic approach) or a new '.dashboard' mod.
     // ----------------------------------------------------------------------------------
 
@@ -617,6 +627,7 @@ DashBoard* DashBoardManager::loadDashBoard(std::string const& filename, BitMask_
     }
 
     return d;
+#endif
 }
 
 void DashBoardManager::update(float dt)
@@ -685,6 +696,7 @@ void DashBoardManager::windowResized()
 
 // DASHBOARD class below
 
+#ifdef USE_MYGUI
 DashBoard::DashBoard(DashBoardManager* manager, Ogre::String filename, RTTLayer* _rttLayer)
     : manager(manager)
     , filename(filename)
@@ -1389,3 +1401,4 @@ void DashBoard::setVisible(bool v, bool smooth)
     */
     mainWidget->setVisible(v);
 }
+#endif // USE_MYGUI

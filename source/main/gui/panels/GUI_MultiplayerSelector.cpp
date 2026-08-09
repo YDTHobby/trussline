@@ -163,7 +163,7 @@ inline void DrawTableHeader(const char* title) // Internal helper
 
 MultiplayerSelector::MultiplayerSelector()
 {
-    snprintf(m_window_title, 100, "Multiplayer (Rigs of Rods %s | %s)", ROR_VERSION_STRING, RORNET_VERSION);
+    snprintf(m_window_title, 100, "Multiplayer (Trussline %s | protocol %s)", ROR_VERSION_STRING, RORNET_VERSION);
 }
 
 void MultiplayerSelector::Draw()
@@ -231,7 +231,7 @@ void MultiplayerSelector::DrawSettingsTab()
 
     DrawGTextEdit(App::mp_player_token,       _LC("MultiplayerSelector", "User token"), m_user_token_buf);
     ImGui::SameLine();
-    ImHyperlink("https://forum.rigsofrods.org/account/user-token", _LC("MultiplayerSelector", "(Get token online)"));
+    ImGui::TextDisabled("%s", _LC("MultiplayerSelector", "(Provided by the selected server)"));
     ImGui::TextDisabled("%s", _LC("MultiplayerSelector", "Never share your user token, even if someone is claiming to be an administrator."));
     ImGui::PopItemWidth();
 

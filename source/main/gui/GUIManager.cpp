@@ -35,6 +35,7 @@
 #include "GUIUtils.h"
 #include "InputEngine.h"
 #include "Language.h"
+#include "MobileUi.h"
 #include "OgreImGui.h"
 #include "OverlayWrapper.h"
 #include "PlatformUtils.h"
@@ -45,7 +46,11 @@
 #include <OgreOverlayContainer.h>
 #include <OgreOverlayManager.h>
 
-#define RESOURCE_FILENAME "MyGUI_Core.xml"
+#include <algorithm>
+
+#ifdef USE_MYGUI
+#    define RESOURCE_FILENAME "MyGUI_Core.xml"
+#endif
 
 using namespace RoR;
 
@@ -63,6 +68,7 @@ UiPresetEntry RoR::UiPresets[] =
 
 GUIManager::GUIManager()
 {
+#ifdef USE_MYGUI
     // Logfile disabled by default - easily overbloats by errors, see https://github.com/RigsOfRods/rigs-of-rods/issues/3345
     std::string mygui_logpath = "";
     if (App::diag_use_mygui_logfile->getBool())
@@ -71,7 +77,7 @@ GUIManager::GUIManager()
     }
     auto mygui_platform = new MyGUI::OgrePlatform();
     mygui_platform->initialise(
-        App::GetAppContext()->GetRenderWindow(), 
+        App::GetAppContext()->GetRenderWindow(),
         App::GetGfxScene()->GetSceneManager(),
         Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME,
         mygui_logpath);
@@ -95,6 +101,7 @@ GUIManager::GUIManager()
 #ifdef _WIN32
     MyGUI::LanguageManager::getInstance().eventRequestTag = MyGUI::newDelegate(this, &GUIManager::eventRequestTag);
 #endif // _WIN32
+#endif // USE_MYGUI
 
     this->SetupImGui();
 
@@ -109,6 +116,7 @@ GUIManager::~GUIManager()
 
 void GUIManager::ShutdownMyGUI()
 {
+#ifdef USE_MYGUI
     if (m_mygui)
     {
         m_mygui->shutdown();
@@ -122,6 +130,7 @@ void GUIManager::ShutdownMyGUI()
         delete m_mygui_platform;
         m_mygui_platform = nullptr;
     }
+#endif
 }
 
 void GUIManager::ApplyGuiCaptureKeyboard()
@@ -195,10 +204,33 @@ void GUIManager::DrawSimGuiBuffered(GfxActor* player_gfx_actor)
 {
     this->DrawCommonGui();
 
+    // Measurement escape hatch, not a feature: the touch HUD is a screenful of
+    // alpha-blended rounded panels sitting on top of the finished frame, which
+    // is exactly the kind of transparent overdraw a tiler charges for, and its
+    // cost has never been measured. Skipping the draw is the only way to get
+    // the number. Idle-scene diagnostics only - it takes the controls with it.
+    if (App::diag_hide_touch_hud->getBool())
+    {
+        this->MobileControls.ResetInput();
+        return;
+    }
+
+    // The touch controls live in the foreground draw list, which renders above
+    // every ImGui window - so they must yield entirely while a large surface
+    // is up, or they overlap it (owner QA pass).
+    this->MobileControls.Draw(player_gfx_actor,
+        this->GameMainMenu.IsVisible() || this->GameControls.IsVisible() ||
+        this->MainSelector.IsVisible() || this->MessageBoxDialog.IsVisible() ||
+        this->VehicleInfoTPanel.IsVisible() || this->GameSettings.IsVisible() ||
+        this->MobileMenu.IsVisible() || this->TopMenubar.IsVisible());
+
     if (player_gfx_actor && !this->GameMainMenu.IsVisible())
     {
         this->VehicleInfoTPanel.Draw(player_gfx_actor);
     }
+
+    // Submitted last so it stacks above everything it replaces.
+    this->MobileMenu.Draw();
 
     if (!this->ConsoleWindow.IsVisible())
     {
@@ -236,43 +268,35 @@ void GUIManager::DrawSimGuiBuffered(GfxActor* player_gfx_actor)
     this->DirectionArrow.Update(player_gfx_actor);
 }
 
+#ifdef USE_MYGUI
 void GUIManager::eventRequestTag(const MyGUI::UString& _tag, MyGUI::UString& _result)
 {
     _result = MyGUI::LanguageManager::getInstance().getTag(_tag);
 }
+#endif
 
 void GUIManager::SetUpMenuWallpaper()
 {
-    // Determine image filename
-    using namespace Ogre;
-    FileInfoListPtr files = ResourceGroupManager::getSingleton().findResourceFileInfo("Wallpapers", "*.jpg", false);
-    if (!files || files->empty())
-    {
-        files = ResourceGroupManager::getSingleton().findResourceFileInfo("Wallpapers", "*.png", false);
-    }
-    srand ( time(NULL) );
+    // The inherited wallpaper carousel consisted of screenshots of separately
+    // licensed community mods. It cannot be redistributed by Trussline. Use a
+    // neutral code-rendered backdrop until original branding art is available.
+    Ogre::TexturePtr wp_tex = Ogre::TextureManager::getSingleton().createManual(
+        "trussline/WallpaperTex", Ogre::RGN_DEFAULT, Ogre::TEX_TYPE_2D,
+        1, 1, 0, Ogre::PF_BYTE_RGBA, Ogre::TU_STATIC_WRITE_ONLY);
+    Ogre::uchar pixel[] = {5, 9, 14, 255};
+    Ogre::PixelBox pixel_box(1, 1, 1, Ogre::PF_BYTE_RGBA, pixel);
+    wp_tex->getBuffer()->blitFromMemory(pixel_box);
 
-    int num = 0;
-    for (int i = 0; i<Math::RangeRandom(0, 10); i++)
-        num = Math::RangeRandom(0, files->size());
-
-    // Set up wallpaper
-    // ...texture...
-    Ogre::ResourceManager::ResourceCreateOrRetrieveResult wp_tex_result
-        = Ogre::TextureManager::getSingleton().createOrRetrieve(files->at(num).filename, "Wallpapers");
-    Ogre::TexturePtr wp_tex = Ogre::static_pointer_cast<Ogre::Texture>(wp_tex_result.first);
-    // ...material...
-    Ogre::MaterialPtr wp_mat = Ogre::MaterialManager::getSingleton().create("rigsofrods/WallpaperMat", Ogre::RGN_DEFAULT);
-    Ogre::TextureUnitState* wp_tus = wp_mat->getTechnique(0)->getPass(0)->createTextureUnitState();
-    wp_tus->setTexture(wp_tex);
+    Ogre::MaterialPtr wp_mat = Ogre::MaterialManager::getSingleton().create("trussline/WallpaperMat", Ogre::RGN_DEFAULT);
+    Ogre::Pass* wp_pass = wp_mat->getTechnique(0)->getPass(0);
+    wp_pass->setLightingEnabled(false);
+    wp_pass->createTextureUnitState()->setTexture(wp_tex);
     wp_mat->compile();
-    // ...panel...
     Ogre::OverlayElement* wp_panel = Ogre::OverlayManager::getSingleton()
-        .createOverlayElement("Panel", "rigsofrods/WallpaperPanel", /*isTemplate=*/false);
+        .createOverlayElement("Panel", "trussline/WallpaperPanel", /*isTemplate=*/false);
     wp_panel->setMaterial(wp_mat);
     wp_panel->setDimensions(1.f, 1.f);
-    // ...overlay...
-    this->MenuWallpaper = Ogre::OverlayManager::getSingleton().create("rigsofrods/WallpaperOverlay");
+    this->MenuWallpaper = Ogre::OverlayManager::getSingleton().create("trussline/WallpaperOverlay");
     this->MenuWallpaper->add2D(static_cast<Ogre::OverlayContainer*>(wp_panel)); // 'Panel' inherits from 'Container'
     this->MenuWallpaper->setZOrder(0);
     this->MenuWallpaper->show();
@@ -280,7 +304,11 @@ void GUIManager::SetUpMenuWallpaper()
 
 void GUIManager::SetSceneManagerForGuiRendering(Ogre::SceneManager* scene_manager)
 {
+#ifdef USE_MYGUI
     m_mygui_platform->getRenderManagerPtr()->setSceneManager(scene_manager);
+#else
+    (void)scene_manager;
+#endif
 }
 
 void GUIManager::SetGuiHidden(bool hidden)
@@ -327,10 +355,19 @@ void GUIManager::NewImGuiFrame(float dt)
     ImGuiIO& io = ImGui::GetIO();
     OIS::Keyboard* kb = App::GetInputEngine()->GetOisKeyboard();
 
-     // Read keyboard modifiers inputs
-    io.KeyCtrl = kb->isKeyDown(OIS::KC_LCONTROL);
-    io.KeyShift = kb->isKeyDown(OIS::KC_LSHIFT);
-    io.KeyAlt = kb->isKeyDown(OIS::KC_LMENU);
+     // Read keyboard modifiers inputs.
+     //
+     // The keyboard is null whenever OIS created no devices - always on Android
+     // (D-006). This runs once per frame from the render loop, so an unguarded
+     // dereference is an immediate SIGSEGV on the first frame drawn, before any
+     // UI appears. Modifier keys simply read as up until Phase 5 supplies real
+     // input.
+    if (kb != nullptr)
+    {
+        io.KeyCtrl = kb->isKeyDown(OIS::KC_LCONTROL);
+        io.KeyShift = kb->isKeyDown(OIS::KC_LSHIFT);
+        io.KeyAlt = kb->isKeyDown(OIS::KC_LMENU);
+    }
     io.KeySuper = false;
 
     // Call IMGUI
@@ -391,6 +428,18 @@ void GUIManager::SetupImGui()
     style.ItemSpacing           = ImVec2(5.f, 5.f);
     style.GrabRounding          = 3.f;
     style.WindowBorderSize      = 0.f;
+    // Phase 5.5: scales the whole desktop-authored style for a phone and applies
+    // the touch-target floors. No-op on desktop; see gui/MobileUi.cpp.
+    MobileUi::ApplyStyle(style);
+    if (MobileUi::IsEnabled())
+    {
+        // Corner-anchored surfaces (menubar, survey map, T-panel, chat) read this
+        // rather than the raw screen edge, so the cutout and gesture bar are cleared.
+        const ImVec2 inset = MobileUi::SafeAreaPadding();
+        m_theme.screen_edge_padding = ImVec2(
+            std::max(m_theme.screen_edge_padding.x, inset.x),
+            std::max(m_theme.screen_edge_padding.y, inset.y));
+    }
 
     App::GetGfxScene()->GetSceneManager()->addRenderQueueListener(&m_imgui);
 }
@@ -428,6 +477,7 @@ void GUIManager::DrawCommonGui()
 
 void GUIManager::DrawMainMenuGui()
 {
+    this->MobileControls.ResetInput();
     this->DrawCommonGui();
 
     if (this->MultiplayerSelector.IsVisible())
@@ -444,6 +494,10 @@ void GUIManager::DrawMainMenuGui()
     {
         this->GameSettings.Draw();
     }
+
+    // Submitted after the home page so it stacks above it; on a phone it is the
+    // settings surface, and GameSettings::Draw forwards here.
+    this->MobileMenu.Draw();
 
     if (this->MessageBoxDialog.IsVisible())
     {
@@ -471,8 +525,8 @@ void GUIManager::ShowMessageBox(GUI::MessageBoxConfig const& conf)
     this->MessageBoxDialog.Show(conf);
 }
 
-void GUIManager::RequestGuiCaptureKeyboard(bool val) 
-{ 
+void GUIManager::RequestGuiCaptureKeyboard(bool val)
+{
     m_gui_kb_capture_queued = m_gui_kb_capture_queued || val;
 }
 
@@ -516,7 +570,20 @@ void GUIManager::UpdateInputEvents(float dt)
         // EV_COMMON_TRUCK_INFO - Vehicle info side-panel (aka The T-Screen)
         if (App::GetInputEngine()->getEventBoolValueBounce(EV_COMMON_TRUCK_INFO) && App::GetGameContext()->GetPlayerActor())
         {
-            if (this->VehicleInfoTPanel.IsVisible(GUI::VehicleInfoTPanel::TPANELFOCUS_STATS))
+            if (MobileUi::IsEnabled())
+            {
+                // The phone has no T-panel; this content is a section of the
+                // one system surface. Toggle it there instead.
+                if (this->MobileMenu.IsVisible())
+                {
+                    this->MobileMenu.SetVisible(false);
+                }
+                else
+                {
+                    this->MobileMenu.Open(GUI::MobileMenu::SEC_VEHICLE_STATS);
+                }
+            }
+            else if (this->VehicleInfoTPanel.IsVisible(GUI::VehicleInfoTPanel::TPANELFOCUS_STATS))
             {
                 this->VehicleInfoTPanel.SetVisible(GUI::VehicleInfoTPanel::TPANELMODE_HIDDEN);
             }
@@ -529,7 +596,11 @@ void GUIManager::UpdateInputEvents(float dt)
         // EV_COMMON_TRUCK_DESCRIPTION - The T-screen with commands
         if (App::GetInputEngine()->getEventBoolValueBounce(EV_COMMON_TRUCK_DESCRIPTION) && App::GetGameContext()->GetPlayerActor())
         {
-            if (this->VehicleInfoTPanel.IsVisible(GUI::VehicleInfoTPanel::TPANELFOCUS_COMMANDS))
+            if (MobileUi::IsEnabled())
+            {
+                this->MobileMenu.Open(GUI::MobileMenu::SEC_VEHICLE_OVERVIEW);
+            }
+            else if (this->VehicleInfoTPanel.IsVisible(GUI::VehicleInfoTPanel::TPANELFOCUS_COMMANDS))
             {
                 this->VehicleInfoTPanel.SetVisible(GUI::VehicleInfoTPanel::TPANELMODE_HIDDEN);
             }

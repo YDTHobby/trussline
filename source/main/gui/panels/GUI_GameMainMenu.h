@@ -47,6 +47,7 @@ public:
 private:
 
     void             DrawMenuPanel();
+    void             DrawMobileHome(); //!< Design frame 6: brand, nav list, terrain cards
     void             DrawVersionBox();
     void             DrawNoticeBox();
     bool             HighlightButton(const std::string &text, ImVec2 btn_size, int index) const;
