@@ -6,9 +6,13 @@
 
 ---
 
-## Status: pre-alpha, Phase 0
+## Status: pre-alpha — terrain, vehicle, and production physics run on Android
 
-Nothing runs on Android yet. The project is in its de-risking phase, and the honest summary is that two questions decide whether it proceeds at all:
+**As of 2026-08-03, Trussline loads Simple2 and the Daf Semi on a real arm64 phone** (Redmi 13C class, Mali GPU, Vulkan 1.1), with Vulkan rendering, production 2 kHz vehicle physics, temporary controller/keyboard input, audio routing, lifecycle recovery, and frame pacing active. The standalone production harness now executes wheel, manager, event-box, physical box/triangle collision, and manager-owned Actor deletion/cleanup paths across MSVC, MinGW, NDK arm64, and NDK x86_64. See [HANDOFF.md](HANDOFF.md) for the precise evidence and limits.
+
+What remains open is the human Gate 1 evidence: sustained post-throttle endurance, controller feel, audio listening, TSAN/thread review, and the release-mode numerical-tolerance call. Touch UI and broader live-world integration also remain unfinished; production intra/inter-actor response, decoded collision-mesh construction, manager worker-task launch/join, Actor physics disposal, manager deletion/cleanup, and one complete live application unload are covered through V-121.
+
+The two questions that decide whether this proceeds at all:
 
 1. **Can OGRE 14 + Vulkan render acceptably on a low-end phone?** Upstream is on OGRE 1.11.6.1 and still depends on the dead, proprietary, x86-only NVIDIA Cg toolkit — which cannot exist on ARM. Removing it is both a porting task and a licensing obligation.
 2. **Can the 2 kHz node/beam solver fit the CPU budget?** Early signs are good: a source audit found zero SIMD/x86 dependencies, so the math is portable scalar C++. But the thread pool parallelizes per *vehicle*, never within one, so a single vehicle is bound to a single core.
@@ -23,10 +27,11 @@ Trussline drops mod compatibility, and with it inherits none of that constraint.
 
 ## Project documents
 
-This repository is documentation-first on purpose; the planning is the work at this stage.
+This repository is documentation-first on purpose. That mattered most while the planning *was* the work; now that code runs on hardware, these documents are what keeps the evidence honest — particularly the verification ledger in DECISIONS.md, which separates what has been proven from what has merely been built.
 
 | Document | What it is |
 |---|---|
+| [HANDOFF.md](HANDOFF.md) | **Start here.** Where the project actually is, what runs, the traps, and what to do next |
 | [ROADMAP.md](ROADMAP.md) | Ten dependency-ordered phases with task lists, exit criteria, and gates. No timelines by design |
 | [DECISIONS.md](DECISIONS.md) | What's locked, what's open, and a verification ledger of claims checked against source |
 | [RISKS.md](RISKS.md) | Risk register with mitigations and trigger → contingency pairs |

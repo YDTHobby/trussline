@@ -12,9 +12,9 @@ include(CPackComponent)
 ################################################################################
 # Project definition
 ################################################################################
-set(PROJECT_NAME_SHORT "RoR")
-set(PROJECT_NAME_UNDERSCORE "Rigs_of_Rods")
-set(PROJECT_NAME_LONG "Rigs of Rods")
+set(PROJECT_NAME_SHORT "Trussline")
+set(PROJECT_NAME_UNDERSCORE "Trussline")
+set(PROJECT_NAME_LONG "Trussline")
 
 set(REQUIRED_DEPS_VERSION 30)
 
