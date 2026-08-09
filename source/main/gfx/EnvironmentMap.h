@@ -40,7 +40,15 @@ public:
     void SetupEnvMap();
     void UpdateEnvMap(Ogre::Vector3 center, GfxActor* gfx_actor, bool full = false);
 
+    /// Forces the "does anything sample the cubemap?" scan to run again. Call
+    /// when material state may have changed - a spawned actor or a loaded
+    /// terrain can bring content that samples `EnvironmentTexture`.
+    void InvalidateSampledCache() { m_sampled_dirty = true; }
+
 private:
+
+    /// True if any loaded material has a texture unit reading `EnvironmentTexture`.
+    bool IsSampledByAnyMaterial();
 
     static const unsigned int NUM_FACES = 6;
 
@@ -48,6 +56,10 @@ private:
     Ogre::RenderTarget*  m_render_targets[NUM_FACES];
     Ogre::TexturePtr     m_rtt_texture;
     int                  m_update_round; /// Render targets are updated one-by-one; this is the index of next target to update.
+    int                  m_update_interval_countdown = 0; //!< Frames until the next bounded face-update batch.
+    bool                 m_sampled_dirty = true;   //!< Re-run the scan on the next update.
+    bool                 m_sampled_cached = true;  //!< Last scan result; assume sampled until proven otherwise.
+    int                  m_sampled_recheck_countdown = 0; //!< Frames until the scan is re-run regardless.
 };
 
 /// @} // addtogroup Gfx

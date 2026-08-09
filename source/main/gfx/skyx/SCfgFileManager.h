@@ -3,7 +3,7 @@
 This source file is part of Hydrax.
 Visit ---
 
-Copyright (C) 2008 Xavier Verguín González <xavierverguin@hotmail.com>
+Copyright (C) 2008 Xavier Verguï¿½n Gonzï¿½lez <xavierverguin@hotmail.com>
                                            <xavyiy@gmail.com>
 
 This program is free software; you can redistribute it and/or modify it under
@@ -27,7 +27,9 @@ http://www.gnu.org/copyleft/lesser.txt.
 
 #include "Prerequisites.h"
 
-#include "Help.h"
+// (This vendored file once included Hydrax's Help.h - SkyX and Hydrax shared an
+// author and a config-file format. The only use was a version check that has
+// been `#if 0` since import, and Hydrax itself is gone - ROADMAP 6.3.)
 
 namespace SkyX
 {

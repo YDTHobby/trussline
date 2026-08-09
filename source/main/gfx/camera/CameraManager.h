@@ -82,6 +82,7 @@ public:
 protected:
 
     void switchBehavior(CameraBehaviors new_behavior);
+    void CycleVehicleCameraStyle();
     void SwitchBehaviorOnVehicleChange(CameraBehaviors new_behavior, ActorPtr new_vehicle);
     void ToggleCameraBehavior(CameraBehaviors new_behavior); //!< Only accepts FREE and FREEFIX modes
     void ActivateNewBehavior(CameraBehaviors new_behavior, bool reset);
@@ -126,6 +127,7 @@ protected:
     float                m_cam_ratio;
     Ogre::Vector3        m_cam_look_at;
     bool                 m_cam_limit_movement;
+    int                  m_vehicle_camera_style;
     Ogre::Vector3        m_cam_look_at_last;
     Ogre::Vector3        m_cam_look_at_smooth;
     Ogre::Vector3        m_cam_look_at_smooth_last;

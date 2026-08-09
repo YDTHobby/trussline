@@ -28,6 +28,11 @@
 #include "GUIManager.h"
 #include "SkyManager.h"
 #include "Terrain.h"
+#include "ThermalGovernor.h"
+
+#ifdef __ANDROID__
+#    include "AndroidMain.h"
+#endif
 
 #include <OgreOverlaySystem.h>
 #include <OgreOverlayManager.h>
@@ -57,6 +62,11 @@ void RoR::GfxEnvmap::SetupEnvMap()
 
         Ogre::Viewport* v = m_render_targets[face]->addViewport(m_cameras[face]);
         v->setOverlaysEnabled(false);
+        // `false` skips only the per-view shadow-map regeneration. The normal
+        // shadow receiver path remains active and samples the most recently
+        // rendered main-camera PSSM maps, turning six duplicate cascade builds
+        // into a one-frame-old cache on mobile presets.
+        v->setShadowsEnabled(App::gfx_auxiliary_shadow_updates->getBool());
         v->setClearEveryFrame(true);
         v->setBackgroundColour(App::GetCameraManager()->GetCamera()->getViewport()->getBackgroundColour());
         m_render_targets[face]->setAutoUpdated(false);
@@ -203,12 +213,120 @@ RoR::GfxEnvmap::~GfxEnvmap()
     }
 }
 
+bool RoR::GfxEnvmap::IsSampledByAnyMaterial()
+{
+    if (!m_sampled_dirty)
+    {
+        return m_sampled_cached;
+    }
+    m_sampled_dirty = false;
+    m_sampled_cached = false;
+
+    // A whole scene face is rendered per frame to fill this cubemap; V-160
+    // measured that at ~12 ms on the reference device, 18% of its frame.
+    //
+    // The question is whether anything reads it. Scanning the *material library*
+    // is the obvious implementation and it is wrong: the managed-material set
+    // ships a large `nicemetal`/`specularonly` family that all declares
+    // `cubic_texture EnvironmentTexture`, so the library always contains a
+    // sampler whether or not a single visible triangle uses one, and the answer
+    // is unconditionally "yes" (measured: the skip never fired, 0.06 ms).
+    // What matters is the materials actually bound to geometry in the scene, so
+    // that is what this walks.
+    Ogre::SceneManager* scene = App::GetGfxScene()->GetSceneManager();
+    if (scene == nullptr)
+    {
+        m_sampled_cached = true; // No scene to inspect: do not skip on a guess.
+        return true;
+    }
+
+    unsigned scanned = 0;
+    for (const auto& entry : scene->getMovableObjects("Entity"))
+    {
+        Ogre::Entity* ent = static_cast<Ogre::Entity*>(entry.second);
+        // `isInScene()` as well as `isVisible()`, and the difference is not
+        // pedantic: softbody beams are hidden by *detaching* their parent node
+        // from the scene graph rather than clearing entity visibility
+        // (GfxActor::SetRodsVisible, and the comment there explaining why), so
+        // every rod on every vehicle still reports `isVisible() == true` while
+        // never being drawn. Rods use `tracks/Chrome`, which samples the
+        // cubemap - so visibility alone says "someone samples it" for a truck
+        // whose beams are invisible, which is the whole question inverted.
+        if (ent == nullptr || !ent->isVisible() || !ent->isInScene())
+            continue;
+
+        for (Ogre::SubEntity* sub : ent->getSubEntities())
+        {
+            const Ogre::MaterialPtr& mat = sub->getMaterial();
+            if (!mat)
+                continue;
+            ++scanned;
+            for (Ogre::Technique* tech : mat->getTechniques())
+            {
+                for (Ogre::Pass* pass : tech->getPasses())
+                {
+                    for (Ogre::TextureUnitState* tus : pass->getTextureUnitStates())
+                    {
+                        if (tus->getTextureName() == "EnvironmentTexture")
+                        {
+                            m_sampled_cached = true;
+                            RoR::LogFormat("[RoR|Gfx] envmap: '%s' on entity '%s' samples the cubemap - rendering it",
+                                mat->getName().c_str(), ent->getName().c_str());
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    RoR::LogFormat("[RoR|Gfx] envmap: nothing visible samples EnvironmentTexture (%u submesh materials checked) - skipping the cubemap render", scanned);
+    return false;
+}
+
 void RoR::GfxEnvmap::UpdateEnvMap(Ogre::Vector3 center, GfxActor* gfx_actor, bool full/*=false*/)
 {
     // how many of the 6 render planes to update at once? Use cvar 'gfx_envmap_rate', unless instructed to do full render.
     const int update_rate = full ? NUM_FACES : App::gfx_envmap_rate->getInt();
 
     if (!App::gfx_envmap_enabled->getBool())
+    {
+        return;
+    }
+
+    // Held off for heat. Deliberately a separate runtime state rather than the
+    // CVar the governor used to overwrite - see ThermalGovernor.h.
+    if (IsThermalEnvmapSuppressed())
+    {
+        return;
+    }
+
+    // `gfx_envmap_rate` already bounds faces per batch; this second dimension
+    // bounds how often a batch runs. It preserves dynamic reflections while
+    // letting a tier trade temporal freshness for whole-scene render work.
+    // Full refreshes (spawn/setup diagnostics) deliberately bypass the cadence.
+    if (!full)
+    {
+        const int interval = Ogre::Math::Clamp(App::gfx_envmap_interval->getInt(), 1, 60);
+        if (++m_update_interval_countdown < interval)
+            return;
+        m_update_interval_countdown = 0;
+    }
+
+    // Re-check on a slow cadence, not just when an actor spawns. The spawn hook
+    // fires while a vehicle's softbody beams are still attached and visible -
+    // they are hidden a frame or two later by `UpdateRods` - so a decision
+    // cached at that instant sees `tracks/Chrome` on a rod that is never drawn
+    // and concludes, permanently, that the cubemap is sampled. Re-scanning
+    // periodically lets the steady state win; being wrong for a second costs a
+    // slightly stale reflection, which is not a defect worth a permanent 12 ms.
+    if (++m_sampled_recheck_countdown >= 120)
+    {
+        m_sampled_recheck_countdown = 0;
+        m_sampled_dirty = true;
+    }
+
+    if (App::gfx_envmap_lazy->getBool() && !this->IsSampledByAnyMaterial())
     {
         return;
     }
@@ -236,22 +354,30 @@ void RoR::GfxEnvmap::UpdateEnvMap(Ogre::Vector3 center, GfxActor* gfx_actor, boo
 
     for (int i = 0; i < update_rate; i++)
     {
-#ifdef USE_CAELUM
+#ifdef __ANDROID__
+        // Keep the face index in the trace name. A cubemap batch is already
+        // staggered, but the six views do not have equal cost (skyward versus
+        // terrain-heavy directions). Aggregate timing hid the recurrent HIGH
+        // spikes inside SceneAndGui and made cadence tuning guesswork.
+        static const char* const face_trace_names[NUM_FACES] = {
+            "Trussline.EnvmapFace0", "Trussline.EnvmapFace1",
+            "Trussline.EnvmapFace2", "Trussline.EnvmapFace3",
+            "Trussline.EnvmapFace4", "Trussline.EnvmapFace5"
+        };
+        AndroidTraceScope face_trace(face_trace_names[m_update_round]);
+#endif
         // caelum needs to know that we changed the cameras
         if (App::GetGameContext()->GetTerrain()->getSkyManager())
         {
             App::GetGameContext()->GetTerrain()->getSkyManager()->NotifySkyCameraChanged(m_cameras[m_update_round]);
         }
-#endif // USE_CAELUM
         m_render_targets[m_update_round]->update();
         m_update_round = (m_update_round + 1) % NUM_FACES;
     }
-#ifdef USE_CAELUM
     if (App::GetGameContext()->GetTerrain()->getSkyManager())
     {
         App::GetGameContext()->GetTerrain()->getSkyManager()->NotifySkyCameraChanged(App::GetCameraManager()->GetCamera());
     }
-#endif // USE_CAELUM
 
     if (gfx_actor != nullptr)
     {

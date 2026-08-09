@@ -20,6 +20,8 @@
 */
 
 #include "GfxScene.h"
+#include "GfxActor.h"
+#include "Vec3Ogre.h"
 
 #include "AppContext.h"
 #include "Actor.h"
@@ -27,13 +29,15 @@
 #include "ApproxMath.h"
 #include "Console.h"
 #include "DustPool.h"
-#include "HydraxWater.h"
 #include "GameContext.h"
 #include "GUIManager.h"
 #include "GUIUtils.h"
 #include "GUI_DirectionArrow.h"
+#include "IGfxWater.h"
 #include "OverlayWrapper.h"
+#include "ShadowManager.h"
 #include "SkyManager.h"
+#include "TonemapSRS.h"
 #include "SkyXManager.h"
 #include "TerrainGeometryManager.h"
 #include "Terrain.h"
@@ -44,19 +48,42 @@
 
 #include <Ogre.h>
 #include <RTShaderSystem/OgreRTShaderSystem.h>
+#include <RTShaderSystem/OgreShaderRenderState.h>
+#include <Terrain/OgreTerrainGroup.h>
 
 using namespace Ogre;
 using namespace RoR;
 
+// GfxScene.h cannot see the visibility flags without pulling Application.h into
+// a widely-included header, so the coupling it documents is checked here.
+static_assert((GfxScene::TERRAIN_MAIN_LIGHT_MASK & RoR::DEPTHMAP_ENABLED) != 0,
+    "The sun's light mask doubles as the shadow-caster viewport's visibility mask; "
+    "without DEPTHMAP_ENABLED every vehicle is culled out of the shadow map.");
+static_assert((GfxScene::TERRAIN_MAIN_LIGHT_MASK & RoR::DEPTHMAP_DISABLED) == 0,
+    "Objects flagged DEPTHMAP_DISABLED must stay out of the shadow caster pass.");
+static_assert((GfxScene::SCENE_LIGHT_MASK & 0x80000000u) == 0,
+    "Bit 31 must stay exclusive to the terrain sun.");
+
 void GfxScene::CreateDustPools()
 {
     ROR_ASSERT(m_dustpools.size() == 0);
-    m_dustpools["dust"]   = new DustPool(m_scene_manager, "tracks/Dust",   20);
-    m_dustpools["clump"]  = new DustPool(m_scene_manager, "tracks/Clump",  20);
-    m_dustpools["sparks"] = new DustPool(m_scene_manager, "tracks/Sparks", 10);
-    m_dustpools["drip"]   = new DustPool(m_scene_manager, "tracks/Drip",   50);
-    m_dustpools["splash"] = new DustPool(m_scene_manager, "tracks/Splash", 20);
-    m_dustpools["ripple"] = new DustPool(m_scene_manager, "tracks/Ripple", 20);
+    // Preserve every effect on every quality tier, but bound the number of
+    // simultaneously active shared emitters. This is a creation-time budget:
+    // the normal preset reload/restart notice already covers it, while custom
+    // vehicle particle systems remain authored and functional.
+    const int budget_percent = Ogre::Math::Clamp(App::gfx_particle_budget->getInt(), 10, 100);
+    const auto scaled = [budget_percent](int full_size)
+    {
+        return std::max(1, (full_size * budget_percent + 99) / 100);
+    };
+    m_dustpools["dust"]   = new DustPool(m_scene_manager, "tracks/Dust",   scaled(20));
+    m_dustpools["clump"]  = new DustPool(m_scene_manager, "tracks/Clump",  scaled(20));
+    m_dustpools["sparks"] = new DustPool(m_scene_manager, "tracks/Sparks", scaled(10));
+    m_dustpools["drip"]   = new DustPool(m_scene_manager, "tracks/Drip",   scaled(50));
+    m_dustpools["splash"] = new DustPool(m_scene_manager, "tracks/Splash", scaled(20));
+    m_dustpools["ripple"] = new DustPool(m_scene_manager, "tracks/Ripple", scaled(20));
+    RoR::LogFormat("[RoR|Gfx] Particle pool budget: %d%% (%d shared emitters)",
+        budget_percent, scaled(20) * 4 + scaled(10) + scaled(50));
 }
 
 void GfxScene::ClearScene()
@@ -125,7 +152,34 @@ public:
         if (!m_shader_generator->createShaderBasedTechnique(
                 *original_material, Ogre::MaterialManager::DEFAULT_SCHEME_NAME, scheme_name))
         {
-            return nullptr;
+            // Nothing to build a shader technique *from*. The usual cause is a
+            // downloaded mod whose material names GPU programs this build cannot
+            // supply - overwhelmingly Cg, which ~15 years of community content
+            // ships and which Trussline deliberately does not load (LEGAL.md).
+            // An unsupported technique leaves `getSupportedTechniques()` empty,
+            // so RTSS has no source pass and the surface renders blank.
+            //
+            // Salvaging it is worth more than failing it: the texture units and
+            // blending in those passes are ordinary state that RTSS can shade
+            // perfectly well. The mod loses its custom shader effect and gets a
+            // correctly-lit standard surface instead of a white hole.
+            //
+            // NOTE: a material with *no* supported technique never reaches this
+            // listener at all - `Material::getBestTechnique` returns null before
+            // consulting it when `mSupportedTechniques` is empty. That case is
+            // handled up front by `GfxScene::SalvageUnsupportedMaterials()`,
+            // which runs after each content group is initialised. This branch
+            // only catches the narrower case where something is supported but
+            // RTSS still could not build from it.
+            if (!GfxScene::StripUnsupportedProgramRefs(original_material))
+            {
+                return nullptr;
+            }
+            if (!m_shader_generator->createShaderBasedTechnique(
+                    *original_material, Ogre::MaterialManager::DEFAULT_SCHEME_NAME, scheme_name))
+            {
+                return nullptr;
+            }
         }
 
         m_shader_generator->validateMaterial(scheme_name, *original_material);
@@ -142,6 +196,110 @@ private:
     Ogre::RTShader::ShaderGenerator* m_shader_generator = nullptr;
 };
 
+bool GfxScene::StripUnsupportedProgramRefs(Ogre::Material* material)
+{
+    if (material->getNumSupportedTechniques() > 0)
+        return false; // Something already works; leave the author's intent alone.
+
+    bool stripped = false;
+    for (Ogre::Technique* tech : material->getTechniques())
+    {
+        for (Ogre::Pass* pass : tech->getPasses())
+        {
+            // `hasGpuProgram` covers the ref regardless of whether the named
+            // program failed to compile or was never created at all.
+            const Ogre::GpuProgramType types[] = {
+                Ogre::GPT_VERTEX_PROGRAM, Ogre::GPT_FRAGMENT_PROGRAM, Ogre::GPT_GEOMETRY_PROGRAM };
+            for (Ogre::GpuProgramType type : types)
+            {
+                if (!pass->hasGpuProgram(type))
+                    continue;
+                pass->setGpuProgram(type, Ogre::BLANKSTRING);
+                stripped = true;
+            }
+        }
+    }
+
+    if (!stripped)
+        return false;
+
+    const std::string reason = material->getUnsupportedTechniquesExplanation();
+
+    // Recompile so the techniques are re-evaluated now the refs are gone.
+    material->compile();
+
+    const bool recovered = material->getNumSupportedTechniques() > 0;
+    RoR::LogFormat("[RoR|Gfx] Material '%s' named GPU programs this build cannot supply "
+                   "(Cg is deliberately not loaded); stripped them and %s. Original reason: %s",
+        material->getName().c_str(),
+        recovered ? "recovered a shadeable technique" : "it is still unsupported",
+        reason.c_str());
+
+    return recovered;
+}
+
+size_t GfxScene::SalvageUnsupportedMaterials()
+{
+    // Runs after a content group is initialised, because a material with *no*
+    // supported technique never reaches the scheme-not-found listener at all -
+    // `Material::getBestTechnique` short-circuits on an empty supported list.
+    // That is precisely the shape a downloaded mod takes when its Cg programs
+    // cannot be created, so it has to be swept for rather than waited for.
+    // Snapshot first. The body compiles materials, and compiling one is not
+    // contractually forbidden from touching the manager's map; holding a live
+    // iterator across that is a dangling-iterator bug waiting for an allocator
+    // that happens to reuse the memory.
+    std::vector<Ogre::MaterialPtr> materials;
+    for (const auto& entry : Ogre::MaterialManager::getSingleton().getResourceIterator())
+    {
+        materials.push_back(Ogre::static_pointer_cast<Ogre::Material>(entry.second));
+    }
+
+    size_t recovered = 0;
+    for (const Ogre::MaterialPtr& material : materials)
+    {
+        if (!material)
+            continue;
+
+        // `compile()`, NOT `load()`. Materials are compiled lazily on first
+        // `getBestTechnique()`, so before that `getNumSupportedTechniques()`
+        // reads 0 for *every* material, supportable or not - there is nothing
+        // to test until something compiles them. `load()` does compile (via
+        // `Material::prepareImpl`), but it then runs `loadImpl()`, which loads
+        // every technique it just found supported: every texture of every
+        // material in the manager, uploaded to the GPU, on every content-group
+        // init, for materials the scene may never render. `compile()` is the
+        // half we actually need and it touches no device resources.
+        //
+        // Found by the x86_64/SwiftShader run (V-152): that force-load walked
+        // into an ASTC upload that faults inside OGRE's Vulkan
+        // `blitFromMemory`, taking terrain load down with SIGSEGV.
+        //
+        // Gated on the count so an already-compiled material is never
+        // recompiled - `compile()` re-runs `autoManageTextureUnits` pass
+        // splitting, which is not something to redo over an already-split
+        // technique.
+        if (material->getNumSupportedTechniques() == 0)
+        {
+            material->compile();
+        }
+        if (material->getNumSupportedTechniques() > 0)
+            continue;
+
+        if (GfxScene::StripUnsupportedProgramRefs(material.get()))
+        {
+            ++recovered;
+        }
+    }
+
+    if (recovered > 0)
+    {
+        RoR::LogFormat("[RoR|Gfx] Recovered %u otherwise-blank material(s) by dropping "
+                       "unsupported GPU program references.", static_cast<unsigned>(recovered));
+    }
+    return recovered;
+}
+
 void GfxScene::Init()
 {
     ROR_ASSERT(!m_scene_manager);
@@ -152,6 +310,40 @@ void GfxScene::Init()
     m_gfx_freebeams_grouping_node = m_scene_manager->getRootSceneNode()->createChildSceneNode("FreeBeam Visuals");
 
     m_skidmark_conf.LoadDefaultSkidmarkDefs();
+}
+
+Ogre::Light* GfxScene::CreateSceneLight()
+{
+    Ogre::Light* light = m_scene_manager->createLight();
+    light->setLightMask(SCENE_LIGHT_MASK);
+    return light;
+}
+
+Ogre::Light* GfxScene::CreateSceneLight(const Ogre::String& name)
+{
+    Ogre::Light* light = m_scene_manager->createLight(name);
+    light->setLightMask(SCENE_LIGHT_MASK);
+    return light;
+}
+
+void GfxScene::SetTerrainMainLight(Ogre::Light* main_light)
+{
+    // Sky plugins create their lights internally, before Terrain identifies
+    // which one is the sun. Normalise every existing light first; lights born
+    // later go through CreateSceneLight() and inherit the scene-only mask.
+    const Ogre::SceneManager::MovableObjectMap& lights =
+        m_scene_manager->getMovableObjects(Ogre::MOT_LIGHT);
+    for (const auto& entry : lights)
+    {
+        static_cast<Ogre::Light*>(entry.second)->setLightMask(SCENE_LIGHT_MASK);
+    }
+
+    if (main_light != nullptr)
+    {
+        main_light->setLightMask(TERRAIN_MAIN_LIGHT_MASK);
+        RoR::LogFormat("[RoR|Gfx] Reserved terrain main light '%s' (mask 0x%08x)",
+            main_light->getName().c_str(), TERRAIN_MAIN_LIGHT_MASK);
+    }
 }
 
 void GfxScene::InitShaderGenerator()
@@ -174,6 +366,37 @@ void GfxScene::InitShaderGenerator()
     m_shader_generator = Ogre::RTShader::ShaderGenerator::getSingletonPtr();
     m_shader_generator->addSceneManager(m_scene_manager);
 
+    // Declare the scene's single light up front. RTSS only raises a scheme's
+    // light count when it first *renders* and sees a light, which is after the
+    // terrain and any load-time material has already been generated - and two
+    // sub-render states degrade silently at count zero rather than failing:
+    // `IntegratedPSSM3::preAddToRenderState` drops the shadow term outright
+    // (V-140), and `CookTorranceLighting::addFunctionInvocations` emits no
+    // lighting call at all, which would leave a ported PBR material flat
+    // ambient. Generation order must not decide whether a material is lit. The
+    // scene is single-light by design at this tier (V-100/V-123), so declaring
+    // one is honest rather than a guess.
+    m_shader_generator->getRenderState(Ogre::MSN_SHADERGEN)->setLightCount(1);
+
+    // ROADMAP 6.4 tonemapping. Registered as a scheme-wide sub-render-state so
+    // it reaches every generated material - terrain, vehicles, props - without
+    // a single material script naming it. Kept per-material rather than as a
+    // full-screen post pass on purpose: see TonemapSRS.h.
+    if (App::gfx_tonemap->getBool())
+    {
+        m_tonemap_srs_factory = new TonemapSRSFactory();
+        m_shader_generator->addSubRenderStateFactory(m_tonemap_srs_factory);
+
+        Ogre::RTShader::SubRenderState* tonemap =
+            m_shader_generator->createSubRenderState(TonemapSRS::Type);
+        m_shader_generator->getRenderState(Ogre::MSN_SHADERGEN)
+            ->addTemplateSubRenderState(tonemap);
+
+        RoR::LogFormat("[RoR|Gfx] tonemapping enabled (exposure %.2f, grade %.2f, saturation %.2f)",
+            App::gfx_tonemap_exposure->getFloat(), App::gfx_tonemap_grade->getFloat(),
+            App::gfx_tonemap_saturation->getFloat());
+    }
+
     m_scheme_resolver = new SchemeResolverListener(m_shader_generator);
     Ogre::MaterialManager::getSingleton().addListener(m_scheme_resolver);
 
@@ -185,6 +408,8 @@ void GfxScene::UpdateScene(float dt)
 {
     // NOTE: The `dt` parameter here is simulation time (0 when paused), not real time!
     // ================================================================================
+
+    GfxActor::ResetFrameFlexbodyTimers();
 
     // Actors - start threaded tasks
     for (GfxActor* gfx_actor: m_live_gfx_actors)
@@ -208,17 +433,9 @@ void GfxScene::UpdateScene(float dt)
         RoR::App::GetCameraManager()->GetCamera()->setFOVy(Ogre::Degree(fov));
     }
 
-    // Particles
+    // Particle movement (generation runs before physics restarts in UpdateActorPrePhysicsVisuals()).
     if (App::gfx_particles_mode->getInt() == 1)
     {
-        // Generate particles as needed
-        for (GfxActor* gfx_actor: m_all_gfx_actors)
-        {
-            float dt_actor = (!gfx_actor->GetSimDataBuffer().simbuf_physics_paused) ? dt : 0.f;
-            gfx_actor->UpdateParticles(dt_actor);
-        }
-
-        // Update particle movement
         for (auto itor : m_dustpools)
         {
             itor.second->update();
@@ -246,7 +463,7 @@ void GfxScene::UpdateScene(float dt)
     {
         if (player_gfx_actor != nullptr)
         {
-            gfx_water->SetReflectionPlaneHeight(water->CalcWavesHeight(player_gfx_actor->GetSimDataBuffer().simbuf_pos));
+            gfx_water->SetReflectionPlaneHeight(water->CalcWavesHeight(ToVec3(player_gfx_actor->GetSimDataBuffer().simbuf_pos)));
         }
         else
         {
@@ -256,13 +473,11 @@ void GfxScene::UpdateScene(float dt)
     }
 
     // Terrain - sky
-#ifdef USE_CAELUM
     SkyManager* sky = App::GetGameContext()->GetTerrain()->getSkyManager();
     if (sky != nullptr)
     {
-        sky->DetectSkyUpdate();
+        sky->UpdateSky(dt);
     }
-#endif
 
     SkyXManager* skyx_man = App::GetGameContext()->GetTerrain()->getSkyXManager();
     if (skyx_man != nullptr)
@@ -309,11 +524,10 @@ void GfxScene::UpdateScene(float dt)
     for (GfxActor* gfx_actor: m_all_gfx_actors)
     {
         float dt_actor = (!gfx_actor->GetSimDataBuffer().simbuf_physics_paused) ? dt : 0.f;
-        if (gfx_actor->IsActorLive())
+        if (gfx_actor->GetSimDataBuffer().simbuf_actor_state < ActorState::LOCAL_SLEEPING)
         {
             gfx_actor->UpdateRods();
             gfx_actor->UpdateCabMesh();
-            gfx_actor->UpdateWingMeshes();
             gfx_actor->UpdateAirbrakes();
             gfx_actor->UpdateCParticles();
             gfx_actor->UpdateExhausts();
@@ -331,11 +545,12 @@ void GfxScene::UpdateScene(float dt)
         player_gfx_actor->UpdateVideoCameras(dt_actor);
 
         // The old-style render-to-texture dashboard (based on OGRE overlays)
-        if (m_simbuf.simbuf_player_actor->ar_driveable == TRUCK && m_simbuf.simbuf_player_actor->ar_engine != nullptr)
+        const ActorSB& player_simbuf = player_gfx_actor->GetSimDataBuffer();
+        if (player_simbuf.simbuf_driveable == TRUCK && player_simbuf.simbuf_has_engine)
         {
             RoR::App::GetOverlayWrapper()->UpdateLandVehicleHUD(player_gfx_actor);
         }
-        else if (m_simbuf.simbuf_player_actor->ar_driveable == AIRPLANE)
+        else if (player_simbuf.simbuf_driveable == AIRPLANE)
         {
             RoR::App::GetOverlayWrapper()->UpdateAerialHUD(player_gfx_actor);
         }
@@ -352,6 +567,209 @@ void GfxScene::UpdateScene(float dt)
     {
         gfx_actor->FinishWheelUpdates();
         gfx_actor->FinishFlexbodyTasks();
+    }
+
+    // ROADMAP 6.4 bloom, applied live so its cost can be A/B'd without
+    // relaunching - the same treatment the 6.1 sorting trade got. The chain is
+    // built (see trussline_bloom.compositor) precisely so the bandwidth question
+    // has a number rather than an argument.
+    {
+        static bool s_bloom_active = false;
+        const bool want_bloom = App::gfx_bloom->getBool();
+        if (want_bloom != s_bloom_active)
+        {
+            Ogre::Viewport* vp = App::GetAppContext()->GetViewport();
+            try
+            {
+                if (want_bloom && !s_bloom_active)
+                {
+                    Ogre::CompositorManager::getSingleton().addCompositor(vp, "Trussline/Bloom");
+                    Ogre::CompositorManager::getSingleton().setCompositorEnabled(vp, "Trussline/Bloom", true);
+                }
+                else if (!want_bloom && s_bloom_active)
+                {
+                    Ogre::CompositorManager::getSingleton().setCompositorEnabled(vp, "Trussline/Bloom", false);
+                    Ogre::CompositorManager::getSingleton().removeCompositor(vp, "Trussline/Bloom");
+                }
+                s_bloom_active = want_bloom;
+                RoR::LogFormat("[RoR|Gfx] bloom %s", want_bloom ? "enabled" : "disabled");
+            }
+            catch (Ogre::Exception& e)
+            {
+                // A compositor that will not build is a hard stop for this
+                // feature, not for the frame - report and stay off.
+                RoR::LogFormat("[RoR|Gfx] bloom could not be %s: %s",
+                    want_bloom ? "enabled" : "disabled", e.getFullDescription().c_str());
+                App::gfx_bloom->setVal(false);
+                s_bloom_active = false;
+            }
+        }
+    }
+
+    // ROADMAP 6.1 front-to-back trade, applied live so it can be A/B'd without
+    // relaunching. Also reports the render statistics the decision needs:
+    // front-to-back should *raise* batch count (less pass grouping) while
+    // lowering GPU time if overdraw was the constraint. If batches climb and
+    // frame time does not improve, the trade is a loss and stays off.
+    {
+        const bool want_ftb = App::gfx_sort_front_to_back->getBool();
+#ifdef OGRE_HAS_TRUSSLINE_SOLIDS_ORGANISATION
+        // Only the Android superbuild's OGRE carries the settable mode; the
+        // desktop build takes OGRE from conan unpatched, so this whole switch
+        // compiles out there and desktop keeps stock pass-grouped behaviour.
+        const auto mode = want_ftb ? Ogre::QueuedRenderableCollection::OM_SORT_ASCENDING
+                                   : Ogre::QueuedRenderableCollection::OM_PASS_GROUP;
+        if (m_scene_manager->getSolidsOrganisationMode() != mode)
+        {
+            m_scene_manager->setSolidsOrganisationMode(mode);
+            RoR::LogFormat("[RoR|Gfx] solids organisation: %s",
+                want_ftb ? "front-to-back (OM_SORT_ASCENDING)" : "pass-grouped (OM_PASS_GROUP)");
+        }
+#endif
+
+        static int s_overdraw_probe_countdown = 0;
+        if (App::diag_overdraw_stats->getBool() && --s_overdraw_probe_countdown <= 0)
+        {
+            s_overdraw_probe_countdown = 120;
+
+            // Interleaved A/B. Running one variant, relaunching and running the
+            // other does not work on this device: the SoC's clocks fall off a
+            // cliff ~25-30 s after load and keep drifting with case temperature,
+            // so the second run is measured on slower silicon than the first and
+            // the difference between variants is buried under the difference
+            // between thermal states. (Observed directly: `phys`, which cannot
+            // depend on any render setting, moved 8 -> 17 ms between two runs of
+            // the same build.) Flipping the variable under test every few
+            // samples inside *one* run interleaves the two populations, so slow
+            // drift lands on both sides equally and the paired difference
+            // survives it.
+            //
+            // Set `diag_ab_cvar` to the name of a bool CVar to alternate it.
+            static int s_ab_block = 0;
+            CVar* ab_cvar = nullptr;
+            const std::string ab_name = App::diag_ab_cvar->getStr();
+            if (!ab_name.empty())
+            {
+                ab_cvar = App::GetConsole()->cVarFind(ab_name);
+                if (ab_cvar != nullptr && ++s_ab_block >= 8) // ~30 s per block
+                {
+                    s_ab_block = 0;
+                    ab_cvar->setVal(!ab_cvar->getBool());
+                }
+            }
+            Ogre::Viewport* vp = App::GetAppContext()->GetViewport();
+            const Ogre::RenderTarget::FrameStats& stats =
+                App::GetAppContext()->GetRenderWindow()->getStatistics();
+            // Physics and sync-wait alongside the render counters, because the
+            // interesting question is no longer "how much is the GPU doing" but
+            // "does any of it overlap". V-157 inferred a serialized frame from
+            // the shape of a resolution sweep; `sync` measured directly is the
+            // same claim without the inference. Rule of thumb: sync near zero
+            // means physics is hidden behind rendering, sync near `phys` means
+            // the frame is end-to-end and the two costs simply add.
+            ActorManager* am = App::GetGameContext()->GetActorManager();
+            const float phys_ms = am != nullptr ? am->GetLastPhysicsMs() : 0.f;
+            const float sync_ms = am != nullptr ? am->GetLastSyncWaitMs() : 0.f;
+            const float frame_ms = stats.lastFPS > 0.f ? 1000.f / stats.lastFPS : 0.f;
+
+            RoR::LogFormat("[RoR|Gfx] overdraw probe [%s]: %u tris / %u batches, "
+                           "last %.1f fps (avg %.1f, worst %.1f) | frame %.1f ms, "
+                           "phys %.1f ms, sync %.1f ms, flexjoin %.1f ms, flexupload %.1f ms"
+                           " | ab %s=%s",
+                want_ftb ? "front-to-back" : "pass-grouped",
+                static_cast<unsigned>(vp->_getNumRenderedFaces()),
+                static_cast<unsigned>(vp->_getNumRenderedBatches()),
+                stats.lastFPS, stats.avgFPS, stats.worstFPS,
+                frame_ms, phys_ms, sync_ms,
+                GfxActor::GetFrameFlexbodyJoinMs(), GfxActor::GetFrameFlexbodyUploadMs(),
+                ab_cvar != nullptr ? ab_name.c_str() : "none",
+                ab_cvar != nullptr ? (ab_cvar->getBool() ? "1" : "0") : "-");
+        }
+    }
+
+    // Base resource groups are parsed after GfxScene::Init (RTSS comes up
+    // first, then ror.material and friends), so they cannot be swept during
+    // init. Do it once on the first frame; mod bundles get their own sweep as
+    // each group is initialised in CacheSystem.
+    static bool s_base_materials_salvaged = false;
+    if (!s_base_materials_salvaged)
+    {
+        s_base_materials_salvaged = true;
+        GfxScene::SalvageUnsupportedMaterials();
+    }
+
+    // Mod-compatibility triage: report exactly how one material resolves under
+    // the shadergen scheme. Downloaded mods fail in ways a screenshot cannot
+    // distinguish - a blank surface looks the same whether the texture is
+    // missing, the technique is unsupported, or the material was never found -
+    // so this prints which of those it actually is.
+    static bool s_material_probe_done = false;
+    if (!s_material_probe_done && !App::diag_material_probe->getStr().empty())
+    {
+        s_material_probe_done = true;
+        const std::string probe_name = App::diag_material_probe->getStr();
+        Ogre::MaterialPtr mat = Ogre::MaterialManager::getSingleton().getByName(probe_name);
+        if (!mat)
+        {
+            RoR::LogFormat("[RoR|Gfx] material probe '%s': NOT FOUND in any resource group",
+                probe_name.c_str());
+        }
+        else
+        {
+            mat->load();
+            const size_t supported_before = mat->getNumSupportedTechniques();
+            // Asking for the best technique is what triggers the scheme-not-found
+            // listener, and therefore the salvage path, exactly as a real render
+            // of this material would.
+            Ogre::Technique* best = mat->getBestTechnique(0, nullptr);
+            RoR::LogFormat("[RoR|Gfx] material probe '%s': techniques=%u supported=%u -> %u, "
+                           "best scheme='%s', unsupported reason: %s",
+                probe_name.c_str(),
+                static_cast<unsigned>(mat->getNumTechniques()),
+                static_cast<unsigned>(supported_before),
+                static_cast<unsigned>(mat->getNumSupportedTechniques()),
+                best ? best->getSchemeName().c_str() : "<none>",
+                mat->getUnsupportedTechniquesExplanation().empty()
+                    ? "(none)" : mat->getUnsupportedTechniquesExplanation().c_str());
+        }
+    }
+
+    // Throttled on a frame count rather than `dt`, which is simulation time and
+    // stops advancing while paused - the state worth inspecting is often exactly
+    // the paused one.
+    if (App::diag_shadow_cascade_stats->getBool())
+    {
+        static int s_shadow_diag_countdown = 0;
+        if (--s_shadow_diag_countdown <= 0)
+        {
+            s_shadow_diag_countdown = 120;
+            if (App::GetGameContext()->GetTerrain())
+            {
+                App::GetGameContext()->GetTerrain()->getShadowManager()->logCascadeDiagnostics();
+            }
+        }
+    }
+}
+
+void GfxScene::UpdateActorPrePhysicsVisuals(float dt)
+{
+    for (GfxActor* gfx_actor: m_all_gfx_actors)
+    {
+        const ActorSB& simbuf = gfx_actor->GetSimDataBuffer();
+        if (simbuf.simbuf_actor_state < ActorState::LOCAL_SLEEPING)
+        {
+            // FlexAirfoil's deformation/control state is written by the solver
+            // and is not part of ActorSB. Consume it while physics is halted.
+            gfx_actor->UpdateWingMeshes();
+        }
+
+        if (App::gfx_particles_mode->getInt() == 1)
+        {
+            // Particle generation reads detailed collision and water state
+            // directly from nodes. Consume it before the asynchronous task too.
+            const float dt_actor = (!simbuf.simbuf_physics_paused) ? dt : 0.f;
+            gfx_actor->UpdateParticles(dt_actor);
+        }
     }
 }
 
@@ -379,6 +797,11 @@ DustPool* GfxScene::GetDustPool(const char* name)
 void GfxScene::RegisterGfxActor(RoR::GfxActor* gfx_actor)
 {
     m_all_gfx_actors.push_back(gfx_actor);
+
+    // A spawned actor can bring materials the reflection probe's "is anyone
+    // sampling this?" scan has not seen - a chrome-bodied mod truck is exactly
+    // the case the skip must not break - so make the next update re-scan.
+    m_envmap.InvalidateSampledCache();
 }
 
 void GfxScene::BufferSimulationData()

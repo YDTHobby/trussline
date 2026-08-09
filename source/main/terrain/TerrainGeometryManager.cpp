@@ -26,6 +26,7 @@
 #include "ContentManager.h"
 #include "Language.h"
 #include "GfxScene.h"
+#include "TonemapSRS.h"
 #include "GUIManager.h"
 #include "GUI_LoadingWindow.h"
 #include "Terrain.h"
@@ -99,6 +100,77 @@ protected:
     Ogre::String m_material_name;
     bool m_clone_material;
     bool m_add_normal_map;
+};
+
+/// Stock OGRE 14 terrain shaders intentionally budget one dynamic light. The
+/// unfiltered pass used whichever nearby light sorted first, so enabling a
+/// vehicle flare could replace the directional sun and darken the whole page.
+/// Restrict every generated terrain pass to the sun's dedicated light-mask bit
+/// while retaining the one-light shader and its measured mobile cost.
+class TrusslineTerrainMaterialGenerator : public Ogre::TerrainMaterialGeneratorA
+{
+public:
+    TrusslineTerrainMaterialGenerator()
+    {
+        // ROADMAP 6.4 tonemapping. The terrain never sees the MSN_SHADERGEN
+        // scheme template - `TerrainMaterialGeneratorA` builds its own state
+        // from a fixed SRS list, which is why a scheme-wide stage reached
+        // vehicles but not the ground (V-144, and the same structure that hid
+        // PSSM's debug tint in V-139).
+        //
+        // Add it to *this generator's* template instead. Every per-page material
+        // is built with `mainRenderState->link(*tplRS, pass, pass)`, so the stage
+        // is present when the state is first constructed. That matters: the
+        // earlier attempt injected into the already-built per-pass state with
+        // releasePrograms/acquirePrograms, which silently dropped the terrain's
+        // own TerrainTransform/TerrainSurface states and flattened the ground to
+        // a single colour (variance stdev 7.90 -> 0.00). Building it in from the
+        // start has nothing to clobber.
+        if (!App::gfx_tonemap->getBool())
+            return;
+
+        Ogre::RTShader::ShaderGenerator* sg = App::GetGfxScene()->GetShaderGenerator();
+        Ogre::RTShader::RenderState* tpl = this->getMainRenderState();
+        if (!sg || !tpl)
+            return;
+
+        if (Ogre::RTShader::SubRenderState* tonemap = sg->createSubRenderState(TonemapSRS::Type))
+        {
+            tpl->addTemplateSubRenderState(tonemap);
+            RoR::LogFormat("[RoR|Gfx] tonemapping added to the terrain material template");
+        }
+    }
+
+    Ogre::MaterialPtr generate(const Ogre::Terrain* terrain) override
+    {
+        Ogre::MaterialPtr material = Ogre::TerrainMaterialGeneratorA::generate(terrain);
+        ApplyTerrainLightMask(material);
+        return material;
+    }
+
+    Ogre::MaterialPtr generateForCompositeMap(const Ogre::Terrain* terrain) override
+    {
+        Ogre::MaterialPtr material = Ogre::TerrainMaterialGeneratorA::generateForCompositeMap(terrain);
+        ApplyTerrainLightMask(material);
+        return material;
+    }
+
+private:
+    static void ApplyTerrainLightMask(const Ogre::MaterialPtr& material)
+    {
+        if (!material)
+            return;
+
+        for (unsigned short technique_index = 0;
+             technique_index < material->getNumTechniques(); ++technique_index)
+        {
+            Ogre::Technique* technique = material->getTechnique(technique_index);
+            for (unsigned short pass_index = 0; pass_index < technique->getNumPasses(); ++pass_index)
+            {
+                technique->getPass(pass_index)->setLightMask(GfxScene::TERRAIN_MAIN_LIGHT_MASK);
+            }
+        }
+    }
 };
 
 Ogre::MaterialPtr Terrn2CustomMaterial::generate(const Ogre::Terrain* terrain)
@@ -438,7 +510,7 @@ void TerrainGeometryManager::configureTerrainDefaults()
     else
     {
         terrainOptions->setDefaultMaterialGenerator(
-            Ogre::TerrainMaterialGeneratorPtr(new Ogre::TerrainMaterialGeneratorA()));
+            Ogre::TerrainMaterialGeneratorPtr(new TrusslineTerrainMaterialGenerator()));
     }
     // Configure global
     terrainOptions->setMaxPixelError(m_spec->max_pixel_error);
@@ -483,6 +555,17 @@ void TerrainGeometryManager::configureTerrainDefaults()
                 matProfile->setLayerSpecularMappingEnabled(m_spec->spec_map_enabled);
             }
             matProfile->setLayerParallaxMappingEnabled(m_spec->parallax_enabled);
+
+            // Do not "fix" the V-99 terrain darkening by raising this
+            // generator's shader light count (TerrainMaterialGeneratorA's
+            // constructor pins mMainRenderState->setLightCount(1), and
+            // getMainRenderState() is public, so it is tempting). Measured on
+            // the Redmi (V-100): a count of 2 still darkens, and 8 fixes the
+            // visual but costs 31% render time - 22.3 fps against the 29.9 fps
+            // baseline. The count would also have to scale with every lamp of
+            // every spawned vehicle. TrusslineTerrainMaterialGenerator now
+            // reserves a light-mask bit for the sun, preserving this one-light
+            // budget without allowing flare lights to displace it.
 
             // setGlobalColourMapEnabled and setReceiveDynamicShadowsDepth were
             // fork-only knobs; the stock SM2Profile has neither. The global

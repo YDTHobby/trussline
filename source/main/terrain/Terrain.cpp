@@ -20,6 +20,7 @@
 */
 
 #include "Terrain.h"
+#include "Vec3Ogre.h"
 
 #include "Actor.h"
 #include "ActorManager.h"
@@ -30,7 +31,6 @@
 #include "GUIManager.h"
 #include "GUI_LoadingWindow.h"
 #include "GUI_SurveyMap.h"
-#include "HydraxWater.h"
 #include "Language.h"
 #include "ScriptEngine.h"
 #include "ShadowManager.h"
@@ -61,7 +61,6 @@ RoR::Terrain::Terrain(CacheEntryPtr entry, Terrn2DocumentPtr def)
     , m_main_light(0)
     , m_paged_detail_factor(0.0f)
     , m_cur_gravity(DEFAULT_GRAVITY)
-    , m_hydrax_water(nullptr)
     , m_cache_entry(entry)
     , m_def(def)
 {
@@ -85,13 +84,11 @@ void RoR::Terrain::dispose()
 
     //I think that the order is important
 
-#ifdef USE_CAELUM
     if (m_sky_manager != nullptr)
     {
         delete(m_sky_manager);
         m_sky_manager = nullptr;
     }
-#endif // USE_CAELUM
 
     if (SkyX_manager != nullptr)
     {
@@ -103,11 +100,6 @@ void RoR::Terrain::dispose()
     {
         App::GetGfxScene()->GetSceneManager()->destroyAllLights();
         m_main_light = nullptr;
-    }
-
-    if (m_hydrax_water != nullptr)
-    {
-        m_gfx_water.reset(); // TODO: Currently needed - research and get rid of this ~ only_a_ptr, 08/2018
     }
 
     if (m_object_manager != nullptr)
@@ -172,7 +164,7 @@ bool RoR::Terrain::initialize()
     loading_window->SetProgress(27, _L("Initializing Light Subsystem"));
     this->initLight();
 
-    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() != GfxSkyMode::CAELUM) //Caelum has its own fog management
+    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() != GfxSkyMode::TRUSSLINE) //the procedural sky manages its own fog
     {
         loading_window->SetProgress(29, _L("Initializing Fog Subsystem"));
         this->initFog();
@@ -249,35 +241,25 @@ void RoR::Terrain::initCamera()
     else
     {
         // disabled in global config
-        if (App::gfx_water_mode->getEnum<GfxWaterMode>() != GfxWaterMode::HYDRAX)
-            App::GetCameraManager()->GetCamera()->setFarClipDistance(0); //Unlimited
-        else
-            App::GetCameraManager()->GetCamera()->setFarClipDistance(9999 * 6); //Unlimited for hydrax and stuff
+        App::GetCameraManager()->GetCamera()->setFarClipDistance(0); //Unlimited
     }
 }
 
 void RoR::Terrain::initSkySubSystem()
 {
-#ifdef USE_CAELUM
-    // Caelum skies
-    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::CAELUM)
+    // Trussline procedural sky (replaced Caelum - ROADMAP 6.3)
+    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::TRUSSLINE)
     {
         m_sky_manager = new SkyManager();
-
-        // try to load caelum config
-        if (!m_def->caelum_config.empty() && ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(m_def->caelum_config))
+        // Terrains still carry the legacy fog range beside their old sky config;
+        // the range is the only part that survived the replacement.
+        m_sky_manager->ApplyTerrainSettings(m_def->caelum_fog_start, m_def->caelum_fog_end);
+        if (App::diag_sky_time->getFloat() >= 0.f)
         {
-            // config provided and existing, use it :)
-            m_sky_manager->LoadCaelumScript(m_def->caelum_config, m_def->caelum_fog_start, m_def->caelum_fog_end);
-        }
-        else
-        {
-            // no config provided, fall back to the default one
-            m_sky_manager->LoadCaelumScript("ror_default_sky");
+            m_sky_manager->SetTime(App::diag_sky_time->getFloat());
         }
     }
     else
-#endif //USE_CAELUM
     // SkyX skies
     if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::SKYX)
     {
@@ -304,11 +286,9 @@ void RoR::Terrain::initSkySubSystem()
 
 void RoR::Terrain::initLight()
 {
-    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::CAELUM)
+    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::TRUSSLINE)
     {
-#ifdef USE_CAELUM
         m_main_light = m_sky_manager->GetSkyMainLight();
-#endif
     }
     else if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::SKYX)
     {
@@ -319,7 +299,7 @@ void RoR::Terrain::initLight()
         // screw caelum, we will roll our own light
 
         // Create a light
-        m_main_light = App::GetGfxScene()->GetSceneManager()->createLight("MainLight");
+        m_main_light = App::GetGfxScene()->CreateSceneLight("MainLight");
         //directional light for shadow
         m_main_light->setType(Light::LT_DIRECTIONAL);
         m_main_light->setDirection(Ogre::Vector3(0.785, -0.423, 0.453).normalisedCopy());
@@ -330,6 +310,8 @@ void RoR::Terrain::initLight()
         m_main_light->setShadowFarDistance(1000.0f);
         m_main_light->setShadowNearClipDistance(-1);
     }
+
+    App::GetGfxScene()->SetTerrainMainLight(m_main_light);
 }
 
 void RoR::Terrain::initFog()
@@ -398,38 +380,15 @@ void RoR::Terrain::initWater()
         return;
     }
 
-    m_wavefield = std::unique_ptr<Wavefield>(new Wavefield(this->getMaxTerrainSize()));
+    m_wavefield = std::unique_ptr<Wavefield>(new Wavefield(ToVec3(this->getMaxTerrainSize())));
     m_wavefield->SetStaticWaterHeight(m_def->water_height);
 
-    if (App::gfx_water_mode->getEnum<GfxWaterMode>() == GfxWaterMode::HYDRAX)
-    {
-        // try to load hydrax config
-        if (!m_def->hydrax_conf_file.empty() && ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(m_def->hydrax_conf_file))
-        {
-            m_hydrax_water = new HydraxWater(m_def->water_height, m_def->hydrax_conf_file);
-        }
-        else
-        {
-            // no config provided, fall back to the default one
-            m_hydrax_water = new HydraxWater(m_def->water_height);
-        }
-
-        m_gfx_water = std::unique_ptr<IGfxWater>(m_hydrax_water);
-
-        //Apply depth technique to the terrain
-        TerrainGroup::TerrainIterator ti = m_geometry_manager->getTerrainGroup()->getTerrainIterator();
-        while (ti.hasMoreElements())
-        {
-            Ogre::Terrain* t = ti.getNext()->instance;
-            MaterialPtr ptr = t->getMaterial();
-            m_hydrax_water->GetHydrax()->getMaterialManager()->addDepthTechnique(ptr->createTechnique());
-        }
-    }
-    else
-    {
-        m_gfx_water = std::unique_ptr<IGfxWater>(new GfxWater(this->getMaxTerrainSize(), m_def->water_height));
-        m_gfx_water->SetWaterBottomHeight(m_def->water_bottom_height);
-    }
+    // One graphics-water implementation since ROADMAP 6.3: the owned
+    // Trussline/Water shader plane. Hydrax (which generated Cg in code) and the
+    // RTT fresnel modes are gone; `hydrax_conf_file` in terrn2 stays parsed and
+    // ignored so legacy terrains keep loading.
+    m_gfx_water = std::unique_ptr<IGfxWater>(new GfxWater(this->getMaxTerrainSize(), m_def->water_height));
+    m_gfx_water->SetWaterBottomHeight(m_def->water_bottom_height);
 }
 
 void RoR::Terrain::initShadows()

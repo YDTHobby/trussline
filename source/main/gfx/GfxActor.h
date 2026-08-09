@@ -130,6 +130,13 @@ public:
     void                 FinishWheelUpdates();
     void                 FinishFlexbodyTasks();
 
+    /// @name Per-frame flexbody cost split (V-160); reset by GfxScene each frame.
+    /// @{
+    static float         GetFrameFlexbodyJoinMs();
+    static float         GetFrameFlexbodyUploadMs();
+    static void          ResetFrameFlexbodyTimers();
+    /// @}
+
     // Helpers
 
     bool                 IsActorLive() const; //!< Should the visuals be updated for this actor?
@@ -172,6 +179,8 @@ private:
     float                       m_prop_anim_crankfactor_prev = 0.f;
     float                       m_prop_anim_shift_timer = 0.f;
     int                         m_prop_anim_prev_gear = 0;
+    float                       m_videocam_update_credit = 0.f; //!< Fractional number of RTT updates owed by the tier budget.
+    size_t                      m_videocam_update_round = 0;    //!< Phase-staggers multiple cameras instead of updating all on one frame.
 
     // Threaded tasks
     std::vector<std::shared_ptr<Task>> m_flexwheel_tasks;

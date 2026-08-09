@@ -20,8 +20,10 @@
 */
 
 #include "GfxActor.h"
+#include "SimAxisAlignedBoxOgre.h"
+#include "Vec3Ogre.h"
 
-#include "ApproxMath.h"
+#include "ApproxMathOgre.h"
 #include "AirBrake.h"
 #include "Actor.h"
 #include "Buoyance.h"
@@ -33,7 +35,6 @@
 #include "GfxScene.h"
 #include "GUIManager.h"
 #include "GUIUtils.h"
-#include "HydraxWater.h"
 #include "FlexAirfoil.h"
 #include "FlexBody.h"
 #include "FlexMeshWheel.h"
@@ -52,9 +53,15 @@
 #include "TurboProp.h"
 #include "Utils.h"
 
+#ifdef __ANDROID__
+#    include "AndroidMain.h"
+#endif
+
 #include "imgui_internal.h"
 
 #include <Ogre.h>
+
+#include <chrono>
 
 using namespace RoR;
 
@@ -459,15 +466,6 @@ void RoR::GfxActor::UpdateVideoCameras(float dt)
 
     for (VideoCamera& vidcam: m_videocameras)
     {
-#ifdef USE_CAELUM
-        // caelum needs to know that we changed the cameras
-        SkyManager* sky = App::GetGameContext()->GetTerrain()->getSkyManager();
-        if ((sky != nullptr) && (RoR::App::app_state->getEnum<AppState>() == RoR::AppState::SIMULATION))
-        {
-            sky->NotifySkyCameraChanged(vidcam.vcam_ogre_camera);
-        }
-#endif // USE_CAELUM
-
         if ((vidcam.vcam_role == VCAM_ROLE_MIRROR_PROP_LEFT)
             || (vidcam.vcam_role == VCAM_ROLE_MIRROR_PROP_RIGHT))
         {
@@ -476,12 +474,12 @@ void RoR::GfxActor::UpdateVideoCameras(float dt)
             Ogre::Vector3 offset(Ogre::Vector3::ZERO);
             if (vidcam.vcam_role == VCAM_ROLE_MIRROR_PROP_LEFT)
             {
-                mirror_angle = m_actor->ar_left_mirror_angle;
+                mirror_angle = m_simbuf.simbuf_left_mirror_angle;
                 offset = Ogre::Vector3(0.07f, -0.22f, 0);
             }
             else
             {
-                mirror_angle = m_actor->ar_right_mirror_angle;
+                mirror_angle = m_simbuf.simbuf_right_mirror_angle;
                 offset = Ogre::Vector3(0.07f, +0.22f, 0);
             }
 
@@ -490,7 +488,7 @@ void RoR::GfxActor::UpdateVideoCameras(float dt)
             Ogre::Vector3 center = vidcam.vcam_prop_scenenode->getPosition()
                     + vidcam.vcam_prop_scenenode->getOrientation() * offset;
             Ogre::Radian roll = Ogre::Degree(360)
-                - Ogre::Radian(asin(m_actor->getDirection().dotProduct(Ogre::Vector3::UNIT_Y)));
+                - Ogre::Radian(asin(m_simbuf.simbuf_direction.dotProduct(Ogre::Vector3::UNIT_Y)));
 
             Ogre::Plane plane = Ogre::Plane(normal, center);
             Ogre::Vector3 project = plane.projectVector(App::GetCameraManager()->GetCameraNode()->getPosition() - center);
@@ -502,13 +500,6 @@ void RoR::GfxActor::UpdateVideoCameras(float dt)
 
             continue; // Done processing mirror prop.
         }
-
-        // update the texture now, otherwise shuttering
-        if (vidcam.vcam_render_target != nullptr)
-            vidcam.vcam_render_target->update();
-
-        if (vidcam.vcam_render_window != nullptr)
-            vidcam.vcam_render_window->update();
 
         // get the normal of the camera plane now
         const Ogre::Vector3 abs_pos_center = m_simbuf.simbuf_nodes[vidcam.vcam_node_center].AbsPosition;
@@ -570,6 +561,54 @@ void RoR::GfxActor::UpdateVideoCameras(float dt)
 
         // set the new position
         vidcam.vcam_ogre_camera->setPosition(pos);
+    }
+
+    // Treat vehicle cameras as a functional feature on every tier. Scale their
+    // work with a per-camera refresh budget, phase-staggered across all camera
+    // targets so a two-mirror vehicle does not render both extra scene views in
+    // the same LOW frame. `credit` is measured in target updates: at 8 fps with
+    // two cameras it accrues 16 updates/second and each camera receives 8.
+    const size_t num_cameras = m_videocameras.size();
+    if (num_cameras > 0)
+    {
+        const int target_fps = Ogre::Math::Clamp(App::gfx_videocam_fps->getInt(), 1, 60);
+        m_videocam_update_credit = std::min(static_cast<float>(num_cameras),
+            m_videocam_update_credit + std::max(dt, 0.f) * target_fps * num_cameras);
+        int updates = std::min(static_cast<int>(num_cameras),
+            static_cast<int>(m_videocam_update_credit));
+        m_videocam_update_credit -= updates;
+
+        SkyManager* sky = App::GetGameContext()->GetTerrain()->getSkyManager();
+        while (updates-- > 0)
+        {
+            VideoCamera& vidcam = m_videocameras[m_videocam_update_round];
+            if ((sky != nullptr) &&
+                (RoR::App::app_state->getEnum<AppState>() == RoR::AppState::SIMULATION))
+            {
+                sky->NotifySkyCameraChanged(vidcam.vcam_ogre_camera);
+            }
+#ifdef __ANDROID__
+            // This covers only the auxiliary scene render, not the cheap
+            // camera-transform update above. It lets Perfetto distinguish a
+            // mirror/camera RTT spike from the reflection cubemap and main
+            // render while remaining a no-op outside an active trace.
+            AndroidTraceScope camera_trace("Trussline.VideoCameraRTT");
+#endif
+            if (vidcam.vcam_render_target != nullptr)
+                vidcam.vcam_render_target->update();
+            if (vidcam.vcam_render_window != nullptr)
+                vidcam.vcam_render_window->update();
+            m_videocam_update_round = (m_videocam_update_round + 1) % num_cameras;
+        }
+    }
+
+    // The loop moved the sky dome to each videocam in turn; the main scene is
+    // rendered after this, so put it back under the player's camera. Same
+    // restore the reflection-cubemap update does after its own face renders.
+    SkyManager* sky = App::GetGameContext()->GetTerrain()->getSkyManager();
+    if ((sky != nullptr) && (RoR::App::app_state->getEnum<AppState>() == RoR::AppState::SIMULATION))
+    {
+        sky->NotifySkyCameraChanged(App::GetCameraManager()->GetCamera());
     }
 }
 
@@ -1563,9 +1602,9 @@ void RoR::GfxActor::UpdateDebugView()
                 ImU32 fill_color = Ogre::ColourValue(0.4f, 0.4f, 0.9f, 0.27f).getAsABGR();
                 ImU32 beam_color = Ogre::ColourValue(0.2f, 0.3f, 0.8f, 0.53f).getAsABGR();
 
-                Ogre::Vector3 pos1_xyz = world2screen.Convert(subcab.a);
-                Ogre::Vector3 pos2_xyz = world2screen.Convert(subcab.b);
-                Ogre::Vector3 pos3_xyz = world2screen.Convert(subcab.c);
+                Ogre::Vector3 pos1_xyz = world2screen.Convert(ToOgreVector3(subcab.a));
+                Ogre::Vector3 pos2_xyz = world2screen.Convert(ToOgreVector3(subcab.b));
+                Ogre::Vector3 pos3_xyz = world2screen.Convert(ToOgreVector3(subcab.c));
                 if ((pos1_xyz.z < 0.f) && (pos2_xyz.z < 0.f) && (pos3_xyz.z < 0.f))
                 {
                     ImVec2 pos1_xy(pos1_xyz.x, pos1_xyz.y);
@@ -1595,7 +1634,7 @@ void RoR::GfxActor::UpdateDebugView()
 
             for (BuoyCachedNode& bcn: m_actor->m_buoyance->buoy_cached_nodes)
             {
-                Ogre::Vector3 pos_xyz = world2screen.Convert(bcn.AbsPosition);
+                Ogre::Vector3 pos_xyz = world2screen.Convert(ToOgreVector3(bcn.AbsPosition));
                 if (pos_xyz.z < 0.f)
                 {
                     ImVec2 pos_xy(pos_xyz.x, pos_xyz.y);
@@ -1753,6 +1792,8 @@ void RoR::GfxActor::UpdateSimDataBuffer()
     m_simbuf.simbuf_net_username = m_actor->m_net_username;
     m_simbuf.simbuf_net_colornum = m_actor->m_net_color_num;
     m_simbuf.simbuf_driveable = m_actor->ar_driveable;
+    m_simbuf.simbuf_left_mirror_angle = m_actor->ar_left_mirror_angle;
+    m_simbuf.simbuf_right_mirror_angle = m_actor->ar_right_mirror_angle;
 
     // Movement
     m_simbuf.simbuf_pos = m_actor->getRotationCenter();
@@ -1761,7 +1802,7 @@ void RoR::GfxActor::UpdateSimDataBuffer()
     m_simbuf.simbuf_direction = m_actor->getDirection();
     m_simbuf.simbuf_wheel_speed = m_actor->ar_wheel_speed;
     m_simbuf.simbuf_top_speed = m_actor->ar_top_speed;
-    m_simbuf.simbuf_aabb = m_actor->ar_bounding_box;
+    m_simbuf.simbuf_aabb = ToOgreAxisAlignedBox(m_actor->ar_bounding_box);
     if (m_actor->ar_num_cameras > 0)
     {
         m_simbuf.simbuf_camera0_pos_node  = m_actor->ar_camera_node_pos[0];
@@ -1835,6 +1876,7 @@ void RoR::GfxActor::UpdateSimDataBuffer()
             Turboprop* tp = static_cast<Turboprop*>(src);
             dst.simbuf_tp_aetorque = (100.0 * tp->indicated_torque / tp->max_torque); // TODO: Code ported as-is from calcAnimators(); what does it do? ~ only_a_ptr, 06/2018
             dst.simbuf_tp_aepitch = tp->pitch;
+            dst.simbuf_tp_propwash = tp->getpropwash();
         }
         else // turbojet
         {
@@ -1916,6 +1958,8 @@ void RoR::GfxActor::UpdateSimDataBuffer()
 
 bool RoR::GfxActor::IsActorLive() const
 {
+    // Call only while simulation is halted (BufferSimulationData/spawn paths).
+    // Rendering after UpdateActors() uses simbuf_actor_state instead.
     return (m_actor->ar_state < ActorState::LOCAL_SLEEPING);
 }
 
@@ -1977,7 +2021,7 @@ void RoR::GfxActor::SetWheelsVisible(bool value)
 
 
 int RoR::GfxActor::GetActorId          () const { return m_actor->ar_instance_id; }
-int RoR::GfxActor::GetActorState       () const { return static_cast<int>(m_actor->ar_state); }
+int RoR::GfxActor::GetActorState       () const { return static_cast<int>(m_simbuf.simbuf_actor_state); }
 
 void RoR::GfxActor::UpdateAirbrakes()
 {
@@ -1986,7 +2030,7 @@ void RoR::GfxActor::UpdateAirbrakes()
     {
         AirbrakeGfx abx = m_gfx_airbrakes[i];
         const float ratio = m_simbuf.simbuf_airbrakes[i].simbuf_ab_ratio;
-        const float maxangle = m_actor->ar_airbrakes[i]->getMaxAngle();
+        const float maxangle = m_actor->ar_airbrakes[i]->getMaxAngle(); // Immutable spawn-time configuration.
         Ogre::Vector3 ref_node_pos = m_simbuf.simbuf_nodes[m_gfx_airbrakes[i].abx_ref_node].AbsPosition;
         Ogre::Vector3 x_node_pos   = m_simbuf.simbuf_nodes[m_gfx_airbrakes[i].abx_x_node].AbsPosition;
         Ogre::Vector3 y_node_pos   = m_simbuf.simbuf_nodes[m_gfx_airbrakes[i].abx_y_node].AbsPosition;
@@ -2055,7 +2099,9 @@ void RoR::GfxActor::UpdateAeroEngines()
 {
     for (int i = 0; i < m_actor->ar_num_aeroengines; i++)
     {
-        m_actor->ar_aeroengines[i]->updateVisuals(this);
+        // The vector and engine identity are immutable after spawn; every
+        // runtime value consumed by updateVisuals() comes from ActorSB.
+        m_actor->ar_aeroengines[i]->updateVisuals(this, i);
     }
 }
 
@@ -2530,7 +2576,7 @@ void RoR::GfxActor::CalcPropAnimation(PropAnim& anim, float& cstate, int& div, f
     }
 
     //torque
-    const bool has_engine = (m_actor->ar_engine!= nullptr);
+    const bool has_engine = m_simbuf.simbuf_has_engine;
     if (has_engine && anim.animFlags & PROP_ANIM_FLAG_TORQUE)
     {
         float torque = m_simbuf.simbuf_engine_crankfactor;
@@ -2549,7 +2595,7 @@ void RoR::GfxActor::CalcPropAnimation(PropAnim& anim, float& cstate, int& div, f
 
     if (has_engine && anim.animFlags & PROP_ANIM_FLAG_GEAR)
     {
-        bool match = static_cast<int>(anim.animOpt3) == m_actor->ar_engine->getGear();
+        bool match = static_cast<int>(anim.animOpt3) == m_simbuf.simbuf_gear;
         cstate += static_cast<int>(match);
         div++;
     }
@@ -2961,6 +3007,9 @@ void RoR::GfxActor::UpdatePropAnimations(float dt)
             // dashboard animations - state determined in simulation
             if (anim.animFlags & PROP_ANIM_FLAG_DASHBOARD)
             {
+                // updateDashBoards() owns these values on the main thread and
+                // runs before the sim task is launched; the worker does not
+                // mutate DashBoardManager.
                 int link_id = (int)anim.animOpt3;
                 ROR_ASSERT(link_id < m_actor->ar_dashboard->getInputCount());
                 cstate += m_actor->ar_dashboard->getNumeric(link_id);
@@ -3191,12 +3240,33 @@ void RoR::GfxActor::SetFlexbodyVisible(bool visible)
     }
 }
 
+namespace {
+/// Per-frame accumulators for the flexbody cost split (ROADMAP 6.4 / V-160).
+///
+/// Terrain-only runs at 44.2 ms and one vehicle takes it to 65.3 ms, while that
+/// vehicle's solver costs *zero* frame time (`sync 0.0 ms`). So the ~21 ms it
+/// adds is render-thread work, and this is where most of it should be: waiting
+/// on the deformation tasks, then pushing the deformed vertices to the GPU.
+/// Splitting the two matters - a big `join` means not enough worker parallelism,
+/// a big `upload` means the vertex buffers are the problem and GPU skinning is
+/// the answer.
+float g_flexbody_join_ms   = 0.f;
+float g_flexbody_upload_ms = 0.f;
+} // namespace
+
+float RoR::GfxActor::GetFrameFlexbodyJoinMs()   { return g_flexbody_join_ms; }
+float RoR::GfxActor::GetFrameFlexbodyUploadMs() { return g_flexbody_upload_ms; }
+void  RoR::GfxActor::ResetFrameFlexbodyTimers() { g_flexbody_join_ms = 0.f; g_flexbody_upload_ms = 0.f; }
+
 void RoR::GfxActor::FinishFlexbodyTasks()
 {
+    const auto join_start = std::chrono::steady_clock::now();
     for (auto& task: m_flexbody_tasks)
     {
         task->join();
     }
+    const auto join_end = std::chrono::steady_clock::now();
+
     for (FlexBody* fb: m_flexbodies)
     {
         if (fb->isVisible())
@@ -3204,6 +3274,10 @@ void RoR::GfxActor::FinishFlexbodyTasks()
             fb->updateFlexbodyVertexBuffers();
         }
     }
+    const auto upload_end = std::chrono::steady_clock::now();
+
+    g_flexbody_join_ms += std::chrono::duration<float, std::milli>(join_end - join_start).count();
+    g_flexbody_upload_ms += std::chrono::duration<float, std::milli>(upload_end - join_end).count();
 }
 
 // internal helper
@@ -3224,8 +3298,9 @@ bool ShouldEnableLightSource(FlareType type, bool is_player)
 
 void RoR::GfxActor::UpdateFlares(float dt, bool is_player)
 {
-    // Flare states are determined in simulation, this function only applies them to OGRE objects
-    // ------------------------------------------------------------------------------------------
+    // ActorManager::updateFlareStates() updates intensity on the main thread
+    // before launching the sim task. The worker does not mutate ar_flares;
+    // this function only applies that main-thread-owned state to OGRE objects.
 
     NodeSB* nodes = this->GetSimNodeBuffer();
 

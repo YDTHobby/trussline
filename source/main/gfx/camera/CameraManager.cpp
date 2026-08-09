@@ -20,6 +20,7 @@
 */
 
 #include "CameraManager.h"
+#include "Vec3Ogre.h"
 
 #include "AppContext.h"
 #include "ApproxMath.h"
@@ -110,6 +111,7 @@ CameraManager::CameraManager() :
     , m_cam_look_at_smooth(Ogre::Vector3::ZERO)
     , m_cam_look_at_smooth_last(Ogre::Vector3::ZERO)
     , m_cam_limit_movement(true)
+    , m_vehicle_camera_style(0)
     , m_camera_node(nullptr)
 {
     m_cct_player_actor = nullptr;
@@ -269,6 +271,11 @@ void CameraManager::UpdateInputEvents(float dt) // Called every frame
             }
         }
 
+        if (App::GetInputEngine()->getEventBoolValueBounce(EV_CAMERA_CYCLE_VEHICLE))
+        {
+            this->CycleVehicleCameraStyle();
+        }
+
         if (App::GetInputEngine()->getEventBoolValueBounce(EV_CAMERA_FREE_MODE_FIX))
         {
             this->ToggleCameraBehavior(CAMERA_BEHAVIOR_FIXED);
@@ -332,6 +339,45 @@ void CameraManager::switchToNextBehavior()
     this->switchBehavior(static_cast<CameraBehaviors>(i));
 }
 
+void CameraManager::CycleVehicleCameraStyle()
+{
+    if (m_cct_player_actor == nullptr)
+        return;
+
+    // Keep the controller loop vehicle-focused. The legacy desktop order also
+    // visits static and rail cameras, which are poor D-pad defaults on mobile.
+    do
+    {
+        m_vehicle_camera_style = (m_vehicle_camera_style + 1) % 4;
+    }
+    while (m_vehicle_camera_style == 2 && m_cct_player_actor->ar_num_cinecams <= 0);
+
+    switch (m_vehicle_camera_style)
+    {
+    case 0: // Standard third-person chase.
+        this->switchBehavior(CAMERA_BEHAVIOR_VEHICLE);
+        this->CameraBehaviorVehicleReset();
+        break;
+
+    case 1: // Close chase, still bounded to a vehicle-derived safety radius.
+        this->switchBehavior(CAMERA_BEHAVIOR_VEHICLE);
+        this->CameraBehaviorVehicleReset();
+        break;
+
+    case 2: // First available vehicle-defined first-person/cinecam.
+        m_cct_player_actor->ar_current_cinecam = 0;
+        this->switchBehavior(CAMERA_BEHAVIOR_VEHICLE_CINECAM);
+        break;
+
+    case 3: // Following bird's-eye view using the vehicle orbit camera.
+        this->switchBehavior(CAMERA_BEHAVIOR_VEHICLE);
+        this->CameraBehaviorVehicleReset();
+        break;
+    }
+
+    RoR::LogFormat("[RoR|Camera] Curated vehicle camera style %d", m_vehicle_camera_style);
+}
+
 void CameraManager::ResetCurrentBehavior()
 {
     switch(m_current_behavior)
@@ -385,6 +431,8 @@ void CameraManager::ActivateNewBehavior(CameraBehaviors new_behavior, bool reset
 {
     // Assign new behavior
     m_current_behavior = new_behavior;
+    RoR::LogFormat("[RoR|Camera] Activated behavior %d (reset=%s)",
+        static_cast<int>(new_behavior), reset ? "true" : "false");
 
     // Resolve per-behavior constraints and actions
     switch (new_behavior)
@@ -644,6 +692,7 @@ void CameraManager::NotifyVehicleChanged(ActorPtr new_vehicle)
     // Getting out of vehicle
     if (new_vehicle == nullptr)
     {
+        m_vehicle_camera_style = 0;
         m_cct_player_actor = nullptr;
         if (this->m_current_behavior != CAMERA_BEHAVIOR_FIXED && this->m_current_behavior != CAMERA_BEHAVIOR_STATIC &&
                 this->m_current_behavior != CAMERA_BEHAVIOR_FREE)
@@ -652,6 +701,8 @@ void CameraManager::NotifyVehicleChanged(ActorPtr new_vehicle)
         }
         return;
     }
+
+    m_vehicle_camera_style = 0;
 
     // Getting in vehicle
     if (this->m_current_behavior != CAMERA_BEHAVIOR_FIXED && this->m_current_behavior != CAMERA_BEHAVIOR_STATIC &&
@@ -758,7 +809,7 @@ void CameraManager::UpdateCameraBehaviorStatic()
                 intersectsTerrain(m_staticcam_position, lookAt, lookAtPrediction, interval))
         {
             const auto water = App::GetGameContext()->GetTerrain()->getWater();
-            float water_height = (water && !water->IsUnderWater(lookAt)) ? water->GetStaticWaterHeight() : 0.0f;
+            float water_height = (water && !water->IsUnderWater(ToVec3(lookAt))) ? water->GetStaticWaterHeight() : 0.0f;
             float desired_offset = std::max(std::sqrt(radius) * 2.89f, App::gfx_camera_height->getFloat());
 
             std::vector<std::pair<float, Vector3>> viable_positions;
@@ -830,6 +881,12 @@ bool CameraManager::CameraBehaviorStaticMouseMoved()
 
 void CameraManager::CameraBehaviorOrbitUpdate()
 {
+    // Non-interactive Android bring-up needs more than one fixed view to
+    // inspect vehicle materials and flexbody output before Phase 5 input
+    // exists. Zero is the production default; non-zero values are an explicit
+    // diagnostic preset and do not feed back into simulation state.
+    m_cam_rot_x += Degree(App::diag_camera_auto_orbit->getFloat() * m_cct_dt);
+
     if (RoR::App::GetInputEngine()->getEventBoolValueBounce(EV_CAMERA_LOOKBACK))
     {
         if (m_cam_rot_x > Degree(0))
@@ -1073,6 +1130,19 @@ void CameraManager::UpdateCameraBehaviorFixed()
     }
 }
 
+#ifdef __ANDROID__
+/// How far above the vehicle centre the chase camera aims. Lifting the aim
+/// point is what drops the vehicle into the lower half of the frame and fills
+/// the rest with the road ahead, the way a driving game frames it. The
+/// reference photo sits its car lower still, but that car is small; a truck
+/// framed that low disappears behind the gear/speed pill, so close chase stops
+/// just above it.
+static float AndroidChaseAimHeight(int style)
+{
+    return (style == 1) ? 0.90f : 1.90f;
+}
+#endif
+
 void CameraManager::UpdateCameraBehaviorVehicle()
 {
 	Vector3 dir = m_cct_player_actor->getDirection();
@@ -1087,19 +1157,77 @@ void CameraManager::UpdateCameraBehaviorVehicle()
 
 	m_cam_ratio = 1.0f / (m_cct_dt * 4.0f);
 
-	m_cam_dist_min = std::min(m_cct_player_actor->getMinimalCameraRadius() * 2.0f, 33.0f);
+	const float standard_min = std::min(m_cct_player_actor->getMinimalCameraRadius() * 2.0f, 33.0f);
+	m_cam_dist_min = m_vehicle_camera_style == 1 ? std::max(standard_min * 0.72f, 4.0f) : standard_min;
+#ifdef __ANDROID__
+	// A deliberate absolute floor rather than a radius-derived one. This is the
+	// ZOOM-IN limit and the HUD's zoom buttons are clamped against it every
+	// frame, so it has to sit low enough to let the owner get close; the start
+	// distance is a framing choice, set at reset below.
+	m_cam_dist_min = 4.0f;
+#endif
 
 	m_cam_look_at = m_cct_player_actor->getPosition();
 
 	CameraManager::CameraBehaviorOrbitUpdate();
+
+#ifdef __ANDROID__
+	// Re-aim above the vehicle AFTER the orbit update, so it sits in the lower
+	// half of the frame (owner reference framing) while the orbit's
+	// direction-tracking math keeps using the true centre - offsetting
+	// m_cam_look_at itself skews that math and swings the camera sideways.
+	if (m_vehicle_camera_style != 3)
+	{
+		this->GetCameraNode()->lookAt(
+				m_cam_look_at + Ogre::Vector3(0.f, AndroidChaseAimHeight(m_vehicle_camera_style), 0.f),
+				Ogre::Node::TS_WORLD);
+	}
+#endif
 }
 
 void CameraManager::CameraBehaviorVehicleReset()
 {
 	CameraManager::CameraBehaviorOrbitReset();
 	m_cam_rot_y = 0.35f;
-	m_cam_dist_min = std::min(m_cct_player_actor->getMinimalCameraRadius() * 2.0f, 33.0f);
-	m_cam_dist = m_cam_dist_min * 1.5f + 2.0f;
+#ifdef __ANDROID__
+	// Driving-game framing (owner reference photo): the camera rides above the
+	// roofline and looks down, with the aim point lifted in the per-frame
+	// update so the vehicle sits low and the road ahead fills the frame. Close
+	// chase matches the reference; the standard view is higher and steeper.
+	m_cam_rot_y = (m_vehicle_camera_style == 1) ? 0.33f : 0.52f; // 19 / 30 deg
+#endif
+	const float standard_min = std::min(m_cct_player_actor->getMinimalCameraRadius() * 2.0f, 33.0f);
+	m_cam_dist_min = m_vehicle_camera_style == 1 ? std::max(standard_min * 0.72f, 4.0f) : standard_min;
+#ifdef __ANDROID__
+	// A deliberate absolute floor rather than a radius-derived one. This is the
+	// ZOOM-IN limit and the HUD's zoom buttons are clamped against it every
+	// frame, so it has to sit low enough to let the owner get close; the start
+	// distance is a framing choice, set at reset below.
+	m_cam_dist_min = 4.0f;
+#endif
+	// m_cam_dist_min already places the camera one buffered bounding radius
+	// from the actor (CameraBehaviorOrbitUpdate applies the legacy 0.5 scale).
+	// Adding another 50% made long vehicles tiny on a phone-sized display.
+	m_cam_dist = std::max(m_cam_dist_min, 4.0f);
+#ifdef __ANDROID__
+	// Two genuinely distinct chase framings - with one shared start distance,
+	// standard and close chase read as the same view (owner feedback). The
+	// orbit math halves these: ~10 m on the tail, ~14 m standing back and
+	// steeper. The HUD zoom pair adjusts freely from the 4.0 floor outward.
+	m_cam_dist = (m_vehicle_camera_style == 1) ? 20.0f : 28.0f;
+#endif
+	if (m_vehicle_camera_style == 3)
+	{
+		m_cam_rot_y = Degree(82.0f);
+		m_cam_dist = std::max(standard_min * 1.35f, 8.0f);
+	}
+	RoR::LogFormat("[RoR|Camera] Vehicle chase reset: radius=%.3f distance=%.3f",
+		m_cct_player_actor->getMinimalCameraRadius(), m_cam_dist * 0.5f);
+#ifdef __ANDROID__
+	RoR::LogFormat("[RoR|Camera] Android chase style=%d pitch=%.1fdeg aim=+%.2fm",
+		m_vehicle_camera_style, m_cam_rot_y.valueDegrees(),
+		AndroidChaseAimHeight(m_vehicle_camera_style));
+#endif
 }
 
 bool CameraManager::CameraBehaviorVehicleMousePressed()

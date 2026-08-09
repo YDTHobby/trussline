@@ -61,12 +61,25 @@ public:
 
     void updatePSSM();
 
+    /// Logs, per cascade, how many triangles the caster pass actually drew, the
+    /// view-space range the cascade covers, and the projected depth the receiver
+    /// compares against. Answers "is this cascade empty?" by reading render-target
+    /// counters rather than sampling the depth texture, which is what
+    /// `diag_shadow_debug_overlay` does and what took the Mali driver down with
+    /// VK_ERROR_DEVICE_LOST after ~3 minutes (V-132 7b).
+    void logCascadeDiagnostics();
+
     void updateTerrainMaterial(Ogre::TerrainMaterialGeneratorA::SM2Profile* matProfile);
 
 protected:
 
     void processPSSM();
-    void setManagedMaterialSplitPoints(Ogre::PSSMShadowCameraSetup::SplitPointList splitPointList);
+    void configureRTSSPSSM(const Ogre::PSSMShadowCameraSetup::SplitPointList& splitPointList);
+
+    /// Clears the shadow technique *and* the RTSS receiver term. Selecting "no
+    /// shadows" used to set nothing at all, so shadows survived every terrain
+    /// reload once enabled - see the comment on the definition.
+    void disableShadows();
 
     int updateShadowTechnique();
 

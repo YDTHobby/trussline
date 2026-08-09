@@ -26,7 +26,7 @@
 #include "CameraManager.h"
 #include "GameContext.h"
 #include "GfxScene.h"
-#include "HydraxWater.h"
+#include "IGfxWater.h"
 #include "Terrain.h"
 #include "TerrainGeometryManager.h"
 
@@ -91,12 +91,8 @@ bool SkyXManager::UpdateSkyLight()
 	// Calculate current color gradients point
 	float point = (-lightDir.y + 1.0f) / 2.0f;
 
-    if (App::GetGameContext()->GetTerrain()->getHydraxManager ()) 
-    {
-        App::GetGameContext()->GetTerrain()->getHydraxManager ()->GetHydrax ()->setWaterColor (mWaterGradient.getColor (point));
-        App::GetGameContext()->GetTerrain()->getHydraxManager ()->GetHydrax ()->setSunPosition (sunPos*0.1);
-    }
-		
+    // (Hydrax water-colour/sun hookup removed with Hydrax itself - ROADMAP 6.3.
+    // The remaining water sun hookup goes through IGfxWater below.)
 
 	mLight0 = App::GetGfxScene()->GetSceneManager()->getLight("Light0");
 	mLight1 = App::GetGfxScene()->GetSceneManager()->getLight("Light1");
@@ -174,11 +170,11 @@ bool SkyXManager::InitLight()
 	App::GetGfxScene()->GetSceneManager()->setAmbientLight(ColourValue(0.35,0.35,0.35)); //Not needed because terrn2 has ambientlight settings
 
 	// Light
-	mLight0 = App::GetGfxScene()->GetSceneManager()->createLight("Light0");
+	mLight0 = App::GetGfxScene()->CreateSceneLight("Light0");
 	mLight0->setDiffuseColour(1, 1, 1);
 	mLight0->setCastShadows(false);
 
-	mLight1 = App::GetGfxScene()->GetSceneManager()->createLight("Light1");
+	mLight1 = App::GetGfxScene()->CreateSceneLight("Light1");
 	mLight1->setType(Ogre::Light::LT_DIRECTIONAL);
 
 	return true;

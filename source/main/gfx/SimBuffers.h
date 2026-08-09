@@ -95,6 +95,7 @@ struct AeroEngineSB
     float             simbuf_ae_throttle;
     float             simbuf_tp_aetorque; //!< Turboprop torque, used by animation "aetorque"
     float             simbuf_tp_aepitch;  //!< Turboprop pitch, used by animation "aepitch"
+    float             simbuf_tp_propwash; //!< Turboprop smoke particle velocity
     float             simbuf_tj_ab_thrust; //! Turbojet afterburner
     float             simbuf_tj_exhaust_velo; //! Turbojet
     bool              simbuf_ae_ignition:1;
@@ -118,6 +119,8 @@ struct ActorSB
     std::string       simbuf_net_username;
     int               simbuf_net_colornum;
     int               simbuf_driveable                = ActorType::NOT_DRIVEABLE;
+    float             simbuf_left_mirror_angle        = 0.f;
+    float             simbuf_right_mirror_angle       = 0.f;
 
     // Movement
     Ogre::Vector3     simbuf_pos                      = Ogre::Vector3::ZERO;

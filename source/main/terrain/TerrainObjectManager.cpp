@@ -920,7 +920,7 @@ bool TerrainObjectManager::LoadTerrainObject(const Ogre::String& name, const Ogr
 
     for (ODefSpotlight& spotl: odef->spotlights)
     {
-        Light* spotLight = App::GetGfxScene()->GetSceneManager()->createLight();
+        Light* spotLight = App::GetGfxScene()->CreateSceneLight();
 
         spotLight->setType(Light::LT_SPOTLIGHT);
         spotLight->setPosition(spotl.pos);
@@ -945,7 +945,7 @@ bool TerrainObjectManager::LoadTerrainObject(const Ogre::String& name, const Ogr
 
     for (ODefPointLight& plight : odef->point_lights)
     {
-        Light* pointlight = App::GetGfxScene()->GetSceneManager()->createLight();
+        Light* pointlight = App::GetGfxScene()->CreateSceneLight();
 
         pointlight->setType(Light::LT_POINT);
         pointlight->setPosition(plight.pos);

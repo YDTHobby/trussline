@@ -19,6 +19,7 @@
     along with Rigs of Rods. If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "GfxData.h"
 #include "SimBuffers.h"
 
 #include "Actor.h"

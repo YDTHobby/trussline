@@ -46,6 +46,7 @@ namespace RoR {
 /// @{
 
 class SchemeResolverListener; //!< Defined in GfxScene.cpp; creates RTSS techniques on demand.
+class TonemapSRSFactory;      //!< Defined in gfx/TonemapSRS.h.
 
 /// Provides a 3D graphical representation of the simulation
 /// Idea: simulation runs at it's own constant rate, scene updates and rendering run asynchronously.
@@ -53,8 +54,49 @@ class GfxScene
 {
 public:
 
+    // Terrain uses a deliberately one-light RTSS shader on mobile. Keep its
+    // directional light on a private mask bit so nearby vehicle lamps cannot
+    // displace the sun from that single shader slot.
+    //
+    // The low bit is NOT decoration. OGRE derives the shadow-caster viewport's
+    // *visibility* mask from the casting light's *light* mask -
+    // `shadowView->setVisibilityMask(light->getLightMask() & vp->getVisibilityMask())`
+    // in OgreTextureShadowRenderer.cpp - so the two masks are one field as far
+    // as the shadow pass is concerned. RoR gives every movable the visibility
+    // flag `DEPTHMAP_ENABLED` (bit 0, ContentManager.cpp), so a sun holding only
+    // bit 31 ANDs to zero against every vehicle and silently renders an empty
+    // shadow map. `DEPTHMAP_DISABLED` (bit 1) stays excluded, which is correct:
+    // particles and flares carry it precisely so they do not cast. Bit 31
+    // remains exclusive to the sun, so the one-light separation above is intact.
+    // Kept in sync by the static_assert in GfxScene.cpp.
+    enum : uint32_t
+    {
+        SCENE_LIGHT_MASK        = 0x7fffffffu,
+        TERRAIN_MAIN_LIGHT_MASK = 0x80000001u
+    };
+
     void           Init();
+
+    /// Make materials that name unavailable GPU programs renderable again by
+    /// dropping those references and letting RTSS shade the pass state
+    /// underneath. Aimed at downloaded mods carrying Cg, which this build
+    /// deliberately does not load; returns how many materials were recovered.
+    ///
+    /// Must be *swept* rather than handled lazily: a material with no supported
+    /// technique never reaches `MaterialManager::Listener`, because
+    /// `Material::getBestTechnique` returns null before consulting it.
+    static size_t  SalvageUnsupportedMaterials();
+
+
+    /// Drop unsatisfiable program references from one material. Only touches
+    /// materials with zero supported techniques, so a mod whose shaders do work
+    /// is never rewritten.
+    static bool    StripUnsupportedProgramRefs(Ogre::Material* material);
     Ogre::RTShader::ShaderGenerator* GetShaderGenerator() { return m_shader_generator; }
+
+    Ogre::Light*   CreateSceneLight();
+    Ogre::Light*   CreateSceneLight(const Ogre::String& name);
+    void           SetTerrainMainLight(Ogre::Light* light);
 
     /// @name Particles
     /// @{
@@ -76,6 +118,7 @@ public:
     /// @}
 
     void           DrawNetLabel(Ogre::Vector3 pos, float cam_dist, std::string const& nick, int colornum);
+    void           UpdateActorPrePhysicsVisuals(float dt); //!< Direct physics readers that must run before the async task.
     void           UpdateScene(float dt);
     void           ClearScene();
     void           RegisterGfxActor(RoR::GfxActor* gfx_actor);
@@ -101,6 +144,7 @@ private:
     Ogre::SceneManager*               m_scene_manager = nullptr;
     Ogre::RTShader::ShaderGenerator*  m_shader_generator = nullptr;
     SchemeResolverListener*           m_scheme_resolver = nullptr;
+    TonemapSRSFactory*                m_tonemap_srs_factory = nullptr;
     std::vector<GfxActor*>            m_all_gfx_actors;
     std::vector<GfxActor*>            m_live_gfx_actors;
     std::vector<GfxCharacter*>        m_all_gfx_characters;
