@@ -87,9 +87,17 @@ private:
     /// Install-from-file card (ROADMAP 8.3). Android-only because it is the
     /// only mod delivery path there (D-111); desktop keeps its own routes.
     void DrawModsCard(MobileUi::CardColumns& cols, ImDrawList* dl);
+    /// Installed-bundle list with removal. Uninstall matters more here than on
+    /// desktop: the mods directory is app-private, so a player cannot delete a
+    /// bad bundle with a file manager.
+    void DrawInstalledModsCard(MobileUi::CardColumns& cols, ImDrawList* dl);
     /// Consume any finished install. Called every frame the menu draws.
     void PollModInstall();
+    /// Check what a freshly parsed bundle actually contributed, and remove it
+    /// if nothing usable came out. Returns the line to show the player.
+    std::string ValidateInstalledBundle(const std::string& bundle_path);
     std::string m_mod_install_status;
+    std::string m_mod_remove_pending;  //!< Bundle awaiting remove confirmation.
 #endif
     void DrawSavesCards(MobileUi::CardColumns& cols, ImDrawList* dl);
 

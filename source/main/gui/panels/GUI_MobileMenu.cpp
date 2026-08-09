@@ -24,6 +24,10 @@
 #ifdef __ANDROID__
 #   include "AndroidMain.h"
 #   include "CacheSystem.h"
+#   include "PlatformUtils.h"
+#   include <OgreFileSystemLayer.h>
+#   include <algorithm>
+#   include <utility>
 #endif
 #include "Terrain.h"
 #include "Language.h"
@@ -501,6 +505,97 @@ void MobileMenu::DrawVehiclesCards(CardColumns& cols, ImDrawList* dl)
 }
 
 #ifdef __ANDROID__
+namespace {
+
+/// D-111's accepted content classes, keyed by `CacheEntry::fext`.
+///
+/// Policy lives here rather than in `CacheSystem` because it is an Android
+/// delivery rule, not a property of the format: desktop still loads everything.
+/// If a second consumer ever needs it, move it - do not copy it.
+bool IsAcceptedModExtension(const std::string& ext)
+{
+    return ext == "terrn2"                                       // maps
+        || ext == "truck"  || ext == "car"     || ext == "boat"   // vehicles
+        || ext == "airplane" || ext == "trailer" || ext == "load"
+        || ext == "train"  || ext == "machine" || ext == "fixed"
+        || ext == "skin"   || ext == "addonpart" || ext == "tuneup"
+        || ext == "assetpack";  // dependency of the above, never browsed for
+}
+
+/// Why an unaccepted class was refused, in words a player can act on.
+const char* RejectedClassReason(const std::string& ext)
+{
+    if (ext == "dashboard")
+        return "custom dashboards are not supported on phone";
+    if (ext == "gadget")
+        return "script gadgets are not supported on phone";
+    return nullptr;
+}
+
+} // namespace
+
+std::string MobileMenu::ValidateInstalledBundle(const std::string& bundle_path)
+{
+    // Validate on arrival rather than at spawn. A bundle that parses into
+    // nothing usable fails much later otherwise, with an error pointing at the
+    // vehicle selector instead of at the file the player just chose - the same
+    // shape of defect V-150 found in the downloader.
+    int accepted = 0;
+    int rejected = 0;
+    std::string rejected_reason;
+
+    for (const CacheEntryPtr& entry : App::GetCacheSystem()->GetEntries())
+    {
+        if (entry == nullptr || entry->resource_bundle_path != bundle_path)
+            continue;
+
+        if (IsAcceptedModExtension(entry->fext))
+        {
+            ++accepted;
+        }
+        else
+        {
+            ++rejected;
+            const char* reason = RejectedClassReason(entry->fext);
+            if (reason != nullptr && rejected_reason.empty())
+                rejected_reason = reason;
+        }
+    }
+
+    if (accepted > 0)
+    {
+        std::string text = "Installed - " + std::to_string(accepted)
+                + (accepted == 1 ? " item" : " items") + " added.";
+        if (rejected > 0)
+        {
+            // Partial acceptance is normal: a vehicle pack may ship a dashboard
+            // alongside the truck. Keep the bundle, say what was skipped.
+            text += " Skipped " + std::to_string(rejected)
+                  + (rejected == 1 ? " item" : " items");
+            if (!rejected_reason.empty())
+                text += " - " + rejected_reason;
+            text += ".";
+        }
+        return text;
+    }
+
+    // Nothing usable. Remove the file instead of leaving a bundle that the
+    // cache will re-scan and re-reject on every launch.
+    Ogre::FileSystemLayer::removeFile(bundle_path);
+    App::GetGameContext()->PushMessage(Message(MSG_APP_MODCACHE_UPDATE_REQUESTED));
+
+    if (rejected > 0)
+    {
+        std::string text = "Not installed: this bundle contains only content Trussline does "
+                           "not use on phone";
+        if (!rejected_reason.empty())
+            text += " (" + rejected_reason + ")";
+        return text + ".";
+    }
+    return "Not installed: no vehicle, terrain or skin was found inside. It may be a mod "
+           "for a different game, or a pack that needs unzipping first.";
+}
+
 void MobileMenu::DrawModsCard(CardColumns& cols, ImDrawList* dl)
 {
     Card card = ColumnsNext(cols, dl, "MODS");
@@ -539,6 +634,72 @@ void MobileMenu::DrawModsCard(CardColumns& cols, ImDrawList* dl)
     }
 
     ColumnsCommit(cols, card);
+
+    this->DrawInstalledModsCard(cols, dl);
+}
+
+void MobileMenu::DrawInstalledModsCard(CardColumns& cols, ImDrawList* dl)
+{
+    // Collect one row per *bundle*, not per entry: a pack with four trucks in
+    // it is one thing the player installed and one thing they can remove.
+    const std::string mods_dir = PathCombine(App::sys_user_dir->getStr(), "mods");
+    std::vector<std::pair<std::string, std::string>> bundles; // path, display
+
+    for (const CacheEntryPtr& entry : App::GetCacheSystem()->GetEntries())
+    {
+        if (entry == nullptr || entry->resource_bundle_path.empty())
+            continue;
+        if (entry->resource_bundle_path.compare(0, mods_dir.size(), mods_dir) != 0)
+            continue; // shipped base content, not user-installed
+
+        auto found = std::find_if(bundles.begin(), bundles.end(),
+                [&entry](const std::pair<std::string, std::string>& b)
+                { return b.first == entry->resource_bundle_path; });
+        if (found == bundles.end())
+        {
+            const std::string& path = entry->resource_bundle_path;
+            const size_t slash = path.find_last_of("/\\");
+            bundles.emplace_back(path,
+                    slash == std::string::npos ? path : path.substr(slash + 1));
+        }
+    }
+
+    if (bundles.empty())
+    {
+        return; // nothing installed; an empty card would just be noise
+    }
+
+    Card card = ColumnsNext(cols, dl, "INSTALLED MODS");
+    for (const auto& bundle : bundles)
+    {
+        if (RowAction(card, bundle.first.c_str(), bundle.second.c_str(),
+                "Tap to remove", nullptr, false))
+        {
+            m_mod_remove_pending = bundle.first;
+        }
+    }
+
+    if (!m_mod_remove_pending.empty())
+    {
+        RowNote(card, "Remove this mod? Anything using it will stop working.");
+        if (RowAction(card, "confirmremove", "Remove", nullptr, nullptr, false))
+        {
+            Ogre::FileSystemLayer::removeFile(m_mod_remove_pending);
+            RoR::LogFormat("[RoR|ModInstall] Removed bundle '%s'", m_mod_remove_pending.c_str());
+            m_mod_remove_pending.clear();
+            App::GetGameContext()->PushMessage(Message(MSG_APP_MODCACHE_UPDATE_REQUESTED));
+            // Honest rather than reassuring: OGRE may still hold the archive
+            // open for a bundle whose content is loaded right now, so the entry
+            // can linger in the selector until the next launch.
+            m_mod_install_status = "Removed. If it is still listed, restart the game.";
+        }
+        if (RowAction(card, "cancelremove", "Keep it", nullptr, nullptr, false))
+        {
+            m_mod_remove_pending.clear();
+        }
+    }
+
+    ColumnsCommit(cols, card);
 }
 
 void MobileMenu::PollModInstall()
@@ -551,8 +712,9 @@ void MobileMenu::PollModInstall()
         // its rename, so an installed-from-file mod and a downloaded one reach
         // the game through the same code.
         App::GetCacheSystem()->ParseSingleZip(path);
-        m_mod_install_status = "Installed. It should now appear in the selector.";
-        RoR::LogFormat("[RoR|ModInstall] Installed bundle '%s'", path.c_str());
+        m_mod_install_status = ValidateInstalledBundle(path);
+        RoR::LogFormat("[RoR|ModInstall] Installed bundle '%s': %s",
+                path.c_str(), m_mod_install_status.c_str());
         break;
 
     case RoR::AndroidModInstallState::FAILED:
