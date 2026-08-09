@@ -21,6 +21,10 @@
 #include "GfxActor.h"
 #include "SimConstants.h"
 #include "SkyManager.h"
+#ifdef __ANDROID__
+#   include "AndroidMain.h"
+#   include "CacheSystem.h"
+#endif
 #include "Terrain.h"
 #include "Language.h"
 #include "MobileUi.h"
@@ -490,7 +494,82 @@ void MobileMenu::DrawVehiclesCards(CardColumns& cols, ImDrawList* dl)
         RowRawEnd(card);
         ColumnsCommit(cols, card);
     }
+
+#ifdef __ANDROID__
+    this->DrawModsCard(cols, dl);
+#endif
 }
+
+#ifdef __ANDROID__
+void MobileMenu::DrawModsCard(CardColumns& cols, ImDrawList* dl)
+{
+    Card card = ColumnsNext(cols, dl, "MODS");
+
+    if (RowAction(card, "installmod", "Install from file",
+            "Pick a mod .zip you have downloaded", nullptr, false))
+    {
+        if (!RoR::AndroidRequestModInstall())
+        {
+            m_mod_install_status = "Could not open the file picker on this device.";
+        }
+        else
+        {
+            m_mod_install_status = "Choose a .zip in the file picker...";
+        }
+    }
+
+    // A standing notice rather than a modal on every install. The wording is
+    // per-content-class on purpose: a blanket "mods can be dangerous" warning on
+    // everything trains people to dismiss it, and then it carries no information
+    // on the install that actually mattered. Verified against the parsers
+    // (D-111): terrains carry a [Scripts] section and vehicles a `scripts`
+    // block, while skins, addonparts and tuneups structurally cannot - the
+    // addonpart parser runs an allow-list that has no scripts keyword.
+    RowValue(card, "Vehicles & terrains", "may run scripts");
+    RowValue(card, "Skins, parts, tuneups", "data only");
+    RowNote(card,
+        "Vehicle and terrain mods can include scripts - that is how races, "
+        "missions and gauges work. Trussline confines what a script can reach, "
+        "but you are still choosing to run code from whoever made the mod. "
+        "Only install content you are willing to trust.");
+
+    if (!m_mod_install_status.empty())
+    {
+        RowNote(card, m_mod_install_status.c_str(), Col::ACCENT);
+    }
+
+    ColumnsCommit(cols, card);
+}
+
+void MobileMenu::PollModInstall()
+{
+    std::string path, message;
+    switch (RoR::AndroidPollModInstall(path, message))
+    {
+    case RoR::AndroidModInstallState::INSTALLED:
+        // Hand the bundle to the cache exactly as the download path did after
+        // its rename, so an installed-from-file mod and a downloaded one reach
+        // the game through the same code.
+        App::GetCacheSystem()->ParseSingleZip(path);
+        m_mod_install_status = "Installed. It should now appear in the selector.";
+        RoR::LogFormat("[RoR|ModInstall] Installed bundle '%s'", path.c_str());
+        break;
+
+    case RoR::AndroidModInstallState::FAILED:
+        m_mod_install_status = message;
+        RoR::LogFormat("[RoR|ModInstall] Refused: %s", message.c_str());
+        break;
+
+    case RoR::AndroidModInstallState::CANCELLED:
+        // Dismissing the picker is not an error and gets no message.
+        m_mod_install_status.clear();
+        break;
+
+    case RoR::AndroidModInstallState::NONE:
+        break;
+    }
+}
+#endif // __ANDROID__
 
 void MobileMenu::DrawSavesCards(CardColumns& cols, ImDrawList* dl)
 {
@@ -570,6 +649,12 @@ void MobileMenu::Draw()
     {
         return;
     }
+
+#ifdef __ANDROID__
+    // Before laying anything out, so an install that completed while the picker
+    // was up is reflected in this frame rather than the next one.
+    this->PollModInstall();
+#endif
 
     const ImVec2 display = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos(ImVec2(0.f, 0.f));

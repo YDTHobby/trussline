@@ -947,8 +947,117 @@ Java_org_trussline_game_TrusslineActivity_nativeControllerOnStop(
     if (g_paddleboat_initialized)
         Paddleboat_onStop(env);
 }
+#endif // ROR_HAVE_PADDLEBOAT
 
-#endif
+namespace {
+
+// Mod install result, handed over from the Java worker thread that performed
+// the copy. Guarded rather than atomic because it carries two strings.
+std::mutex             g_mod_install_mutex;
+RoR::AndroidModInstallState g_mod_install_state = RoR::AndroidModInstallState::NONE;
+std::string            g_mod_install_path;
+std::string            g_mod_install_message;
+
+} // namespace
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_trussline_game_TrusslineActivity_nativeModInstallFinished(
+        JNIEnv* env, jobject, jboolean ok, jstring installed_path, jstring message)
+{
+    auto to_std = [env](jstring value) -> std::string {
+        if (value == nullptr)
+            return std::string();
+        const char* chars = env->GetStringUTFChars(value, nullptr);
+        std::string result = chars != nullptr ? std::string(chars) : std::string();
+        if (chars != nullptr)
+            env->ReleaseStringUTFChars(value, chars);
+        return result;
+    };
+
+    const std::string path = to_std(installed_path);
+    const std::string text = to_std(message);
+
+    std::lock_guard<std::mutex> lock(g_mod_install_mutex);
+    if (ok == JNI_TRUE)
+    {
+        g_mod_install_state = RoR::AndroidModInstallState::INSTALLED;
+    }
+    else
+    {
+        // Java sends a null message for "the user dismissed the picker", which
+        // is an ordinary outcome and must not surface as an error.
+        g_mod_install_state = text.empty()
+            ? RoR::AndroidModInstallState::CANCELLED
+            : RoR::AndroidModInstallState::FAILED;
+    }
+    g_mod_install_path = path;
+    g_mod_install_message = text;
+
+    __android_log_print(ANDROID_LOG_INFO, "Trussline/ModInstall",
+            "install finished: ok=%d path='%s' message='%s'",
+            static_cast<int>(ok == JNI_TRUE), path.c_str(), text.c_str());
+}
+
+bool RoR::AndroidRequestModInstall()
+{
+    if (g_app == nullptr || g_app->activity == nullptr ||
+        g_app->activity->javaGameActivity == nullptr)
+        return false;
+
+    bool attached = false;
+    JNIEnv* env = nullptr;
+    JavaVM* vm = g_app->activity->vm;
+    const jint get_env_result = vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+    if (get_env_result == JNI_EDETACHED)
+    {
+        if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK)
+            return false;
+        attached = true;
+    }
+    else if (get_env_result != JNI_OK)
+    {
+        return false;
+    }
+
+    bool ok = false;
+    jobject activity = g_app->activity->javaGameActivity;
+    jclass activity_class = env->GetObjectClass(activity);
+    jmethodID method = activity_class == nullptr ? nullptr :
+        env->GetMethodID(activity_class, "trusslineRequestModInstall", "()V");
+    if (method != nullptr)
+    {
+        env->CallVoidMethod(activity, method);
+        ok = true;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        __android_log_print(ANDROID_LOG_ERROR, "Trussline/ModInstall",
+                "trusslineRequestModInstall threw; mod installation is unavailable this run");
+        ok = false;
+    }
+    if (activity_class != nullptr)
+        env->DeleteLocalRef(activity_class);
+    if (attached)
+        vm->DetachCurrentThread();
+    return ok;
+}
+
+RoR::AndroidModInstallState RoR::AndroidPollModInstall(std::string& out_path,
+                                                       std::string& out_message)
+{
+    std::lock_guard<std::mutex> lock(g_mod_install_mutex);
+    const RoR::AndroidModInstallState state = g_mod_install_state;
+    if (state == RoR::AndroidModInstallState::NONE)
+        return state;
+
+    out_path = g_mod_install_path;
+    out_message = g_mod_install_message;
+    g_mod_install_state = RoR::AndroidModInstallState::NONE;
+    g_mod_install_path.clear();
+    g_mod_install_message.clear();
+    return state;
+}
 
 namespace RoR {
 

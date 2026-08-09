@@ -42,6 +42,17 @@ public final class TrusslineActivity extends GameActivity {
     private native void nativeControllerOnStart();
     private native void nativeControllerOnStop();
 
+    /**
+     * Result of a mod install (ROADMAP 8.3). Called from a worker thread, not
+     * the UI thread - the native side posts it onto the game's message queue.
+     *
+     * @param ok            true when a bundle landed in the mods directory
+     * @param installedPath absolute path of the installed bundle, or null
+     * @param message       reason to show the user, or null when the user simply
+     *                      cancelled the picker
+     */
+    private native void nativeModInstallFinished(boolean ok, String installedPath, String message);
+
     private int requestedSurfaceWidth;
     private int requestedSurfaceHeight;
 
@@ -179,6 +190,25 @@ public final class TrusslineActivity extends GameActivity {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
         hideSystemBars();
+    }
+
+    /**
+     * Open the system document picker so the user can install a mod bundle.
+     * Called from native (ROADMAP 8.3, D-111 - this is the only mod delivery
+     * path on Android).
+     */
+    @SuppressWarnings("unused")
+    public void trusslineRequestModInstall() {
+        runOnUiThread(() -> ModInstaller.launch(this));
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        if (requestCode == ModInstaller.REQUEST_CODE) {
+            ModInstaller.handleResult(this, resultCode, data, this::nativeModInstallFinished);
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override

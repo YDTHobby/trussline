@@ -282,6 +282,35 @@ const char* AndroidGetExternalDataPath();
 /// startup failures - is discarded by the platform with no trace.
 void AndroidRedirectStdioToLogcat();
 
+/// Open the system document picker so the player can install a mod bundle
+/// (ROADMAP 8.3). Returns false if the request could not be handed to the
+/// activity at all; a *user* cancelling is a normal result reported later
+/// through `AndroidPollModInstall`.
+///
+/// This is the only mod delivery path on Android (D-111). The internal data
+/// path above is exactly why: the mods directory lives inside it, and a player
+/// has no way to put a file there themselves.
+bool AndroidRequestModInstall();
+
+/// Outcome of a mod install request.
+enum class AndroidModInstallState
+{
+    NONE,       //!< Nothing pending and nothing new to report.
+    INSTALLED,  //!< A bundle landed in the mods directory; `path` is set.
+    FAILED,     //!< Refused or errored; `message` explains it to the player.
+    CANCELLED,  //!< The player dismissed the picker. Not an error; say nothing.
+};
+
+/// Consume the result of the last `AndroidRequestModInstall`, if one has
+/// arrived. Returns NONE when there is nothing to report, and clears the slot
+/// so a result is delivered exactly once.
+///
+/// Polled rather than pushed: the JNI callback arrives on a worker thread the
+/// game knows nothing about, and a poll keeps that thread out of the game's
+/// data structures entirely. The caller is the UI, which runs every frame
+/// anyway, so the latency is one frame.
+AndroidModInstallState AndroidPollModInstall(std::string& out_path, std::string& out_message);
+
 } // namespace RoR
 
 #endif // __ANDROID__

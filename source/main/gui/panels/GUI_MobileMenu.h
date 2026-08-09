@@ -11,6 +11,8 @@
 #include "MobileUi.h"
 #include "OgreImGui.h"
 
+#include <string>
+
 namespace RoR {
 namespace GUI {
 
@@ -81,6 +83,14 @@ private:
     void DrawSessionCards(MobileUi::CardColumns& cols, ImDrawList* dl);
     void DrawWorldCards(MobileUi::CardColumns& cols, ImDrawList* dl);
     void DrawVehiclesCards(MobileUi::CardColumns& cols, ImDrawList* dl);
+#ifdef __ANDROID__
+    /// Install-from-file card (ROADMAP 8.3). Android-only because it is the
+    /// only mod delivery path there (D-111); desktop keeps its own routes.
+    void DrawModsCard(MobileUi::CardColumns& cols, ImDrawList* dl);
+    /// Consume any finished install. Called every frame the menu draws.
+    void PollModInstall();
+    std::string m_mod_install_status;
+#endif
     void DrawSavesCards(MobileUi::CardColumns& cols, ImDrawList* dl);
 
     bool m_is_visible = false;

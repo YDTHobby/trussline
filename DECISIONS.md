@@ -319,9 +319,33 @@ Three things follow from cutting the in-app browser, and they are the reason it 
 
 ### Scripts, and what that costs
 
-Mod AngelScript is accepted, so **8.2's sandbox is mandatory**. This is a deliberate trade: refusing scripts would have deleted the entire sandbox workstream, but terrains carry their scripted gates, events and missions in a `[Scripts]` section (`Terrn2FileFormat.cpp:111`), and a terrain stripped of them is a landscape rather than a map.
+Mod AngelScript is accepted, so **8.2's sandbox is mandatory**. This is a deliberate trade: refusing scripts would have deleted the entire sandbox workstream, but terrains carry their scripted gates, events and missions in a `[Scripts]` section, and a terrain stripped of them is a landscape rather than a map.
+
+**Which classes can execute code — verified against the parsers, 2026-08-09.** This table is the basis of the user-facing install warning, so it is evidence rather than assumption:
+
+| Class | Executes code? | Evidence |
+|---|---|---|
+| `LT_Terrain` | **YES** | `[Scripts]` section — `Terrn2FileFormat.cpp:111` |
+| `LT_Vehicle` family | **YES** | `scripts` block — `RigDef_File.h:1433` → `ActorSpawner::ProcessScript` (`ActorSpawner.cpp:749`) pushes `MSG_APP_LOAD_SCRIPT_REQUESTED` with `ScriptCategory::ACTOR` |
+| `LT_Skin` | No | `SkinDocument` holds only `replace_textures`, `replace_materials` and metadata |
+| `LT_AddonPart` | No | The parser runs an explicit **allow-list**: `MANAGEDMATERIALS`, `PROPS`, `FLEXBODIES`, `FLARES`, `FLARES2`, `SET_MANAGEDMATERIALS_OPTIONS` (`AddonPartFileFormat.cpp:92-114`). Unlisted keywords, including `scripts`, are not processed |
+| `LT_Tuneup` | No | Positions, rotations, media names and radii only |
+| `LT_AssetPack` | No | Mesh/texture library |
+
+**It is two classes, not one.** The initial framing of this decision assumed terrains were the only script carrier; checking the parsers showed vehicles are too, and vehicles are the most frequently downloaded content type there is. A warning that named only terrains would have pointed users away from the larger exposure — which is worse than no warning, because it manufactures false confidence about the common case.
+
+The addonpart allow-list is worth noting as a positive: it is a genuine structural guarantee, not an absence of evidence. Skins, addonparts and tuneups can be presented to users as code-free with confidence.
 
 The consequence is stated plainly because it is the most security-sensitive work in the project: a `.zip` a user obtained from anywhere may contain code that runs on their phone. 8.2's API restriction, execution limits and adversarial review are load-bearing, not box-ticking, and Phase 8 cannot exit without them.
+
+### The install warning
+
+The install flow tells the user what they are accepting, per content class, using the table above:
+
+- **Vehicles and terrains** — may contain scripts (races, missions, gates, gauges). The app confines them, but the user is choosing to run someone else's code and the wording says so without euphemism.
+- **Skins, addonparts, tuneups, asset packs** — data only, no code. Stated explicitly, because a blanket warning on everything trains people to dismiss it, and then it fails on the one install that mattered.
+
+The warning names the risk honestly and does not promise the sandbox is perfect. It appears when the bundle actually contains a script, not on every install, so that seeing it carries information.
 
 - Rationale summary: install-from-file needs no server, no bandwidth and no redistribution rights, so it works on day one and is independent of R-21; the in-app browser was blocked by bot protection and by content licensing simultaneously; scripts are kept because they are what makes a terrain a map, and the sandbox is accepted as the price.
 - Revisit trigger: if the adversarial review in 8.2 cannot produce a sandbox worth trusting, revisit *this* decision rather than shipping a weak one — refusing mod scripts and accepting degraded terrains is strictly better than an escapable sandbox. If a licensed content library ever exists, the in-app browser can return as an additive change, since the UI is retired rather than deleted.
