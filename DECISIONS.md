@@ -50,11 +50,52 @@ Thresholds were fixed *before* any result was seen and are reproduced verbatim b
 - Revisit trigger: **Gate 1 failure** (Spike A can't hold ~30 fps at 1080p-class on midrange within a bounded effort) → pivot to Godot 4 + native solver GDExtension. Also revisit if visual-modernization goals keep fighting OGRE 1.x-era architecture.
 
 ## D-002: Renderer target — OGRE 14.x with Vulkan RenderSystem
-- Status: LOCKED (pending Gate 1 confirmation)
+- Status: **LOCKED — Gate 1 confirmed 2026-08-09.** See the Gate 1 verdict below.
 - Phase: pre-0
 - Decision: OGRE 14.x Vulkan is the primary target; ogre-next 2.3+/Vulkan is the evaluated alternative during Spike A only.
 - Rationale: Smallest diff from RoR's 1.x API (faster to first pixel), aligned with upstream's own committed path; ogre-next would force a rewrite of all rendering/material code. GLES is explicitly rejected (unmaintained on Android, "horrendous" driver bugs per OGRE team; Android is Vulkan-first going forward).
-- Revisit trigger: Spike A shows OGRE 14.x Vulkan/mobile performance inadequate while ogre-next is adequate.
+- Revisit trigger: Spike A shows OGRE 14.x Vulkan/mobile performance inadequate while ogre-next is adequate. **Not fired** — see below.
+
+### Gate 1 verdict — PASS (recorded 2026-08-09)
+
+Gate 1 was substantively satisfied weeks before this entry was written. The
+evidence accumulated continuously from V-20 onward while the formal verdict was
+never recorded, leaving D-002 reading "pending" against a question that had long
+since been answered. That is a bookkeeping failure, not a technical one, and
+this entry closes it.
+
+**The question Gate 1 asks** (D-001 revisit trigger): can Spike A hold ~30 fps
+within a bounded effort, or must the project pivot to Godot 4 with a native
+solver GDExtension?
+
+**Answer: it holds 30 fps on hardware weaker than the gate contemplated, at all
+three shipping quality tiers, and sustains it through thermal soak.**
+
+| Evidence | Result |
+|---|---|
+| V-20 — first arm64/Mali run | Menu renders on the physical Redmi |
+| V-179 — LOW, 7 scenarios (terrain, Daf, Agora, water, relief, 2x, 4x Daf) | 29.998–30.030 fps, frame p99 ≤ 35.7 ms |
+| V-179 — MEDIUM | 30.002 fps, p99 34.931 ms |
+| V-181 — HIGH, full feature set | 30.148 fps, p99 34.940 ms |
+| V-178 — uninterrupted 11-minute run | 30.067 effective fps, p95 34.897 ms, thermal status 0 |
+| Gate policy (V-180) | LOW **PASS**, MEDIUM **PASS** |
+
+The pivot trigger required an *inability* to hold the target. Three tiers clear
+it with reserve under the pacer. The trigger is not fired, ogre-next was never
+needed as a comparison, and D-002 is confirmed rather than provisional.
+
+**What this verdict does NOT claim.** The reference device is 1600x720, not
+1080p-class — D-013 deliberately chose a *harder* floor than the original
+baseline, so passing here is strong evidence for viability and **no evidence at
+all** about 1080p midrange or flagship hardware. Those criteria live in Phase 6
+and remain open for absence of devices, not for lack of performance. Gate 1
+asked whether the renderer choice was survivable; it is. It did not ask whether
+every device tier has been measured, and this entry must not be cited as though
+it had.
+
+Likewise unaffected: the HIGH tier gate and the two-physical-GPU-family breadth
+gate stay **WAIT** under V-180. Gate 1 passing on one Mali device says nothing
+about driver behaviour on Adreno or Xclipse.
 
 ## D-003: arm64-v8a only; Android 8.0+ (ideally 10+); Vulkan-capable devices
 - Status: LOCKED
