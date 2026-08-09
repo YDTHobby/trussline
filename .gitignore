@@ -44,9 +44,19 @@ Stamp
 # Out-of-tree CMake build dirs (OGRE 14 desktop reference build, Android superbuild)
 build-ogre14/
 build-android*/
+build-solver-*/
+
+# The Android superbuild is ABI-scoped: android/superbuild/build-<abi>/.
+# `build-android*/` above does NOT match those names, and each one holds tens of
+# thousands of files (full OGRE, MyGUI and shaderc source trees plus objects).
+# Getting this wrong has already cost one accidental 488-file commit.
+android/superbuild/build-*/
 
 # Android: machine-specific SDK path, and Gradle build output
 local.properties
 android/app/.gradle/
 android/app/**/build/
 android/app/**/.cxx/
+# Host-side asset encoder cache (downloaded/built by tools/assets/bootstrap-texture-tools.ps1)
+tools/.cache/
+__pycache__/
