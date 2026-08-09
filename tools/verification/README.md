@@ -2,6 +2,12 @@
 
 One-off differential tests that back specific claims in [DECISIONS.md](../../DECISIONS.md) and [RISKS.md](../../RISKS.md). These are not part of the build and are not run by CI; they exist so a claim like "this change is semantics-preserving" is reproducible rather than asserted.
 
+`verify_mobile_settings.py` is the exception: Android CI runs it before the expensive dependency build. It locks the reviewed phone-facing settings contract (one LOW/MEDIUM/HIGH graphics selector; 4 Audio, 7 Gameplay, 5 Interface and 3 General CVars), checks the exact six-item GAME rail, and proves representative hidden controls still exist in the desktop bodies. Run it locally with:
+
+```bash
+python tools/verification/verify_mobile_settings.py
+```
+
 ## `approxmath_diff.cpp` — R-16, the strict-aliasing fix
 
 `source/main/physics/ApproxMath.h` used to reinterpret bit patterns with `*(float*)&i` casts, on the solver's hottest path (`ActorForcesEuler.cpp:1220,1479,1647`, `ActorManager.cpp:1664`). That is a strict-aliasing violation — undefined behaviour. MSVC effectively never exploits strict aliasing, so it was harmless in practice on the desktop build; GCC and Clang on aarch64 exploit it aggressively, which made it a latent miscompile waiting for the Android port.

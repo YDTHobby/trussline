@@ -1,10 +1,27 @@
 # Trussline — Android arm64 cross-compile.
 #
-# Phase 0.4: exists but NON-BLOCKING (continue-on-error) — nothing builds for
-# Android yet, and a permanently red gate trains you to ignore CI.
-# Phase 2.4: flip `continue-on-error` to false. This is a roadmap exit criterion.
+# Phase 2.4: this job is BLOCKING. It builds the dependency superbuild, the
+# game, and the APK, then inspects the artifact. The inspection is not
+# ceremony — every Android defect found during Phase 2 produced a build that
+# "succeeded" and an APK that died on launch:
 #
-# Targets arm64-v8a only (D-003). No armeabi-v7a, no GLES path.
+#   * android_main missing        -> GameActivity not found at configure time,
+#                                    so the APK has no entry point at all.
+#   * GameActivity JNI stripped   -> UnsatisfiedLinkError at startup; the fix is
+#                                    --whole-archive on the static AAR archive.
+#   * libRoR_d.so instead of      -> android.app.lib_name says "RoR"; a debug
+#     libRoR.so                      postfix makes the loader miss it.
+#   * appcompat absent            -> ClassNotFoundException naming GameActivity,
+#                                    with the real cause (AppCompatActivity)
+#                                    only in the *suppressed* exception.
+#
+# None of those are visible from a green build log, so the checks below run on
+# the produced binary instead.
+#
+# Targets arm64-v8a only (D-003). No armeabi-v7a, no GLES path. x86_64 exists
+# for the emulator (-PtrusslineAbi=x86_64) but is deliberately not built here:
+# it is never release evidence (D-013), and building it would double the
+# slowest job in CI for a target nothing ships on.
 
 name: Android build
 
@@ -18,11 +35,14 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Pinned NDK is sdkmanager package `ndk;27.3.13750724` (r27 LTS, latest patch) — D-014.
-  # TODO(fork): setup-ndk takes rNN-style names; CONFIRM which r-name maps to
-  # 27.3.13750724 before this job becomes blocking in Phase 2.4. A mismatch here
-  # means CI silently builds against a different toolchain than the local build.
-  NDK_VERSION: r27c
+  # D-014 pins the NDK to 27.3.13750724. setup-ndk takes the rNN release name,
+  # and the mapping is not guessable — this is r27d, confirmed from the
+  # installed toolchain's own source.properties (Pkg.ReleaseName), not inferred
+  # from the version number. The verify step below re-checks it at runtime so a
+  # wrong name fails loudly here rather than silently building against a
+  # different toolchain than developers use.
+  NDK_RELEASE: r27d
+  NDK_REVISION: 27.3.13750724
   ANDROID_API_LEVEL: '26'
   ANDROID_ABI: arm64-v8a
 
@@ -30,11 +50,14 @@ jobs:
   android-arm64:
     name: arm64-v8a (Vulkan)
     runs-on: ubuntu-22.04
-    # TODO(Phase 2.4): remove this line to make the Android build a blocking gate.
-    continue-on-error: true
 
     steps:
       - uses: actions/checkout@v7
+
+      # V-185: fail before the expensive dependency build if an unreviewed
+      # expert control or a second graphics-quality selector leaks onto phones.
+      - name: Verify mobile settings contract
+        run: python3 tools/verification/verify_mobile_settings.py
 
       - uses: actions/setup-java@v5
         with:
@@ -45,8 +68,20 @@ jobs:
         id: ndk
         uses: nttld/setup-ndk@v1
         with:
-          ndk-version: ${{ env.NDK_VERSION }}
+          ndk-version: ${{ env.NDK_RELEASE }}
           local-cache: true
+
+      - name: Verify the NDK pin
+        env:
+          NDK: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          rev=$(sed -n 's/^Pkg.Revision *= *//p' "$NDK/source.properties")
+          echo "NDK_RELEASE=${NDK_RELEASE} resolved to revision ${rev}"
+          if [ "$rev" != "$NDK_REVISION" ]; then
+            echo "::error::NDK pin violated. D-014 requires ${NDK_REVISION}, but"
+            echo "::error::${NDK_RELEASE} is revision ${rev}. Fix NDK_RELEASE."
+            exit 1
+          fi
 
       - name: Install build tools
         run: |
@@ -55,38 +90,99 @@ jobs:
 
       # The superbuild is expensive (OGRE especially). Cache it aggressively or
       # every push pays the full dependency build cost.
+      #
+      # The build directory is ABI-scoped on purpose — see the comment in
+      # android/build-android.ps1. A shared directory lets one ABI's artifacts
+      # masquerade as another's.
       - name: Cache dependency superbuild
         id: deps-cache
         uses: actions/cache@v6
         with:
-          path: android/superbuild/out
-          key: android-deps-${{ env.ANDROID_ABI }}-${{ env.NDK_VERSION }}-${{ hashFiles('android/superbuild/**') }}
+          path: android/superbuild/build-${{ env.ANDROID_ABI }}/out
+          key: android-deps-${{ env.ANDROID_ABI }}-${{ env.NDK_REVISION }}-${{ hashFiles('android/superbuild/**') }}
 
-      - name: Build dependencies (arm64)
+      - name: Build dependencies
         if: steps.deps-cache.outputs.cache-hit != 'true'
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: |
-          cmake -S android/superbuild -B android/superbuild/build -G Ninja \
+          cmake -S android/superbuild -B "android/superbuild/build-${ANDROID_ABI}" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DANDROID_NDK="$ANDROID_NDK_HOME" \
             -DTL_ANDROID_ABI="$ANDROID_ABI" \
-            -DTL_ANDROID_API=${{ env.ANDROID_API_LEVEL }} \
-            -DTL_SUPERBUILD_OUT=android/superbuild/out
-          cmake --build android/superbuild/build --parallel
+            -DTL_ANDROID_API="${ANDROID_API_LEVEL}"
+          cmake --build "android/superbuild/build-${ANDROID_ABI}" --parallel
 
       - name: Build APK
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        # TODO(Phase 2.3): real Gradle project path once the GameActivity shell exists.
         run: |
-          echo "TODO(fork): ./gradlew :app:assembleDebug"
-          echo "Placeholder — no Gradle project until Phase 2.3."
+          deps="$PWD/android/superbuild/build-${ANDROID_ABI}/out"
+          cd android/app
+          ./gradlew assembleDebug --no-daemon \
+            -PtrusslineDeps="$deps" \
+            -PtrusslineAbi="${ANDROID_ABI}"
+
+      # Inspect what was actually produced. See the header for why.
+      - name: Verify the artifact
+        env:
+          NDK: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+
+          apk=$(find android/app -name '*.apk' -print -quit)
+          [ -n "$apk" ] || { echo "::error::No APK produced."; exit 1; }
+          echo "APK: $apk ($(du -h "$apk" | cut -f1))"
+
+          so=$(find android/app -name 'libRoR.so' -print -quit)
+          if [ -z "$so" ]; then
+            echo "::error::libRoR.so not found — android.app.lib_name expects exactly this name."
+            exit 1
+          fi
+
+          nm=$(find "$NDK/toolchains/llvm/prebuilt" -name 'llvm-nm' -print -quit)
+          syms=$("$nm" -D --defined-only "$so")
+
+          if ! grep -q 'T android_main' <<<"$syms"; then
+            echo "::error::android_main is not exported — the APK has no entry point."
+            exit 1
+          fi
+
+          jni=$(grep -c 'GameActivity' <<<"$syms" || true)
+          echo "GameActivity JNI symbols: $jni"
+          if [ "$jni" -lt 10 ]; then
+            echo "::error::GameActivity JNI symbols were stripped; the AAR archive needs --whole-archive."
+            exit 1
+          fi
+
+          # The AppCompat dependency lives on the Java side, so it cannot be
+          # checked in the .so — check the dex instead.
+          if ! unzip -p "$apk" classes.dex | grep -qa 'androidx/appcompat/app/AppCompatActivity'; then
+            echo "::error::AppCompatActivity missing from the dex. GameActivity extends it;"
+            echo "::error::without it the app dies with ClassNotFoundException naming GameActivity."
+            exit 1
+          fi
+
+          echo "Artifact checks passed."
+
+      # ROADMAP 6.5 / Phase 6 exit criterion: the per-tier texture budget is
+      # enforced by tooling, not discipline. Measures decoded GPU footprint,
+      # which is what the entry-tier device actually runs out of (V-75), not
+      # file size. Fails the job when the shipped set grows past the cap.
+      - name: Texture budget (entry tier)
+        shell: pwsh
+        run: |
+          $bundle = "android/app/app/build/intermediates/assets/debug"
+          if (-not (Test-Path $bundle)) { $bundle = "build-ogre14/bin" }
+          if (-not (Test-Path $bundle)) {
+            Write-Host "::warning::No built content found; skipping texture budget audit."
+            exit 0
+          }
+          pwsh -File tools/assets/audit-texture-budget.ps1 -ContentDirectory $bundle -Tier entry -Detailed
 
       - uses: actions/upload-artifact@v7
         if: success()
         with:
           name: trussline-android-arm64
-          path: |
-            **/build/outputs/apk/**/*.apk
-          if-no-files-found: ignore
+          path: android/app/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
