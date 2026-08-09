@@ -59,24 +59,43 @@ warning naming the material and continues:
 After the fix the same vehicle spawns, the process survives, and the simulation
 runs — gear and speed update live.
 
-## Open — the world renders black after spawning this mod
+## Diagnosed — not a rendering failure; the camera is inside geometry
 
-`03-spawned-but-black-view.png`. The vehicle spawns and the sim is genuinely
-running (speed climbs 3 → 4 km/h, HUD live, touch controls responsive), but the
-viewport is black: terrain and sky included, not just the vehicle. Cycling the
-camera does not change it. The same session rendered the Daf on Simple2 normally
-before the mod was spawned.
+`03-spawned-but-black-view.png` looked like a total render failure: black
+viewport, terrain and sky included, while the sim ran underneath. It is not.
 
-No Trussline-side exception, OGRE error or material failure appears in the log —
-the only errors present are unrelated system Wi-Fi/Bluetooth noise. So this is
-not a thrown failure but something about scene or camera state after this
-bundle's materials load.
+`diag_overdraw_stats` settles it by measurement rather than inspection:
 
-**Not diagnosed, and deliberately not guessed at.** Candidates worth eliminating
-in order: camera attached inside the mod's geometry; a managed material altering
-scene-wide RTSS state; the skin's material replacements affecting the terrain
-group. `diag_material_probe` (V-145) is the tool for the second and third.
+| State | Submitted |
+|---|---:|
+| Baseline, Daf on Simple2 | 1,566 tris / 4 batches |
+| After spawning the modded Falcon | 116,450 tris / 197 batches |
 
-This does not block the install path, which is what V-187 set out to verify, but
-it does block the claim that a real forum mod is *playable* — as opposed to
-installable and spawnable.
+Geometry is being submitted and drawn. That rules out the two hypotheses this
+file previously listed first — culling and a camera outside the world — and
+rules out a scene-wide material or RTSS fault, since a broken scheme would not
+raise the batch count.
+
+`04-camera-inside-geometry.png`, taken with the probe running, shows what is
+actually happening: terrain is visible at the top right, and the blue mass
+filling the frame is the **Daf** — the actor already in the session. The new
+vehicle spawns at or near the existing one and the camera ends up inside a
+vehicle body, so the frame is mostly interior surfaces lit from outside.
+
+**This is an actor placement and camera question, not a graphics defect.** The
+remaining work is to spawn a new actor clear of existing ones, or to move the
+camera to the newly spawned actor on spawn. Neither is a mod-compatibility
+problem, and neither blocks the install path.
+
+Also measured, and separately worth acting on: fps fell from 30 to **13.7** with
+the Falcon spawned. 116k tris against the Daf's 1.5k is a real content-weight
+finding for R-21's "production art" gap — this single 2012 vehicle is roughly
+75× the triangle load of the base content, on the LOW tier's reference device.
+
+## Correction to an earlier reading
+
+The first pass through this session reported "the world renders black" as an
+open graphics defect. That was wrong, and it was wrong because it was based on
+looking at a screenshot rather than measuring what the renderer was doing. The
+probe took one command and produced the answer directly. Recorded because the
+mistake is the reusable part: a black frame is not evidence of *what* failed.
