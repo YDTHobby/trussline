@@ -26,6 +26,7 @@
 #include "AppContext.h"
 #include "Actor.h"
 #include "ActorManager.h"
+#include "CameraManager.h"
 #include "ApproxMath.h"
 #include "Console.h"
 #include "DustPool.h"
@@ -692,6 +693,39 @@ void GfxScene::UpdateScene(float dt)
                 GfxActor::GetFrameFlexbodyJoinMs(), GfxActor::GetFrameFlexbodyUploadMs(),
                 ab_cvar != nullptr ? ab_name.c_str() : "none",
                 ab_cvar != nullptr ? (ab_cvar->getBool() ? "1" : "0") : "-");
+
+            // Where the camera actually is, against the actor it is supposed to
+            // be framing. V-187 twice diagnosed a black frame from what a
+            // screenshot looked like and was wrong twice; "inside" is a
+            // question about two points and a box, so print the points and the
+            // box and stop guessing. `inside` is the plain containment test -
+            // if it ever reads 1 in a chase view, the camera is in the bodywork.
+            CameraManager* cm = App::GetCameraManager();
+            ActorPtr pa = App::GetGameContext()->GetPlayerActor();
+            if (cm != nullptr && cm->GetCameraNode() != nullptr)
+            {
+                const Ogre::Vector3 cam = cm->GetCameraNode()->_getDerivedPosition();
+                if (pa != nullptr)
+                {
+                    const RoR::SimAxisAlignedBox& aab = pa->ar_bounding_box;
+                    const Ogre::Vector3 apos = pa->getPosition();
+                    const bool inside = !aab.isNull() && aab.contains(RoR::ToVec3(cam));
+                    RoR::LogFormat("[RoR|Camera] probe: behavior=%d cam=(%.2f, %.2f, %.2f) "
+                                   "actor='%s' pos=(%.2f, %.2f, %.2f) dist=%.2f inside=%d "
+                                   "aabb=(%.2f, %.2f, %.2f)-(%.2f, %.2f, %.2f)",
+                        static_cast<int>(cm->GetCurrentBehavior()),
+                        cam.x, cam.y, cam.z, pa->ar_filename.c_str(),
+                        apos.x, apos.y, apos.z, cam.distance(apos), inside ? 1 : 0,
+                        aab.getMinimum().x, aab.getMinimum().y, aab.getMinimum().z,
+                        aab.getMaximum().x, aab.getMaximum().y, aab.getMaximum().z);
+                }
+                else
+                {
+                    RoR::LogFormat("[RoR|Camera] probe: behavior=%d cam=(%.2f, %.2f, %.2f) "
+                                   "actor=none",
+                        static_cast<int>(cm->GetCurrentBehavior()), cam.x, cam.y, cam.z);
+                }
+            }
         }
     }
 

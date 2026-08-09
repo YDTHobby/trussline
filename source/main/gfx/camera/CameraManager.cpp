@@ -575,7 +575,26 @@ void CameraManager::SwitchBehaviorOnVehicleChange(CameraBehaviors new_behavior, 
 
     m_cct_player_actor = new_vehicle;
 
-    this->ActivateNewBehavior(new_behavior, new_behavior != m_current_behavior);
+    // Upstream re-frames only when the *behavior* changes, so moving between
+    // two vehicles resets nothing - and upstream can afford that, because
+    // `UpdateCameraBehaviorVehicle` recomputes `m_cam_dist_min` from the
+    // current actor's radius every frame and the orbit clamp pushes the
+    // distance back out to fit whatever you just got into. The framing heals
+    // itself.
+    //
+    // Android replaces that per-frame minimum with a constant 4.0 floor, so
+    // the zoom buttons can reach a genuinely close view. That also removes the
+    // self-healing: `CameraBehaviorVehicleReset` becomes the only place the
+    // Android start distance is set, and it is exactly what `reset=false`
+    // skips. Change vehicle and you keep the previous one's distance, with
+    // nothing left to correct it - zoomed in on a semi and switching to a car
+    // leaves the camera in the bodywork (V-187, seen as `reset=false` in the
+    // log with no chase-reset line after it).
+    bool reset = new_behavior != m_current_behavior;
+#ifdef __ANDROID__
+    reset = true; // the vehicle changed; that is reason enough to re-frame
+#endif
+    this->ActivateNewBehavior(new_behavior, reset);
 }
 
 bool CameraManager::hasActiveBehavior()
