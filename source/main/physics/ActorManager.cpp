@@ -26,42 +26,58 @@
 #include "ActorManager.h"
 
 #include "Actor.h"
-#include "Application.h"
+#include "ActorAmbient.h"
+#include "ActorNotify.h"
 #include "ApproxMath.h"
 #include "Buoyance.h"
-#include "CacheSystem.h"
-#include "ContentManager.h"
-#include "ChatSystem.h"
-#include "Collisions.h"
-#include "DashBoardManager.h"
 #include "DynamicCollisions.h"
 #include "Engine.h"
-#include "GameContext.h"
-#include "GfxScene.h"
-#include "GUIManager.h"
-#include "Console.h"
-#include "GUI_TopMenubar.h"
-#include "InputEngine.h"
-#include "Language.h"
-#include "MovableText.h"
-#include "Network.h"
 #include "PointColDetector.h"
+#include "PhysicsStepScheduler.h"
 #include "Replay.h"
-#include "RigDef_Validator.h"
-#include "RigDef_Serializer.h"
-#include "ActorSpawner.h"
-#include "ScriptEngine.h"
 #include "SoundScriptManager.h"
-#include "Terrain.h"
 #include "ThreadPool.h"
-#include "TuneupFileFormat.h"
-#include "Utils.h"
-#include "VehicleAI.h"
 
-#include <fmt/format.h>
+#ifndef TL_SOLVER_STANDALONE
+#   include "GfxActor.h"
+#   include "Application.h"
+#   include "CacheSystem.h"
+#   include "ContentManager.h"
+#   include "ChatSystem.h"
+#   include "Collisions.h"
+#   include "DashBoardManager.h"
+#   include "GameContext.h"
+#   include "GfxScene.h"
+#   include "GUIManager.h"
+#   include "Console.h"
+#   include "GUI_TopMenubar.h"
+#   include "InputEngine.h"
+#   include "Language.h"
+#   include "MovableText.h"
+#   include "Network.h"
+#   include "RigDef_Validator.h"
+#   include "RigDef_Serializer.h"
+#   include "ActorSpawner.h"
+#   include "ScriptEngine.h"
+#   include "Terrain.h"
+#   include "TuneupFileFormat.h"
+#   include "Utils.h"
+#   include "VehicleAI.h"
+#   include <fmt/format.h>
+#endif
+#if defined(__ANDROID__) && !defined(TL_SOLVER_STANDALONE)
+#include "AndroidPerformanceHints.h"
+#include <chrono>
+#endif
+#include <cassert>
 
 using namespace Ogre;
 using namespace RoR;
+
+#ifdef TL_SOLVER_STANDALONE
+#   define ROR_ASSERT(condition) assert(condition)
+#   define LOG(message) ((void)0)
+#endif
 
 const ActorPtr ActorManager::ACTORPTR_NULL; // Dummy value to be returned as const reference.
 
@@ -72,7 +88,12 @@ ActorManager::ActorManager()
     , m_simulation_speed(1.0f)
 {
     // Create worker thread (used for physics calculations)
+#if defined(__ANDROID__) && !defined(TL_SOLVER_STANDALONE)
+    m_sim_thread_pool = std::unique_ptr<ThreadPool>(new ThreadPool(
+            1, AndroidConfigurePhysicsThread, AndroidShutdownPhysicsThread));
+#else
     m_sim_thread_pool = std::unique_ptr<ThreadPool>(new ThreadPool(1));
+#endif
 }
 
 ActorManager::~ActorManager()
@@ -80,15 +101,16 @@ ActorManager::~ActorManager()
     this->SyncWithSimThread(); // Wait for sim task to finish
 }
 
+#ifndef TL_SOLVER_STANDALONE
 ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr def)
 {
     if (rq.asr_instance_id == ACTORINSTANCEID_INVALID)
     {
         rq.asr_instance_id = this->GetActorNextInstanceId();
     }
-    ActorPtr actor = new Actor(rq.asr_instance_id, static_cast<int>(m_actors.size()), def, rq);
+    ActorPtr actor = new Actor(rq.asr_instance_id, static_cast<int>(m_actors.size()), def, rq, this);
 
-    if (App::mp_state->getEnum<MpState>() == MpState::CONNECTED && rq.asr_origin != ActorSpawnRequest::Origin::NETWORK)
+    if (IsMultiplayerConnected() && rq.asr_origin != ActorSpawnRequest::Origin::NETWORK)
     {
         actor->sendStreamSetup();
     }
@@ -101,7 +123,7 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
     spawner.ConfigureAssetPacks(actor);
     spawner.ProcessNewActor(actor, rq, def);
 
-    if (App::diag_actor_dump->getBool())
+    if (IsActorDumpEnabled())
     {
         actor->WriteDiagnosticDump(actor->ar_filename + "_dump_raw.txt"); // Saves file to 'logs'
     }
@@ -153,7 +175,7 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
             bool inside = true;
 
             for (int i = 0; i < actor->ar_num_nodes; i++)
-                inside = (inside && App::GetGameContext()->GetTerrain()->GetCollisions()->isInside(actor->ar_nodes[i].AbsPosition, rq.asr_spawnbox, 0.2f));
+                inside = (inside && TerrainIsInside(actor->ar_nodes[i].AbsPosition, rq.asr_spawnbox, 0.2f));
 
             if (!inside)
             {
@@ -198,7 +220,7 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
     actor->calculateAveragePosition();
     for (int i = 0; i < actor->ar_num_nodes; i++)
     {
-        Real dist = actor->ar_nodes[i].AbsPosition.squaredDistance(actor->m_avg_node_position);
+        SimReal dist = actor->ar_nodes[i].AbsPosition.squaredDistance(actor->m_avg_node_position);
         if (dist > actor->m_min_camera_radius)
         {
             actor->m_min_camera_radius = dist;
@@ -206,14 +228,37 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
     }
     actor->m_min_camera_radius = std::sqrt(actor->m_min_camera_radius) * 1.2f; // twenty percent buffer
 
+    // Camera radius sanity check. A radius far larger than the vehicle it was
+    // measured from means the node cloud has outliers, or that the average it
+    // is measured against is wrong - the latter cost several sessions of
+    // chasing a camera that ignored every distance it was given, because
+    // nothing ever said the number was absurd (V-136). Silent when healthy.
+    if (actor->ar_num_nodes > 0)
+    {
+        const RoR::Vec3 bb_min = actor->ar_bounding_box.getMinimum();
+        const RoR::Vec3 bb_max = actor->ar_bounding_box.getMaximum();
+        const float size_x = bb_max.x - bb_min.x;
+        const float size_y = bb_max.y - bb_min.y;
+        const float size_z = bb_max.z - bb_min.z;
+        const float longest = std::max(size_x, std::max(size_y, size_z));
+        if (actor->m_min_camera_radius > longest * 2.f + 5.f)
+        {
+            RoR::LogFormat("[RoR|Actor] %s: camera radius %.2f m is implausible for a vehicle"
+                " %.1f x %.1f x %.1f m - the node cloud has outliers, or the average node"
+                " position is wrong. Chase cameras will frame this actor badly.",
+                actor->ar_filename.c_str(), actor->m_min_camera_radius,
+                size_x, size_y, size_z);
+        }
+    }
+
     // fix up submesh collision model
     std::string subMeshGroundModelName = spawner.GetSubmeshGroundmodelName();
     if (!subMeshGroundModelName.empty())
     {
-        actor->ar_submesh_ground_model = App::GetGameContext()->GetTerrain()->GetCollisions()->getGroundModelByString(subMeshGroundModelName);
+        actor->ar_submesh_ground_model = GetTerrainGroundModelByString(subMeshGroundModelName);
         if (!actor->ar_submesh_ground_model)
         {
-            actor->ar_submesh_ground_model = App::GetGameContext()->GetTerrain()->GetCollisions()->defaultgm;
+            actor->ar_submesh_ground_model = GetTerrainDefaultGroundModel();
         }
     }
 
@@ -271,11 +316,11 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
         actor->GetGfxActor()->FinishFlexbodyTasks(); // Sync tasks from threadpool
     }
 
-    App::GetGfxScene()->RegisterGfxActor(actor->GetGfxActor());
+    RegisterGfxActor(actor->GetGfxActor());
 
     if (actor->ar_engine)
     {
-        if (!actor->m_preloaded_with_terrain && App::sim_spawn_running->getBool())
+        if (!actor->m_preloaded_with_terrain && IsSpawnRunning())
             actor->ar_engine->startEngine();
         else
             actor->ar_engine->offStart();
@@ -288,7 +333,7 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
 
     actor->ar_state = ActorState::LOCAL_SLEEPING;
 
-    if (App::mp_state->getEnum<MpState>() == RoR::MpState::CONNECTED)
+    if (IsMultiplayerConnected())
     {
         // network buffer layout (without RoRnet::VehicleState):
         // -----------------------------------------------------
@@ -318,9 +363,9 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
         actor->m_net_username = rq.asr_net_username;
         actor->m_net_color_num = rq.asr_net_color;
     }
-    else if (App::sim_replay_enabled->getBool())
+    else if (IsReplayEnabled())
     {
-        actor->m_replay_handler = new Replay(actor, App::sim_replay_length->getInt());
+        actor->m_replay_handler = new Replay(actor, GetReplayLength());
     }
 
     //cache buoyancy nodes (must be done when position is final)
@@ -338,7 +383,7 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
 
     LOG(" ===== DONE LOADING VEHICLE");
 
-    if (App::diag_actor_dump->getBool())
+    if (IsActorDumpEnabled())
     {
         actor->WriteDiagnosticDump(actor->ar_filename + "_dump_recalc.txt"); // Saves file to 'logs'
     }
@@ -347,7 +392,9 @@ ActorPtr ActorManager::CreateNewActor(ActorSpawnRequest rq, RigDef::DocumentPtr 
 
     return actor;
 }
+#endif // TL_SOLVER_STANDALONE (spawn parser, resources and renderer registration)
 
+#ifndef TL_SOLVER_STANDALONE
 void ActorManager::RemoveStreamSource(int sourceid)
 {
     m_stream_mismatches.erase(sourceid);
@@ -364,7 +411,7 @@ void ActorManager::RemoveStreamSource(int sourceid)
 
         if (actor->ar_net_source_id == sourceid)
         {
-            App::GetGameContext()->PushMessage(Message(MSG_SIM_DELETE_ACTOR_REQUESTED, static_cast<void*>(new ActorPtr(actor))));
+            RequestActorDelete(new ActorPtr(actor));
         }
     }
 }
@@ -377,7 +424,7 @@ void ActorManager::RemoveStream(int sourceid, int streamid)
     {
         if (b->ar_state == ActorState::NETWORKED_OK || b->ar_state == ActorState::NETWORKED_HIDDEN)
         {
-            App::GetGameContext()->PushMessage(Message(MSG_SIM_DELETE_ACTOR_REQUESTED, static_cast<void*>(new ActorPtr(b))));
+            RequestActorDelete(new ActorPtr(b));
         }
     }
 
@@ -397,7 +444,7 @@ void ActorManager::RetryFailedStreamRegistrations(ScriptEventArgs* args)
     ROR_ASSERT(args->arg1 == modCacheActivityType::MODCACHEACTIVITY_ENTRY_ADDED);
 
     std::string filename = args->arg5ex;
-    CacheEntryPtr entry = App::GetCacheSystem()->GetEntryByNumber(args->arg2ex);
+    CacheEntryPtr entry = GetCacheEntryByNumber(args->arg2ex);
     ROR_ASSERT(entry);
 
     for (auto it = m_stream_mismatched_regs.begin(); it != m_stream_mismatched_regs.end(); )
@@ -489,13 +536,11 @@ void ActorManager::HandleActorStreamData(std::vector<RoR::NetRecvPacket> packet_
                     LOG("[RoR] Creating remote actor for " + TOSTRING(reg->origin_sourceid) + ":" + TOSTRING(reg->origin_streamid));
 
                     // Based on negative user feedback we don't check the bundle in multiplayer.
-                    CacheEntryPtr actor_entry = App::GetCacheSystem()->FindEntryByFilename(LT_AllBeam, /*partial:*/false, filename);
+                    CacheEntryPtr actor_entry = FindCacheEntryByFilename(filename);
 
                     if (!actor_entry)
                     {
-                        App::GetConsole()->putMessage(
-                            Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_WARNING,
-                            _L("Mod not installed: ") + filename);
+                        PutInfoSystemWarning(_L("Mod not installed: ") + filename);
                         RoR::LogFormat("[RoR] Cannot create remote actor (not installed), filename: '%s'", filename_maybe_bundlequalified.c_str());
                         this->AddStreamMismatch(actor_reg);
                         reg->status = -1;
@@ -572,7 +617,7 @@ void ActorManager::RequestSpawnRemoteActor(RoRnet::ActorStreamRegister* actor_re
     rq->asr_cache_entry = actor_entry;
     if (strnlen(actor_reg->skin, 60) < 60 && actor_reg->skin[0] != '\0')
     {
-        rq->asr_skin_entry = App::GetCacheSystem()->FetchSkinByName(actor_reg->skin); // FIXME: fetch skin by name+guid! ~ 03/2019
+        rq->asr_skin_entry = FetchSkinByName(actor_reg->skin); // FIXME: fetch skin by name+guid! ~ 03/2019
     }
     if (strnlen(actor_reg->sectionconfig, 60) < 60)
     {
@@ -584,8 +629,7 @@ void ActorManager::RequestSpawnRemoteActor(RoRnet::ActorStreamRegister* actor_re
     rq->net_source_id    = actor_reg->origin_sourceid;
     rq->net_stream_id    = actor_reg->origin_streamid;
 
-    App::GetGameContext()->PushMessage(Message(
-        MSG_SIM_SPAWN_ACTOR_REQUESTED, (void*)rq));
+    RequestActorSpawn(rq);
 }
 
 void ActorManager::AddStreamMismatch(RoRnet::ActorStreamRegister* reg)
@@ -649,6 +693,7 @@ RoRnet::UiStreamsHealth ActorManager::CheckNetRemoteStreamsOk(int sourceid)
 
     return result;
 }
+#endif // TL_SOLVER_STANDALONE (network transport and remote spawning)
 
 const ActorPtr& ActorManager::GetActorByNetworkLinks(int source_id, int stream_id)
 {
@@ -755,7 +800,7 @@ void ActorManager::ForwardCommands(ActorPtr source_actor)
         for (ActorPtr& actor : this->GetActors())
         {
             if (actor != source_actor && actor->ar_import_commands &&
-                    (actor->getPosition().distance(source_actor->getPosition()) < 
+                    ((actor->getPosition() - source_actor->getPosition()).length() <
                      actor->m_min_camera_radius + source_actor->m_min_camera_radius))
             {
                 // activate the truck
@@ -765,7 +810,7 @@ void ActorManager::ForwardCommands(ActorPtr source_actor)
                     actor->ar_state = ActorState::LOCAL_SIMULATED;
                 }
 
-                if (App::sim_realistic_commands->getBool())
+                if (IsRealisticCommandsEnabled())
                 {
                     if (std::find(linked_actors.begin(), linked_actors.end(), actor) == linked_actors.end())
                         continue;
@@ -784,7 +829,7 @@ void ActorManager::ForwardCommands(ActorPtr source_actor)
                     rq->alr_type = ActorLinkingRequestType::TIE_TOGGLE;
                     rq->alr_actor_instance_id = actor->ar_instance_id;
                     rq->alr_tie_group = -1;
-                    App::GetGameContext()->PushMessage(Message(MSG_SIM_ACTOR_LINKING_REQUESTED, rq));
+                    RequestActorLinking(rq);
 
                 }
                 if (source_actor->ar_toggle_ropes)
@@ -794,7 +839,7 @@ void ActorManager::ForwardCommands(ActorPtr source_actor)
                     rq->alr_type = ActorLinkingRequestType::ROPE_TOGGLE;
                     rq->alr_actor_instance_id = actor->ar_instance_id;
                     rq->alr_rope_group = -1;
-                    App::GetGameContext()->PushMessage(Message(MSG_SIM_ACTOR_LINKING_REQUESTED, rq));
+                    RequestActorLinking(rq);
                 }
             }
         }
@@ -900,6 +945,7 @@ void ActorManager::SendAllActorsSleeping()
     }
 }
 
+#ifndef TL_SOLVER_STANDALONE
 ActorPtr ActorManager::FindActorInsideBox(Collisions* collisions, const Ogre::String& inst, const Ogre::String& box)
 {
     // try to find the desired actor (the one in the box)
@@ -929,11 +975,12 @@ void ActorManager::RepairActor(Collisions* collisions, const Ogre::String& inst,
         ActorModifyRequest* rq = new ActorModifyRequest;
         rq->amr_actor = actor->ar_instance_id;
         rq->amr_type = ActorModifyRequest::Type::RESET_ON_SPOT;
-        App::GetGameContext()->PushMessage(Message(MSG_SIM_MODIFY_ACTOR_REQUESTED, (void*)rq));
+        RequestActorModify(rq);
     }
 }
+#endif // TL_SOLVER_STANDALONE (terrain collision-box queries)
 
-std::pair<ActorPtr, float> ActorManager::GetNearestActor(Vector3 position)
+std::pair<ActorPtr, float> ActorManager::GetNearestActor(SimVec3 position)
 {
     ActorPtr nearest_actor = nullptr;
     float min_squared_distance = std::numeric_limits<float>::max();
@@ -969,8 +1016,8 @@ void ActorManager::DeleteActorInternal(ActorPtr actor)
 
     this->SyncWithSimThread();
 
-#ifdef USE_SOCKETW
-    if (App::mp_state->getEnum<MpState>() == RoR::MpState::CONNECTED)
+#if defined(USE_SOCKETW) && !defined(TL_SOLVER_STANDALONE)
+    if (IsMultiplayerConnected())
     {
         if (actor->ar_state != ActorState::NETWORKED_OK)
         {
@@ -983,19 +1030,12 @@ void ActorManager::DeleteActorInternal(ActorPtr actor)
             m_stream_time_offsets.erase(actor->ar_net_source_id);
         }
     }
-#endif // USE_SOCKETW
+#endif // USE_SOCKETW && !TL_SOLVER_STANDALONE
 
+#ifndef TL_SOLVER_STANDALONE
     // Unload actor's scripts
-    std::vector<ScriptUnitID_t> unload_list;
-    for (auto& pair : App::GetScriptEngine()->getScriptUnits())
-    {
-        if (pair.second.associatedActor == actor)
-            unload_list.push_back(pair.first);
-    }
-    for (ScriptUnitID_t id : unload_list)
-    {
-        App::GetScriptEngine()->unloadScript(id);
-    }
+    UnloadActorScripts(actor.GetRef());
+#endif
 
     // Remove FreeForces referencing this actor
     m_free_forces.erase(
@@ -1006,9 +1046,20 @@ void ActorManager::DeleteActorInternal(ActorPtr actor)
         m_free_forces.end());
 
     // Only dispose(), do not `delete`; a script may still hold pointer to the object.
+#ifndef TL_SOLVER_STANDALONE
     actor->dispose();
+#else
+    // The standalone manager has no renderer, scripts, or audio resources.
+    // Exercise the same physics-owned tail called by application dispose().
+    actor->DisposePhysicsResources();
+#endif
 
-    EraseIf(m_actors, [actor](ActorPtr& curActor) { return actor == curActor; });
+    m_actors.erase(
+        std::remove_if(
+            m_actors.begin(),
+            m_actors.end(),
+            [actor](ActorPtr& cur_actor) { return actor == cur_actor; }),
+        m_actors.end());
 
     // Upate actor indices
     for (unsigned int i = 0; i < m_actors.size(); i++)
@@ -1032,7 +1083,7 @@ bool ShouldIncludeActorInList(const ActorPtr& actor)
     bool retval = !actor->isPreloadedWithTerrain();
 
     // Exclude remote actors, if desired
-    if (!App::mp_cyclethru_net_actors->getBool())
+    if (!IsCycleThruNetActorsEnabled())
     {
         if (actor->ar_state == ActorState::NETWORKED_OK || actor->ar_state == ActorState::NETWORKED_HIDDEN)
         {
@@ -1107,24 +1158,25 @@ const ActorPtr& ActorManager::FetchRescueVehicle()
     return ACTORPTR_NULL;
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void ActorManager::UpdateActors(ActorPtr player_actor)
 {
-    float dt = m_simulation_time;
-
-    // do not allow dt > 1/20
-    dt = std::min(dt, 1.0f / 20.0f);
-
-    dt *= m_simulation_speed;
-
-    dt += m_dt_remainder;
-    m_physics_steps = dt / PHYSICS_DT;
+    const PhysicsStepSchedule schedule =
+        SchedulePhysicsSteps(m_simulation_time, m_simulation_speed, m_dt_remainder);
+    m_physics_steps = schedule.steps;
+    m_dt_remainder = schedule.remainder;
+    if (schedule.limited && !m_physics_step_limit_active)
+    {
+        RoR::LogFormat(
+            "[RoR|Physics] Per-frame step ceiling reached (requested %.1f, running %d fixed %.4f s steps); excess simulation time is dropped.",
+            schedule.requested_steps, schedule.steps, PHYSICS_DT);
+    }
+    m_physics_step_limit_active = schedule.limited;
     if (m_physics_steps == 0)
     {
         return;
     }
-
-    m_dt_remainder = dt - (m_physics_steps * PHYSICS_DT);
-    dt = PHYSICS_DT * m_physics_steps;
+    const float dt = schedule.simulation_dt;
 
     this->SyncWithSimThread();
 
@@ -1162,12 +1214,12 @@ void ActorManager::UpdateActors(ActorPtr player_actor)
         if (actor->ar_state != ActorState::LOCAL_SLEEPING)
         {
             actor->updateVisual(dt);
-            if (actor->ar_update_physics && App::gfx_skidmarks_mode->getInt() > 0)
+            if (actor->ar_update_physics && GetSkidmarksMode() > 0)
             {
                 actor->updateSkidmarks();
             }
         }
-        if (App::mp_state->getEnum<MpState>() == RoR::MpState::CONNECTED)
+        if (IsMultiplayerConnected())
         {
             // FIXME: Hidden actors must also be updated to workaround a glitch, see https://github.com/RigsOfRods/rigs-of-rods/issues/2911
             if (actor->ar_state == ActorState::NETWORKED_OK || actor->ar_state == ActorState::NETWORKED_HIDDEN)
@@ -1187,7 +1239,7 @@ void ActorManager::UpdateActors(ActorPtr player_actor)
             rq->alr_type = ActorLinkingRequestType::TIE_TOGGLE;
             rq->alr_actor_instance_id = player_actor->ar_instance_id;
             rq->alr_tie_group = -1;
-            App::GetGameContext()->PushMessage(Message(MSG_SIM_ACTOR_LINKING_REQUESTED, rq));
+            RequestActorLinking(rq);
 
             player_actor->ar_toggle_ties = false;
         }
@@ -1198,7 +1250,7 @@ void ActorManager::UpdateActors(ActorPtr player_actor)
             rq->alr_type = ActorLinkingRequestType::ROPE_TOGGLE;
             rq->alr_actor_instance_id = player_actor->ar_instance_id;
             rq->alr_rope_group = -1;
-            App::GetGameContext()->PushMessage(Message(MSG_SIM_ACTOR_LINKING_REQUESTED, rq));
+            RequestActorLinking(rq);
 
             player_actor->ar_toggle_ropes = false;
         }
@@ -1211,17 +1263,14 @@ void ActorManager::UpdateActors(ActorPtr player_actor)
         }
     }
 
-    auto func = std::function<void()>([this]()
-        {
-            this->UpdatePhysicsSimulation();
-        });
-    m_sim_task = m_sim_thread_pool->RunTask(func);
+    this->LaunchPhysicsSimulationTask();
 
     m_total_sim_time += dt;
 
-    if (!App::app_async_physics->getBool())
-        m_sim_task->join();
+    if (!IsAsyncPhysicsEnabled())
+        this->SyncWithSimThread();
 }
+#endif // TL_SOLVER_STANDALONE (frame-side input, visuals and networking)
 
 const ActorPtr& ActorManager::GetActorById(ActorInstanceID_t actor_id)
 {
@@ -1256,7 +1305,7 @@ void ActorManager::UpdatePhysicsSimulation()
                     tasks.push_back(func);
                 }
             }
-            App::GetThreadPool()->Parallelize(tasks);
+            ParallelizeTasks(tasks);
             for (ActorPtr& actor: m_actors)
             {
                 if (actor->ar_update_physics)
@@ -1270,14 +1319,14 @@ void ActorManager::UpdatePhysicsSimulation()
             for (ActorPtr& actor: m_actors)
             {
                 if (actor->m_inter_point_col_detector != nullptr && (actor->ar_update_physics ||
-                        (App::mp_pseudo_collisions->getBool() && actor->ar_state == ActorState::NETWORKED_OK)))
+                        (IsPseudoCollisionsEnabled() && actor->ar_state == ActorState::NETWORKED_OK)))
                 {
                     auto func = std::function<void()>([this, &actor]()
                         {
-                            actor->m_inter_point_col_detector->UpdateInterPoint();
+                            actor->m_inter_point_col_detector->UpdateInterPoint(*this);
                             if (actor->ar_collision_relevant)
                             {
-                                ResolveInterActorCollisions(PHYSICS_DT,
+                                ResolveInterActorCollisions(*this, PHYSICS_DT,
                                    *actor->m_inter_point_col_detector,
                                     actor->ar_num_collcabs,
                                     actor->ar_collcabs,
@@ -1291,7 +1340,7 @@ void ActorManager::UpdatePhysicsSimulation()
                     tasks.push_back(func);
                 }
             }
-            App::GetThreadPool()->Parallelize(tasks);
+            ParallelizeTasks(tasks);
         }
 
         // Apply FreeForces - intentionally as a separate pass over all actors
@@ -1302,10 +1351,12 @@ void ActorManager::UpdatePhysicsSimulation()
         actor->m_ongoing_reset = false;
         if (actor->ar_update_physics && m_physics_steps > 0)
         {
-            Vector3  camera_gforces = actor->m_camera_gforces_accu / m_physics_steps;
-            actor->m_camera_gforces_accu = Vector3::ZERO;
+            SimVec3 camera_gforces = actor->m_camera_gforces_accu / m_physics_steps;
+            actor->m_camera_gforces_accu = SimVec3();
             actor->m_camera_gforces = actor->m_camera_gforces * 0.5f + camera_gforces * 0.5f;
+#ifndef TL_SOLVER_STANDALONE
             actor->calculateLocalGForces();
+#endif
             actor->calculateAveragePosition();
             actor->m_avg_node_velocity  = actor->m_avg_node_position - actor->m_avg_node_position_prev;
             actor->m_avg_node_velocity /= (m_physics_steps * PHYSICS_DT);
@@ -1315,18 +1366,54 @@ void ActorManager::UpdatePhysicsSimulation()
     }
 }
 
-void ActorManager::SyncWithSimThread()
+void ActorManager::LaunchPhysicsSimulationTask()
 {
-    if (m_sim_task)
-        m_sim_task->join();
+    auto func = std::function<void()>([this]()
+        {
+            // Timed unconditionally now, not just on Android: this is the number
+            // that decides whether the ~23.4 ms/frame attributed to one vehicle
+            // (V-157) is really the solver, and it is just as worth knowing on
+            // the desktop build where it can be profiled properly.
+            const auto physics_start = std::chrono::steady_clock::now();
+
+            this->UpdatePhysicsSimulation();
+
+            const auto physics_duration = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now() - physics_start).count();
+            m_last_physics_ms.store(static_cast<float>(physics_duration) * 1e-6f,
+                                    std::memory_order_relaxed);
+#if defined(__ANDROID__) && !defined(TL_SOLVER_STANDALONE)
+            AndroidReportPhysicsWorkDuration(physics_duration);
+#endif
+        });
+    m_sim_task = m_sim_thread_pool->RunTask(func);
 }
 
+void ActorManager::SyncWithSimThread()
+{
+    if (!m_sim_task)
+    {
+        m_last_sync_wait_ms.store(0.f, std::memory_order_relaxed);
+        return;
+    }
+
+    // How long the render thread stalls here is the whole question. If physics
+    // genuinely overlaps rendering this is near zero and the solver's cost is
+    // hidden; if it is close to the full physics time, the frame is serialized
+    // and we are paying CPU and GPU end to end.
+    const auto wait_start = std::chrono::steady_clock::now();
+    m_sim_task->join();
+    const auto wait_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - wait_start).count();
+    m_last_sync_wait_ms.store(static_cast<float>(wait_ns) * 1e-6f, std::memory_order_relaxed);
+}
+
+#ifndef TL_SOLVER_STANDALONE
 void HandleErrorLoadingFile(std::string type, std::string filename, std::string exception_msg)
 {
     RoR::Str<200> msg;
     msg << "Failed to load '" << filename << "' (type: '" << type << "'), message: " << exception_msg;
-    App::GetConsole()->putMessage(
-        Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, msg.ToCStr(), "error.png");
+    PutInfoSystemError(msg.ToCStr(), "error.png");
 }
 
 void HandleErrorLoadingTruckfile(std::string filename, std::string exception_msg)
@@ -1352,7 +1439,7 @@ RigDef::DocumentPtr ActorManager::FetchActorDef(RoR::ActorSpawnRequest& rq)
     // Load the 'truckfile'
     try
     {
-        App::GetCacheSystem()->LoadResource(rq.asr_cache_entry);
+        LoadCacheResource(rq.asr_cache_entry);
         Ogre::DataStreamPtr stream = Ogre::ResourceGroupManager::getSingleton().openResource(rq.asr_cache_entry->fname, rq.asr_cache_entry->resource_group);
 
         if (!stream || !stream->isReadable())
@@ -1438,11 +1525,12 @@ void ActorManager::ExportActorDef(RigDef::DocumentPtr def, std::string filename,
     }
     catch (Ogre::Exception& oex)
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_ACTOR, Console::CONSOLE_SYSTEM_ERROR,
+        PutActorSystemError(
                                       fmt::format(_LC("Truck", "Failed to export truck '{}' to resource group '{}', message: {}"),
                                                   filename, rg_name, oex.getFullDescription()));
     }
 }
+#endif // TL_SOLVER_STANDALONE (resource parsing and export)
 
 std::vector<ActorPtr> ActorManager::GetLocalActors()
 {
@@ -1455,31 +1543,32 @@ std::vector<ActorPtr> ActorManager::GetLocalActors()
     return actors;
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void ActorManager::UpdateInputEvents(float dt)
 {
     // Simulation pace adjustment (slowmotion)
-    if (!App::GetGameContext()->GetRaceSystem().IsRaceInProgress())
+    if (!IsRaceInProgress())
     {
         // EV_COMMON_ACCELERATE_SIMULATION
-        if (App::GetInputEngine()->getEventBoolValue(EV_COMMON_ACCELERATE_SIMULATION))
+        if (GetInputEventBoolValue(EV_COMMON_ACCELERATE_SIMULATION))
         {
             float simulation_speed = this->GetSimulationSpeed() * pow(2.0f, dt / 2.0f);
             this->SetSimulationSpeed(simulation_speed);
             String ssmsg = _L("New simulation speed: ") + TOSTRING(Round(simulation_speed * 100.0f, 1)) + "%";
-            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE, ssmsg);
+            PutInfoSystemNotice(ssmsg);
         }
 
         // EV_COMMON_DECELERATE_SIMULATION
-        if (App::GetInputEngine()->getEventBoolValue(EV_COMMON_DECELERATE_SIMULATION))
+        if (GetInputEventBoolValue(EV_COMMON_DECELERATE_SIMULATION))
         {
             float simulation_speed = this->GetSimulationSpeed() * pow(0.5f, dt / 2.0f);
             this->SetSimulationSpeed(simulation_speed);
             String ssmsg = _L("New simulation speed: ") + TOSTRING(Round(simulation_speed * 100.0f, 1)) + "%";
-            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE, ssmsg);
+            PutInfoSystemNotice(ssmsg);
         }
 
         // EV_COMMON_RESET_SIMULATION_PACE
-        if (App::GetInputEngine()->getEventBoolValueBounce(EV_COMMON_RESET_SIMULATION_PACE))
+        if (GetInputEventBoolValueBounce(EV_COMMON_RESET_SIMULATION_PACE))
         {
             float simulation_speed = this->GetSimulationSpeed();
             if (simulation_speed != 1.0f)
@@ -1487,18 +1576,18 @@ void ActorManager::UpdateInputEvents(float dt)
                 m_last_simulation_speed = simulation_speed;
                 this->SetSimulationSpeed(1.0f);
                 std::string ssmsg = _L("Simulation speed reset.");
-                App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE, ssmsg);
+                PutInfoSystemNotice(ssmsg);
             }
             else if (m_last_simulation_speed != 1.0f)
             {
                 this->SetSimulationSpeed(m_last_simulation_speed);
                 String ssmsg = _L("New simulation speed: ") + TOSTRING(Round(m_last_simulation_speed * 100.0f, 1)) + "%";
-                App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE, ssmsg);
+                PutInfoSystemNotice(ssmsg);
             }
         }
 
         // Special adjustment while racing
-        if (App::GetGameContext()->GetRaceSystem().IsRaceInProgress() && this->GetSimulationSpeed() != 1.0f)
+        if (IsRaceInProgress() && this->GetSimulationSpeed() != 1.0f)
         {
             m_last_simulation_speed = this->GetSimulationSpeed();
             this->SetSimulationSpeed(1.f);
@@ -1506,19 +1595,19 @@ void ActorManager::UpdateInputEvents(float dt)
     }
 
     // EV_COMMON_TOGGLE_PHYSICS - Freeze/unfreeze physics
-    if (App::GetInputEngine()->getEventBoolValueBounce(EV_COMMON_TOGGLE_PHYSICS))
+    if (GetInputEventBoolValueBounce(EV_COMMON_TOGGLE_PHYSICS))
     {
         m_simulation_paused = !m_simulation_paused;
 
         if (m_simulation_paused)
         {
             String ssmsg = _L("Physics paused");
-            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE, ssmsg);
+            PutInfoSystemNotice(ssmsg);
         }
         else
         {
             String ssmsg = _L("Physics unpaused");
-            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE, ssmsg);
+            PutInfoSystemNotice(ssmsg);
         }
     }
 
@@ -1532,8 +1621,8 @@ void ActorManager::UpdateInputEvents(float dt)
         {
             // EV_COMMON_REPLAY_FAST_FORWARD - Advance simulation while pressed
             // EV_COMMON_REPLAY_FORWARD - Advanced simulation one step
-            if (App::GetInputEngine()->getEventBoolValue(EV_COMMON_REPLAY_FAST_FORWARD) ||
-                App::GetInputEngine()->getEventBoolValueBounce(EV_COMMON_REPLAY_FORWARD))
+            if (GetInputEventBoolValue(EV_COMMON_REPLAY_FAST_FORWARD) ||
+                GetInputEventBoolValueBounce(EV_COMMON_REPLAY_FORWARD))
             {
                 m_simulation_time = PHYSICS_DT / this->GetSimulationSpeed();
             }
@@ -1575,7 +1664,7 @@ void ActorManager::UpdateTruckFeatures(ActorPtr vehicle, float dt)
             {
                 // anti roll back in SimGearboxMode::AUTO (DRIVE, TWO, ONE) mode
                 // anti roll forth in SimGearboxMode::AUTO (REAR) mode
-                float g = std::abs(App::GetGameContext()->GetTerrain()->getGravity());
+                float g = std::abs(GetTerrainGravity());
                 float downhill_force = std::abs(sin(pitchAngle.valueRadians()) * vehicle->getTotalMass()) * g;
                 float engine_force = std::abs(engine->getTorque()) / vehicle->getAvgPropedWheelRadius();
                 float ratio = std::max(0.0f, 1.0f - (engine_force / downhill_force));
@@ -1610,9 +1699,19 @@ void ActorManager::UpdateTruckFeatures(ActorPtr vehicle, float dt)
     BITMASK_SET(vehicle->m_lightmask, RoRnet::LIGHTMASK_BRAKES, (vehicle->ar_brake > 0.01f && !vehicle->ar_parking_brake));
     BITMASK_SET(vehicle->m_lightmask, RoRnet::LIGHTMASK_REVERSE, (vehicle->ar_engine && vehicle->ar_engine->getGear() < 0));
 }
+#endif // TL_SOLVER_STANDALONE (player input and frame-side vehicle features)
 
 void ActorManager::CalcFreeForces()
 {
+    auto format_value = [](float value) -> std::string
+    {
+#ifdef TL_SOLVER_STANDALONE
+        return std::to_string(value);
+#else
+        return fmt::format("{}", value);
+#endif
+    };
+
     for (FreeForce& freeforce: m_free_forces)
     {
         // Sanity checks
@@ -1630,7 +1729,7 @@ void ActorManager::CalcFreeForces()
             
             case FreeForceType::TOWARDS_COORDS:
                 {
-                    const Vector3 force_direction = (freeforce.ffc_target_coords - freeforce.ffc_base_actor->ar_nodes[freeforce.ffc_base_node].AbsPosition).normalisedCopy();
+                    const SimVec3 force_direction = (freeforce.ffc_target_coords - freeforce.ffc_base_actor->ar_nodes[freeforce.ffc_base_node].AbsPosition).normalisedCopy();
                     freeforce.ffc_base_actor->ar_nodes[freeforce.ffc_base_node].Forces += freeforce.ffc_force_magnitude * force_direction;
                 }
                 break;
@@ -1643,7 +1742,7 @@ void ActorManager::CalcFreeForces()
                     ROR_ASSERT(freeforce.ffc_target_node != NODENUM_INVALID);
                     ROR_ASSERT(freeforce.ffc_target_node <= freeforce.ffc_target_actor->ar_num_nodes);
 
-                    const Vector3 force_direction = (freeforce.ffc_target_actor->ar_nodes[freeforce.ffc_target_node].AbsPosition - freeforce.ffc_base_actor->ar_nodes[freeforce.ffc_base_node].AbsPosition).normalisedCopy();
+                    const SimVec3 force_direction = (freeforce.ffc_target_actor->ar_nodes[freeforce.ffc_target_node].AbsPosition - freeforce.ffc_base_actor->ar_nodes[freeforce.ffc_base_node].AbsPosition).normalisedCopy();
                     freeforce.ffc_base_actor->ar_nodes[freeforce.ffc_base_node].Forces += freeforce.ffc_force_magnitude * force_direction;
                 }
                 break;
@@ -1662,18 +1761,18 @@ void ActorManager::CalcFreeForces()
                 // Calculate beam length
                 node_t* p1 = &freeforce.ffc_base_actor->ar_nodes[freeforce.ffc_base_node];
                 node_t* p2 = &freeforce.ffc_target_actor->ar_nodes[freeforce.ffc_target_node];
-                const Vector3 dis = p1->AbsPosition - p2->AbsPosition;
+                const SimVec3 dis = p1->AbsPosition - p2->AbsPosition;
 
-                Real dislen = dis.squaredLength();
-                const Real inverted_dislen = fast_invSqrt(dislen);
+                SimReal dislen = dis.squaredLength();
+                const SimReal inverted_dislen = fast_invSqrt(dislen);
 
                 dislen *= inverted_dislen;
 
                 // Calculate beam's deviation from normal
-                Real difftoBeamL = dislen - freeforce.ffc_halfb_L;
+                SimReal difftoBeamL = dislen - freeforce.ffc_halfb_L;
 
-                Real k = freeforce.ffc_halfb_spring;
-                Real d = freeforce.ffc_halfb_damp;
+                SimReal k = freeforce.ffc_halfb_spring;
+                SimReal d = freeforce.ffc_halfb_damp;
 
                 if (freeforce.ffc_type == FreeForceType::HALFBEAM_ROPE && difftoBeamL < 0.0f)
                 {
@@ -1682,7 +1781,7 @@ void ActorManager::CalcFreeForces()
                 }
 
                 // Calculate beam's rate of change
-                Vector3 v = p1->Velocity - p2->Velocity;
+                SimVec3 v = p1->Velocity - p2->Velocity;
 
                 float slen = -k * (difftoBeamL)-d * v.dotProduct(dis) * inverted_dislen;
                 freeforce.ffc_halfb_stress = slen;
@@ -1696,9 +1795,9 @@ void ActorManager::CalcFreeForces()
                         // Actual deformation tests
                         if (slen > freeforce.ffc_halfb_maxposstress && difftoBeamL < 0.0f) // compression
                         {
-                            Real yield_length = freeforce.ffc_halfb_maxposstress / k;
-                            Real deform = difftoBeamL + yield_length * (1.0f - freeforce.ffc_halfb_plastic_coef);
-                            Real Lold = freeforce.ffc_halfb_L;
+                            SimReal yield_length = freeforce.ffc_halfb_maxposstress / k;
+                            SimReal deform = difftoBeamL + yield_length * (1.0f - freeforce.ffc_halfb_plastic_coef);
+                            SimReal Lold = freeforce.ffc_halfb_L;
                             freeforce.ffc_halfb_L += deform;
                             freeforce.ffc_halfb_L = std::max(MIN_BEAM_LENGTH, freeforce.ffc_halfb_L);
                             slen = slen - (slen - freeforce.ffc_halfb_maxposstress) * 0.5f;
@@ -1713,14 +1812,14 @@ void ActorManager::CalcFreeForces()
                             // strength for structure stability reasons
                             //freeforce.ffc_halfb_strength += deform * k * 0.5f;
 
-                            TRIGGER_EVENT_ASYNC(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_DEFORMED, freeforce.ffc_id, 0, 0,
-                                fmt::format("{}", slen), fmt::format("{}", freeforce.ffc_halfb_maxposstress));
+                            TriggerScriptEventAsync(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_DEFORMED, freeforce.ffc_id, 0, 0,
+                                format_value(slen), format_value(freeforce.ffc_halfb_maxposstress));
                         }
                         else if (slen < freeforce.ffc_halfb_maxnegstress && difftoBeamL > 0.0f) // expansion
                         {
-                            Real yield_length = freeforce.ffc_halfb_maxnegstress / k;
-                            Real deform = difftoBeamL + yield_length * (1.0f - freeforce.ffc_halfb_plastic_coef);
-                            Real Lold = freeforce.ffc_halfb_L;
+                            SimReal yield_length = freeforce.ffc_halfb_maxnegstress / k;
+                            SimReal deform = difftoBeamL + yield_length * (1.0f - freeforce.ffc_halfb_plastic_coef);
+                            SimReal Lold = freeforce.ffc_halfb_L;
                             freeforce.ffc_halfb_L += deform;
                             slen = slen - (slen - freeforce.ffc_halfb_maxnegstress) * 0.5f;
                             len = -slen;
@@ -1732,8 +1831,8 @@ void ActorManager::CalcFreeForces()
                             }
                             freeforce.ffc_halfb_strength -= deform * k;
 
-                            TRIGGER_EVENT_ASYNC(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_DEFORMED, freeforce.ffc_id, 0, 0,
-                                fmt::format("{}", slen), fmt::format("{}", freeforce.ffc_halfb_maxnegstress));
+                            TriggerScriptEventAsync(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_DEFORMED, freeforce.ffc_id, 0, 0,
+                                format_value(slen), format_value(freeforce.ffc_halfb_maxnegstress));
                         }
                     }
 
@@ -1747,13 +1846,13 @@ void ActorManager::CalcFreeForces()
 
                         freeforce.ffc_type = FreeForceType::DUMMY;
 
-                        TRIGGER_EVENT_ASYNC(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_BROKEN, freeforce.ffc_id, 0, 0,
-                            fmt::format("{}", len), fmt::format("{}", freeforce.ffc_halfb_strength));
+                        TriggerScriptEventAsync(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_BROKEN, freeforce.ffc_id, 0, 0,
+                            format_value(len), format_value(freeforce.ffc_halfb_strength));
                     }
                 }
 
                 // At last update the beam forces
-                Vector3 f = dis;
+                SimVec3 f = dis;
                 f *= (slen * inverted_dislen);
                 p1->Forces += f;
                 // ---- END COPYPASTE of `Actor::CalcBeamsInterActor()` ----
@@ -1766,7 +1865,8 @@ void ActorManager::CalcFreeForces()
     }
 }
 
-static bool ProcessFreeForce(FreeForceRequest* rq, FreeForce& freeforce)
+#ifndef TL_SOLVER_STANDALONE
+static bool ProcessFreeForce(ActorManager& actor_manager, FreeForceRequest* rq, FreeForce& freeforce)
 {
     // internal helper for processing add/modify requests, with checks
     // ---------------------------------------------------------------
@@ -1779,11 +1879,11 @@ static bool ProcessFreeForce(FreeForceRequest* rq, FreeForce& freeforce)
     freeforce.ffc_target_coords = rq->ffr_target_coords;
 
     // Base actor
-    freeforce.ffc_base_actor = App::GetGameContext()->GetActorManager()->GetActorById(rq->ffr_base_actor);
+    freeforce.ffc_base_actor = actor_manager.GetActorById(rq->ffr_base_actor);
     ROR_ASSERT(freeforce.ffc_base_actor != nullptr && freeforce.ffc_base_actor->ar_state != ActorState::DISPOSED);
     if (!freeforce.ffc_base_actor || freeforce.ffc_base_actor->ar_state == ActorState::DISPOSED)
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, 
+        PutInfoSystemError(
             fmt::format("Cannot add free force with ID {} to actor {}: Base actor not found or disposed", freeforce.ffc_id, rq->ffr_base_actor));
         return false;
     }
@@ -1794,7 +1894,7 @@ static bool ProcessFreeForce(FreeForceRequest* rq, FreeForce& freeforce)
     ROR_ASSERT(rq->ffr_base_node <= freeforce.ffc_base_actor->ar_num_nodes);
     if (rq->ffr_base_node < 0 || rq->ffr_base_node >= NODENUM_MAX || rq->ffr_base_node >= freeforce.ffc_base_actor->ar_num_nodes)
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, 
+        PutInfoSystemError(
             fmt::format("Cannot add free force with ID {} to actor {}: Invalid base node number {}", freeforce.ffc_id, rq->ffr_base_actor, rq->ffr_base_node));
         return false;
     }
@@ -1805,11 +1905,11 @@ static bool ProcessFreeForce(FreeForceRequest* rq, FreeForce& freeforce)
         freeforce.ffc_type == FreeForceType::HALFBEAM_ROPE)
     {
         // Target actor
-        freeforce.ffc_target_actor = App::GetGameContext()->GetActorManager()->GetActorById(rq->ffr_target_actor);
+        freeforce.ffc_target_actor = actor_manager.GetActorById(rq->ffr_target_actor);
         ROR_ASSERT(freeforce.ffc_target_actor != nullptr && freeforce.ffc_target_actor->ar_state != ActorState::DISPOSED);
         if (!freeforce.ffc_target_actor || freeforce.ffc_target_actor->ar_state == ActorState::DISPOSED)
         {
-            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, 
+            PutInfoSystemError(
                 fmt::format("Cannot add free force of type 'TOWARDS_NODE' with ID {} to actor {}: Target actor not found or disposed", freeforce.ffc_id, rq->ffr_target_actor));
             return false;
         }
@@ -1820,7 +1920,7 @@ static bool ProcessFreeForce(FreeForceRequest* rq, FreeForce& freeforce)
         ROR_ASSERT(rq->ffr_target_node <= freeforce.ffc_target_actor->ar_num_nodes);
         if (rq->ffr_target_node < 0 || rq->ffr_target_node >= NODENUM_MAX || rq->ffr_target_node >= freeforce.ffc_target_actor->ar_num_nodes)
         {
-            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, 
+            PutInfoSystemError(
                 fmt::format("Cannot add free force of type 'TOWARDS_NODE' with ID {} to actor {}: Invalid target node number {}", freeforce.ffc_id, rq->ffr_target_actor, rq->ffr_target_node));
             return false;
         }
@@ -1849,6 +1949,7 @@ static bool ProcessFreeForce(FreeForceRequest* rq, FreeForce& freeforce)
 
     return true;
 }
+#endif
 
 bool ActorManager::FindFreeForce(FreeForceID_t id, ActorManager::FreeForceVec_t::iterator& out_itor)
 {
@@ -1856,19 +1957,20 @@ bool ActorManager::FindFreeForce(FreeForceID_t id, ActorManager::FreeForceVec_t:
     return out_itor != m_free_forces.end();
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void ActorManager::AddFreeForce(FreeForceRequest* rq)
 {
     // Make sure ID is unique
     ActorManager::FreeForceVec_t::iterator it;
     if (this->FindFreeForce(rq->ffr_id, it))
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, 
+        PutInfoSystemError(
             fmt::format("Cannot add free force with ID {}: ID already in use", rq->ffr_id));
         return;
     }
 
     FreeForce freeforce;
-    if (ProcessFreeForce(rq, freeforce))
+    if (ProcessFreeForce(*this, rq, freeforce))
     {
         m_free_forces.push_back(freeforce);
         TRIGGER_EVENT_ASYNC(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_ADDED, rq->ffr_id);
@@ -1880,13 +1982,13 @@ void ActorManager::ModifyFreeForce(FreeForceRequest* rq)
     ActorManager::FreeForceVec_t::iterator it;
     if (!this->FindFreeForce(rq->ffr_id, it))
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, 
+        PutInfoSystemError(
             fmt::format("Cannot modify free force with ID {}: ID not found", rq->ffr_id));
         return;
     }
 
     FreeForce& freeforce = *it;
-    if (ProcessFreeForce(rq, freeforce))
+    if (ProcessFreeForce(*this, rq, freeforce))
     {
         *it = freeforce;
         TRIGGER_EVENT_ASYNC(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_MODIFIED, rq->ffr_id);
@@ -1898,7 +2000,7 @@ void ActorManager::RemoveFreeForce(FreeForceID_t id)
     ActorManager::FreeForceVec_t::iterator it;
     if (!this->FindFreeForce(id, it))
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, 
+        PutInfoSystemError(
             fmt::format("Cannot remove free force with ID {}: ID not found", id));
         return;
     }
@@ -1906,3 +2008,4 @@ void ActorManager::RemoveFreeForce(FreeForceID_t id)
     m_free_forces.erase(it);
     TRIGGER_EVENT_ASYNC(SE_GENERIC_FREEFORCES_ACTIVITY, FREEFORCESACTIVITY_REMOVED, id);
 }
+#endif // TL_SOLVER_STANDALONE (script request validation and diagnostics)

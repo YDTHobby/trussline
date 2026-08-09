@@ -26,7 +26,7 @@
 #include "SlideNode.h"
 
 #include "Actor.h"
-#include "GameContext.h"
+#include "ActorManager.h"
 
 using namespace RoR;
 
@@ -36,8 +36,8 @@ void Actor::toggleSlideNodeLock()
     // for every slide node on this truck
     for (std::vector<SlideNode>::iterator itNode = m_slidenodes.begin(); itNode != m_slidenodes.end(); itNode++)
     {
-        std::pair<RailGroup*, Ogre::Real> closest((RailGroup*)NULL, std::numeric_limits<Ogre::Real>::infinity());
-        std::pair<RailGroup*, Ogre::Real> current((RailGroup*)NULL, std::numeric_limits<Ogre::Real>::infinity());
+        std::pair<RailGroup*, SimReal> closest((RailGroup*)NULL, std::numeric_limits<SimReal>::infinity());
+        std::pair<RailGroup*, SimReal> current((RailGroup*)NULL, std::numeric_limits<SimReal>::infinity());
 
         // if neither foreign, nor self attach is set then we cannot change the
         // Rail attachments
@@ -53,7 +53,7 @@ void Actor::toggleSlideNodeLock()
         }
 
         // check all the slide rail on all the other trucks :(
-        for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
+        for (ActorPtr& actor : m_actor_manager->GetActors())
         {
             // make sure this truck is allowed
             if ((this != actor.GetRef() && !itNode->sn_attach_foreign) || (this == actor.GetRef() && !itNode->sn_attach_self))
@@ -70,12 +70,12 @@ void Actor::toggleSlideNodeLock()
     m_slidenodes_locked = !m_slidenodes_locked;
 } // is ugly....
 
-std::pair<RailGroup*, Ogre::Real> Actor::GetClosestRailOnActor(ActorPtr actor, const SlideNode& node)
+std::pair<RailGroup*, SimReal> Actor::GetClosestRailOnActor(ActorPtr actor, const SlideNode& node)
 {
-    std::pair<RailGroup*, Ogre::Real> closest((RailGroup*)NULL, std::numeric_limits<Ogre::Real>::infinity());
+    std::pair<RailGroup*, SimReal> closest((RailGroup*)NULL, std::numeric_limits<SimReal>::infinity());
 
     RailSegment* curRail = NULL;
-    Ogre::Real lenToCurRail = std::numeric_limits<Ogre::Real>::infinity();
+    SimReal lenToCurRail = std::numeric_limits<SimReal>::infinity();
 
     for (std::vector<RailGroup*>::iterator itGroup = actor->m_railgroups.begin();
          itGroup != actor->m_railgroups.end();
@@ -100,7 +100,7 @@ std::pair<RailGroup*, Ogre::Real> Actor::GetClosestRailOnActor(ActorPtr actor, c
 
 // SlideNode Utility functions /////////////////////////////////////////////////
 
-void Actor::updateSlideNodeForces(const Ogre::Real dt)
+void Actor::updateSlideNodeForces(const SimReal dt)
 {
     for (std::vector<SlideNode>::iterator it = m_slidenodes.begin(); it != m_slidenodes.end(); ++it)
     {

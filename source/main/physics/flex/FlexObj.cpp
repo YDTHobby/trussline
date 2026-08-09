@@ -21,7 +21,7 @@
 
 #include "FlexObj.h"
 
-#include "ApproxMath.h" // fast_normalise()
+#include "ApproxMathOgre.h" // fast_normalise()
 #include "GfxActor.h"
 
 #include <Ogre.h>

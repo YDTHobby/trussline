@@ -20,12 +20,16 @@
 
 #pragma once
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
 
 #include "AeroEngine.h"
 #include "SimData.h"
 
-#include <Ogre.h>
+#ifdef TL_SOLVER_STANDALONE
+#   include "OgreFwd.h" // remaining OGRE names are pointers only
+#else
+#   include <Ogre.h>
+#endif
 
 namespace RoR {
 
@@ -55,7 +59,7 @@ public:
         NodeNum_t np4,
         NodeNum_t tqn,
         float power,
-        Ogre::String const& propfoilname,
+        std::string const& propfoilname,
         bool disable_smoke,
         bool ispiston,
         float fpitch
@@ -80,7 +84,7 @@ public:
     float getRPMpc() { return rpm / 10.0f; };
     void setRPM(float _rpm);
     float getpropwash() { return propwash; };
-    Ogre::Vector3 getAxis() { return axis; };
+    SimVec3 getAxis() { return axis; };
     bool isFailed() { return failed; };
     AeroEngineType getType() { return AeroEngineType::AE_XPROP; };
     bool getIgnition() { return ignition; };
@@ -94,7 +98,7 @@ public:
     void setMaxPower(float power);
 
     // Visuals
-    void updateVisuals(RoR::GfxActor* gfx_actor) override;
+    void updateVisuals(RoR::GfxActor* gfx_actor, int aeroengine_index) override;
     void setVisible(bool visible) override;
 
 private:
@@ -129,7 +133,7 @@ private:
     float throtle;
     char debug[256];
     float propwash;
-    Ogre::Vector3 axis;
+    SimVec3 axis;
     int mod_id;
     int src_id;
     int thr_id;

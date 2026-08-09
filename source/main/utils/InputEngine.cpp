@@ -28,6 +28,10 @@
 #include "GUIManager.h"
 #include "Language.h"
 
+#ifdef __ANDROID__
+#include "AndroidMain.h"
+#endif
+
 #include <regex>
 
 using namespace RoR;
@@ -340,6 +344,7 @@ InputEvent eventInfo[] = {
 
     // Camera
     {"CAMERA_CHANGE",                 EV_CAMERA_CHANGE,                 "Keyboard EXPL+C",              _LC("InputEvent", "change camera mode")},
+    {"CAMERA_CYCLE_VEHICLE",          EV_CAMERA_CYCLE_VEHICLE,          "",                             _LC("InputEvent", "cycle curated vehicle camera styles")},
     {"CAMERA_LOOKBACK",               EV_CAMERA_LOOKBACK,               "Keyboard NUMPAD1",             _LC("InputEvent", "look back (toggles between normal and lookback)")},
     {"CAMERA_RESET",                  EV_CAMERA_RESET,                  "Keyboard NUMPAD5",             _LC("InputEvent", "reset the camera position")},
     {"CAMERA_ROTATE_DOWN",            EV_CAMERA_ROTATE_DOWN,            "Keyboard NUMPAD2",             _LC("InputEvent", "rotate camera down")},
@@ -472,6 +477,23 @@ void InputEngine::destroy()
 
 void InputEngine::setup()
 {
+#ifdef __ANDROID__
+    // OIS is removed on Android, not stubbed at this level (D-006): it is a
+    // desktop input library with no Android backend, and input will come from
+    // GameActivity plus the Game Controller library in Phase 5.
+    //
+    // Skipping before the first line matters. getCustomAttribute("WINDOW") asks
+    // the render window for a native window handle, which exists on Win32 and
+    // X11 and does not exist for a Vulkan surface over an ANativeWindow - OGRE
+    // throws InvalidParametersException("Attribute not found. WINDOW"), which
+    // reads as a render-window fault rather than as input code running on a
+    // platform with no input backend.
+    //
+    // Only device creation is skipped, not the whole function: the mapping
+    // files loaded at the end populate the event table that Phase 5's touch and
+    // gamepad input will drive, and they have nothing to do with OIS.
+    LOG("*** Skipping OIS device creation - no OIS backend on Android (D-006); input arrives in Phase 5 ***");
+#else
     size_t hWnd = 0;
     App::GetAppContext()->GetRenderWindow()->getCustomAttribute("WINDOW", &hWnd);
 
@@ -591,6 +613,7 @@ void InputEngine::setup()
         mutableMouseState.Y.abs = RoR::App::GetAppContext()->GetRenderWindow()->getHeight() * 0.5f;
     }
 #endif // _WIN32
+#endif // !__ANDROID__
 
     // load default mappings
     this->loadConfigFile(-1);
@@ -634,8 +657,86 @@ String InputEngine::getKeyNameForKeyCode(OIS::KeyCode keycode)
 
 void InputEngine::Capture()
 {
-    mKeyboard->capture();
-    mMouse->capture();
+#ifdef __ANDROID__
+    // Touch layouts publish a complete abstract-action batch once per render
+    // frame. Clear the prior batch before applying physical controls so a
+    // released touch cannot mask a still-held controller axis.
+    static std::set<int32_t> previous_touch_events;
+    for (std::set<int32_t>::const_iterator it = previous_touch_events.begin();
+         it != previous_touch_events.end(); ++it)
+    {
+        if (*it >= 0 && *it < EV_MODE_LAST)
+            setEventSimulatedValue(static_cast<RoR::events>(*it), 0.0f);
+    }
+    previous_touch_events.clear();
+
+    // GameActivity owns Android devices. Feed its normalized, platform-local
+    // temporary controller state through the same event abstraction consumed
+    // by the production vehicle input path; OIS remains absent on Android.
+    AndroidInputState controls;
+    AndroidConsumeInputState(controls);
+    setEventSimulatedValue(EV_TRUCK_ACCELERATE, controls.accelerate);
+    setEventSimulatedValue(EV_TRUCK_BRAKE, controls.brake);
+    // Steering is a continuous axis on both a thumbstick and the touch slider,
+    // and it is the one event the sim reads per source class. Declaring it
+    // analog is what lets CalcHydros hold a partial lock instead of ramping
+    // and decaying against it.
+    setEventSimulatedValue(EV_TRUCK_STEER_LEFT, controls.steer_left, /*analog:*/true);
+    setEventSimulatedValue(EV_TRUCK_STEER_RIGHT, controls.steer_right, /*analog:*/true);
+    setEventSimulatedValue(EV_TRUCK_TOGGLE_CONTACT, controls.toggle_contact);
+    setEventSimulatedValue(EV_TRUCK_STARTER, controls.starter);
+    setEventSimulatedValue(EV_TRUCK_PARKING_BRAKE, controls.parking_brake);
+    setEventSimulatedValue(EV_TRUCK_HORN, controls.horn);
+    setEventSimulatedValue(EV_TRUCK_BLINK_LEFT, controls.blink_left);
+    setEventSimulatedValue(EV_TRUCK_BLINK_RIGHT, controls.blink_right);
+    setEventSimulatedValue(EV_TRUCK_SHIFT_DOWN, controls.shift_down);
+    setEventSimulatedValue(EV_TRUCK_SHIFT_UP, controls.shift_up);
+    setEventSimulatedValue(EV_COMMON_TRUCK_INFO, controls.toggle_hud_stats);
+    setEventSimulatedValue(EV_COMMON_TOGGLE_STATS, controls.toggle_perf_stats);
+    setEventSimulatedValue(EV_COMMON_QUIT_GAME, controls.pause_menu);
+    setEventSimulatedValue(EV_SURVEY_MAP_CYCLE, controls.survey_map);
+    setEventSimulatedValue(EV_CAMERA_CYCLE_VEHICLE, controls.camera_change);
+    setEventSimulatedValue(EV_CAMERA_RESET, controls.camera_reset);
+    setEventSimulatedValue(EV_CAMERA_LOOKBACK, controls.camera_lookback);
+    setEventSimulatedValue(EV_CAMERA_ROTATE_LEFT, controls.camera_rotate_left);
+    setEventSimulatedValue(EV_CAMERA_ROTATE_RIGHT, controls.camera_rotate_right);
+    setEventSimulatedValue(EV_CAMERA_ROTATE_UP, controls.camera_rotate_up);
+    setEventSimulatedValue(EV_CAMERA_ROTATE_DOWN, controls.camera_rotate_down);
+
+    AndroidMappedInputEvent touch_events[96];
+    const int touch_event_count = AndroidGetTouchInputEvents(touch_events, 96);
+    for (int i = 0; i < touch_event_count; ++i)
+    {
+        if (touch_events[i].event_id < 0 || touch_events[i].event_id >= EV_MODE_LAST)
+            continue;
+        float value = touch_events[i].value;
+        switch (touch_events[i].event_id)
+        {
+        case EV_TRUCK_ACCELERATE: value = std::max(value, controls.accelerate); break;
+        case EV_TRUCK_BRAKE: value = std::max(value, controls.brake); break;
+        case EV_TRUCK_STEER_LEFT: value = std::max(value, controls.steer_left); break;
+        case EV_TRUCK_STEER_RIGHT: value = std::max(value, controls.steer_right); break;
+        case EV_TRUCK_STARTER: value = std::max(value, controls.starter); break;
+        case EV_TRUCK_HORN: value = std::max(value, controls.horn); break;
+        default: break;
+        }
+        const bool analog_axis =
+               touch_events[i].event_id == EV_TRUCK_STEER_LEFT
+            || touch_events[i].event_id == EV_TRUCK_STEER_RIGHT
+            || touch_events[i].event_id == EV_BOAT_STEER_LEFT_AXIS
+            || touch_events[i].event_id == EV_BOAT_STEER_RIGHT_AXIS;
+        setEventSimulatedValue(
+            static_cast<RoR::events>(touch_events[i].event_id), value, analog_axis);
+        previous_touch_events.insert(touch_events[i].event_id);
+    }
+#endif
+
+    // Null devices are normal on Android, where OIS creates none (D-006), and
+    // this runs every frame - isKeyDown() already guards the same way.
+    if (mKeyboard)
+        mKeyboard->capture();
+    if (mMouse)
+        mMouse->capture();
 
     for (int i = 0; i < free_joysticks; i++)
     {
@@ -656,21 +757,43 @@ void InputEngine::windowResized(Ogre::RenderWindow* rw)
     unsigned int width, height;
     int left, top;
     rw->getMetrics(width, height, left, top);
+
+    // mMouse is null whenever OIS did not create devices - always on Android
+    // (D-006), and on desktop if setup() failed. The mouse area is the only
+    // thing this function updates, so there is nothing else to do.
+    if (mMouse == nullptr)
+        return;
+
     const OIS::MouseState& ms = mMouse->getMouseState();
     ms.width = width;
     ms.height = height;
 }
 
+// The listener setters below tolerate a missing device on Android and keep
+// asserting everywhere else. There are no OIS devices to attach a callback to
+// there (D-006) - AppContext::SetUpInput registers all three unconditionally,
+// and the assertion aborted startup with SIGABRT before any of the surrounding
+// code had a chance to notice. On desktop a null device really is a bug, so the
+// assertion stays.
+
 void InputEngine::SetKeyboardListener(OIS::KeyListener* keyboard_listener)
 {
+#ifdef __ANDROID__
+    (void)keyboard_listener;
+#else
     ROR_ASSERT(mKeyboard != nullptr);
     mKeyboard->setEventCallback(keyboard_listener);
+#endif
 }
 
 void InputEngine::SetMouseListener(OIS::MouseListener* mouse_listener)
 {
+#ifdef __ANDROID__
+    (void)mouse_listener;
+#else
     ROR_ASSERT(mMouse != nullptr);
     mMouse->setEventCallback(mouse_listener);
+#endif
 }
 
 void InputEngine::SetJoystickListener(OIS::JoyStickListener* obj)
@@ -753,9 +876,10 @@ void InputEngine::resetKeysAndMouseButtons()
     mouseState.buttons = 0;
 }
 
-void InputEngine::setEventSimulatedValue(RoR::events eventID, float value)
+void InputEngine::setEventSimulatedValue(RoR::events eventID, float value, bool analog)
 {
     event_values_simulated[eventID] = value;
+    event_values_simulated_analog[eventID] = analog;
 }
 
 void InputEngine::setEventStatusSupressed(RoR::events eventID, bool supress)
@@ -968,7 +1092,23 @@ float InputEngine::getEventValue(int eventID, bool pure, InputSourceType valueSo
 {
     const float simulatedValue = event_values_simulated[eventID];
     if (simulatedValue != 0.f)
-        return simulatedValue;
+    {
+        // A simulated value comes from exactly one kind of control, so it must
+        // answer only the matching query. Returning it for both classes made
+        // GameContext's steering read (IST_DIGITAL and IST_ANALOG on the same
+        // event) see identical values, so `digital >= analog` was always true,
+        // `ar_hydro_speed_coupling_active` was pinned on, and every touch and
+        // gamepad axis went down CalcHydros' keyboard branch - a constant-rate
+        // ramp fighting a per-step decay toward zero, so a held half-lock never
+        // actually held. See DECISIONS.md V-137.
+        const bool is_analog = event_values_simulated_analog[eventID];
+        if (valueSource == InputSourceType::IST_ANY
+            || (valueSource == InputSourceType::IST_ANALOG) == is_analog)
+        {
+            return simulatedValue;
+        }
+        return 0.f;
+    }
 
     if (event_states_supressed[eventID])
         return 0.f;

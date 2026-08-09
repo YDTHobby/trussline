@@ -20,12 +20,10 @@
 
 #pragma once
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
 #include "RefCountingObject.h"
 #include "RefCountingObjectPtr.h"
 #include "SimData.h"
-
-#include <Ogre.h>
 
 namespace RoR {
 
@@ -59,7 +57,7 @@ public:
     virtual float getRPM() =0;
     virtual void setRPM(float _rpm) =0;
     virtual float getpropwash() =0;
-    virtual Ogre::Vector3 getAxis() =0;
+    virtual SimVec3 getAxis() =0;
     virtual bool isFailed() =0;
     virtual AeroEngineType getType() =0;
     virtual bool getIgnition() =0;
@@ -71,7 +69,7 @@ public:
     virtual float getRadius() =0;
 
     // Visuals
-    virtual void updateVisuals(RoR::GfxActor* gfx_actor) = 0;
+    virtual void updateVisuals(RoR::GfxActor* gfx_actor, int aeroengine_index) = 0;
     virtual void setVisible(bool visible) = 0;
 };
 

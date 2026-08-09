@@ -20,72 +20,88 @@
 */
 
 #include "Actor.h"
+#include "Vec3Ogre.h"
 
+#include "ActorAmbient.h"
+#include "ActorNotify.h"
 #include "AirBrake.h"
 #include "Airfoil.h"
-#include "Application.h"
-#include "AutoPilot.h"
 #include "SimData.h"
 #include "ActorManager.h"
 #include "Buoyance.h"
-#include "CacheSystem.h"
-#include "ChatSystem.h"
 #include "CmdKeyInertia.h"
-#include "Collisions.h"
-#include "DashBoardManager.h"
 #include "Differentials.h"
 #include "DynamicCollisions.h"
 #include "Engine.h"
-#include "ErrorUtils.h"
 #include "FlexAirfoil.h"
-#include "FlexBody.h"
-#include "FlexMesh.h"
-#include "FlexMeshWheel.h"
-#include "FlexObj.h"
-#include "GameContext.h"
-#include "GfxScene.h"
-#include "GUIManager.h"
-#include "Console.h"
-#include "GfxActor.h"
-#include "InputEngine.h"
-#include "Language.h"
-#include "MeshObject.h"
-#include "MovableText.h"
-#include "Network.h"
 #include "PointColDetector.h"
 #include "Replay.h"
-#include "ActorSpawner.h"
-#include "RoRnet.h"
 #include "ScrewProp.h"
-#include "ScriptEngine.h"
-#include "Skidmark.h"
 #include "SlideNode.h"
 #include "SoundScriptManager.h"
-#include "Terrain.h"
-#include "TuneupFileFormat.h"
-#include "TurboJet.h"
 #include "TurboProp.h"
-#include "Utils.h"
-#include "VehicleAI.h"
-#include "GfxWater.h"
-#include <fmt/format.h>
-#include "half/half.hpp"
+
+#if defined(USE_SOCKETW) && !defined(TL_SOLVER_STANDALONE)
+#   include "half/half.hpp"
+#endif
+
+#ifndef TL_SOLVER_STANDALONE
+#   include "AutoPilot.h"
+#   include "Application.h"
+#   include "CacheSystem.h"
+#   include "ChatSystem.h"
+#   include "Collisions.h"
+#   include "DashBoardManager.h"
+#   include "ErrorUtils.h"
+#   include "FlexBody.h"
+#   include "FlexMesh.h"
+#   include "FlexMeshWheel.h"
+#   include "FlexObj.h"
+#   include "GfxScene.h"
+#   include "GUIManager.h"
+#   include "Console.h"
+#   include "GfxActor.h"
+#   include "InputEngine.h"
+#   include "Language.h"
+#   include "MeshObject.h"
+#   include "MovableText.h"
+#   include "Network.h"
+#   include "ActorSpawner.h"
+#   include "RoRnet.h"
+#   include "ScriptEngine.h"
+#   include "Skidmark.h"
+#   include "Terrain.h"
+#   include "TuneupFileFormat.h"
+#   include "TurboJet.h"
+#   include "Utils.h"
+#   include "VehicleAI.h"
+#   include <fmt/format.h>
+#endif
 
 #include <sstream>
 #include <iomanip>
+#include <cassert>
 
 using namespace Ogre;
 using namespace RoR;
 
-static const Ogre::Vector3 BOUNDING_BOX_PADDING(0.05f, 0.05f, 0.05f);
+#ifdef TL_SOLVER_STANDALONE
+#   define ROR_ASSERT(condition) assert(condition)
+#   define LOG(message) ((void)0)
+#   define TOSTRING(value) std::to_string(value)
+#   define _L(message) std::string(message)
+static constexpr int ACTOR_FX_HARD = 1; // Collisions::FX_HARD without importing the collision world.
+#else
+static constexpr int ACTOR_FX_HARD = Collisions::FX_HARD;
+#endif
 
-Actor::~Actor()
-{
-    // This class must be handled by `ActorManager::DeleteActorInternal()` (use MSG_SIM_DELETE_ACTOR_REQUESTED) which performs disposal.
-    ROR_ASSERT(ar_state == ActorState::DISPOSED);
-    // We don't dispose here as it's a complex process and not safe to do from a destructor, especially not at unpredictable time.
-}
+// BOUNDING_BOX_PADDING moved to ActorForcesEuler.cpp with PadBoundingBox (V-70).
 
+// >> Actor::~Actor moved to ActorForcesEuler.cpp (V-71): the standalone build
+//    emits the vtable when constructing an Actor, which references the
+//    destructor, so it lives beside the constructor in the standalone TU.
+
+#ifndef TL_SOLVER_STANDALONE
 void Actor::dispose()
 {
     // Handler for `MSG_SIM_DELETE_ACTOR_REQUESTED` message - should not be invoked otherwise.
@@ -149,7 +165,7 @@ void Actor::dispose()
                 if (!m_deletion_scene_nodes[i])
                     continue;
                 m_deletion_scene_nodes[i]->removeAndDestroyAllChildren();
-                App::GetGfxScene()->GetSceneManager()->destroySceneNode(m_deletion_scene_nodes[i]);
+                DestroySceneNode(m_deletion_scene_nodes[i]);
             }
             catch (...)
             {
@@ -169,7 +185,7 @@ void Actor::dispose()
                 if (!m_deletion_entities[i])
                     continue;
                 m_deletion_entities[i]->detachAllObjectsFromBone();
-                App::GetGfxScene()->GetSceneManager()->destroyEntity(m_deletion_entities[i]->getName());
+                DestroyEntityByName(m_deletion_entities[i]->getName());
             }
             catch (...)
             {
@@ -194,7 +210,7 @@ void Actor::dispose()
             if (ar_wings[i].cnode)
             {
                 ar_wings[i].cnode->removeAndDestroyAllChildren();
-                App::GetGfxScene()->GetSceneManager()->destroySceneNode(ar_wings[i].cnode);
+                DestroySceneNode(ar_wings[i].cnode);
             }
         }
         catch (...)
@@ -244,12 +260,12 @@ void Actor::dispose()
             if (ar_flares[i].snode)
             {
                 ar_flares[i].snode->removeAndDestroyAllChildren();
-                App::GetGfxScene()->GetSceneManager()->destroySceneNode(ar_flares[i].snode);
+                DestroySceneNode(ar_flares[i].snode);
             }
             if (ar_flares[i].bbs)
-                App::GetGfxScene()->GetSceneManager()->destroyBillboardSet(ar_flares[i].bbs);
+                DestroyBillboardSet(ar_flares[i].bbs);
             if (ar_flares[i].light)
-                App::GetGfxScene()->GetSceneManager()->destroyLight(ar_flares[i].light);
+                DestroyLight(ar_flares[i].light);
         }
         catch (...)
         {
@@ -266,48 +282,7 @@ void Actor::dispose()
     }
     m_railgroups.clear();
 
-    if (m_intra_point_col_detector)
-    {
-        delete m_intra_point_col_detector;
-        m_intra_point_col_detector = nullptr;
-    }
-
-    if (m_inter_point_col_detector)
-    {
-        delete m_inter_point_col_detector;
-        m_inter_point_col_detector = nullptr;
-    }
-
-    if (m_transfer_case)
-        delete m_transfer_case;
-
-    for (int i = 0; i < m_num_axle_diffs; ++i)
-    {
-        if (m_axle_diffs[i] != nullptr)
-            delete m_axle_diffs[i];
-    }
-    m_num_axle_diffs = 0;
-
-    for (int i = 0; i < m_num_wheel_diffs; ++i)
-    {
-        if (m_wheel_diffs[i] != nullptr)
-            delete m_wheel_diffs[i];
-    }
-    m_num_wheel_diffs = 0;
-
-    delete[] ar_nodes;
-    ar_num_nodes = 0;
-    m_wheel_node_count = 0;
-    delete[] ar_beams;
-    ar_num_beams = 0;
-    delete[] ar_shocks;
-    ar_num_shocks = 0;
-    delete[] ar_rotators;
-    ar_num_rotators = 0;
-    delete[] ar_wings;
-    ar_num_wings = 0;
-
-    ar_state = ActorState::DISPOSED;
+    this->DisposePhysicsResources();
 }
 
 // This method scales actors. Stresses should *NOT* be scaled, they describe
@@ -351,27 +326,18 @@ void Actor::scaleTruck(float value)
     m_gfx_actor->ScaleActor(relpos, value);
 
 }
+#endif // TL_SOLVER_STANDALONE (renderer teardown and visual scaling)
 
-float Actor::getRotation()
-{
-    if (ar_state == ActorState::DISPOSED)
-        return 0.f;
+// >> getRotation moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
-    Vector3 dir = getDirection();
+// >> getDirection moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
-    return atan2(dir.dotProduct(Vector3::UNIT_X), dir.dotProduct(-Vector3::UNIT_Z));
-}
-
-Vector3 Actor::getDirection()
-{
-    return ar_main_camera_dir_corr * this->GetCameraDir();
-}
-
-Vector3 Actor::getPosition()
+SimVec3 Actor::getPosition()
 {
     return m_avg_node_position; //the position is already in absolute position
 }
 
+#ifndef TL_SOLVER_STANDALONE
 Ogre::Quaternion  Actor::getOrientation()
 {
     Ogre::Vector3 localZ = ar_main_camera_dir_corr * -this->GetCameraDir();
@@ -379,6 +345,7 @@ Ogre::Quaternion  Actor::getOrientation()
     Ogre::Vector3 localY = localZ.crossProduct(localX);
     return Ogre::Quaternion(localX, localY, localZ);
 }
+#endif
 
 void Actor::pushNetwork(char* data, int size)
 {
@@ -433,18 +400,18 @@ void Actor::pushNetwork(char* data, int size)
             strncpy(reg.name, ar_filename.c_str(), 128);
             App::GetNetwork()->AddPacket(reg.origin_streamid, RoRnet::MSG2_STREAM_REGISTER_RESULT,
                     sizeof(RoRnet::StreamRegister), (char *)&reg);
-            App::GetGameContext()->GetActorManager()->AddStreamMismatch(&reg);
+            m_actor_manager->AddStreamMismatch(&reg);
 
             // Inform the local player
             RoRnet::UserInfo info;
             App::GetNetwork()->GetUserInfo(reg.origin_sourceid, info);
             Str<400> text;
             text << info.username << _L(" content mismatch: ") << reg.name;
-            App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_WARNING, text.ToCStr());
+            PutInfoSystemWarning( text.ToCStr());
 
             // Remove self
-            ActorPtr self = App::GetGameContext()->GetActorManager()->GetActorById(ar_instance_id); // Get shared pointer to ourselves so references are added correctly.
-            App::GetGameContext()->PushMessage(Message(MSG_SIM_DELETE_ACTOR_REQUESTED, static_cast<void*>(new ActorPtr(self))));
+            ActorPtr self = m_actor_manager->GetActorById(ar_instance_id); // Get shared pointer to ourselves so references are added correctly.
+            RequestActorDelete(new ActorPtr(self));
 
             m_net_initialized = true;
         }
@@ -456,11 +423,11 @@ void Actor::pushNetwork(char* data, int size)
     if (!m_net_initialized)
     {
         RoRnet::VehicleState* oob = (RoRnet::VehicleState*)update.veh_state.data();
-        int tnow = App::GetGameContext()->GetActorManager()->GetNetTime();
-        int rnow = std::max(0, tnow + App::GetGameContext()->GetActorManager()->GetNetTimeOffset(ar_net_source_id));
+        int tnow = m_actor_manager->GetNetTime();
+        int rnow = std::max(0, tnow + m_actor_manager->GetNetTimeOffset(ar_net_source_id));
         if (oob->time > rnow + 100)
         {
-            App::GetGameContext()->GetActorManager()->UpdateNetTimeOffset(ar_net_source_id, oob->time - rnow);
+            m_actor_manager->UpdateNetTimeOffset(ar_net_source_id, oob->time - rnow);
         }
     }
 
@@ -470,13 +437,14 @@ void Actor::pushNetwork(char* data, int size)
 
 void Actor::calcNetwork()
 {
+#if defined(USE_SOCKETW) && !defined(TL_SOLVER_STANDALONE)
     using namespace RoRnet;
 
     if (m_net_updates.size() < 2)
         return;
 
-    int tnow = App::GetGameContext()->GetActorManager()->GetNetTime();
-    int rnow = std::max(0, tnow + App::GetGameContext()->GetActorManager()->GetNetTimeOffset(ar_net_source_id));
+    int tnow = m_actor_manager->GetNetTime();
+    int rnow = std::max(0, tnow + m_actor_manager->GetNetTimeOffset(ar_net_source_id));
 
     // Find index offset into the stream data for the current time
     int index_offset = 0;
@@ -504,11 +472,11 @@ void Actor::calcNetwork()
     }
     else if (tratio > 1.0f)
     {
-        App::GetGameContext()->GetActorManager()->UpdateNetTimeOffset(ar_net_source_id, -std::pow(2, tratio));
+        m_actor_manager->UpdateNetTimeOffset(ar_net_source_id, -std::pow(2, tratio));
     }
     else if (index_offset == 0 && (m_net_updates.size() > 5 || (tratio < 0.125f && m_net_updates.size() > 2)))
     {
-        App::GetGameContext()->GetActorManager()->UpdateNetTimeOffset(ar_net_source_id, +1);
+        m_actor_manager->UpdateNetTimeOffset(ar_net_source_id, +1);
     }
 
     half_float::half* halfb1 = reinterpret_cast<half_float::half*>(netb1 + sizeof(float) * 3);
@@ -656,6 +624,7 @@ void Actor::calcNetwork()
     }
 
     m_net_initialized = true;
+#endif
 }
 
 static void debugLogNodeMass(Actor* actor)
@@ -703,7 +672,7 @@ void Actor::recalculateNodeMasses()
     // Originally `calc_masses2(Real total, bool reCalc)`, where `total` was always the dry mass.
     // ------------------------------------------------------------------------------------------
 
-    if (App::diag_truck_mass->getBool())
+    if (IsDiagTruckMassEnabled())
     {
         LOG(fmt::format("recalculateNodeMasses() - before reset (dry mass: {} kg, loaded mass: {} kg, prev. calculated total mass: {} kg",
             ar_dry_mass, ar_load_mass, ar_total_mass));
@@ -744,12 +713,12 @@ void Actor::recalculateNodeMasses()
     }
     //average linear density
     // Note this uses the reference (initial) length, so it should give consistent results.
-    Real len = 0.0f;
+    SimReal len = 0.0f;
     for (int i = 0; i < ar_num_beams; i++)
     {
         if (ar_beams[i].bm_type != BEAM_VIRTUAL)
         {
-            Real half_newlen = ar_beams[i].refL / 2.0;
+            SimReal half_newlen = ar_beams[i].refL / 2.0;
             if (!ar_beams[i].p1->nd_tyre_node)
                 len += half_newlen;
             if (!ar_beams[i].p2->nd_tyre_node)
@@ -761,7 +730,7 @@ void Actor::recalculateNodeMasses()
     {
         if (ar_beams[i].bm_type != BEAM_VIRTUAL)
         {
-            Real half_mass = ar_beams[i].refL * ar_dry_mass / len / 2.0f;
+            SimReal half_mass = ar_beams[i].refL * ar_dry_mass / len / 2.0f;
             if (!ar_beams[i].p1->nd_tyre_node)
                 ar_beams[i].p1->mass += half_mass;
             if (!ar_beams[i].p2->nd_tyre_node)
@@ -769,7 +738,7 @@ void Actor::recalculateNodeMasses()
         }
     }
 
-    if (App::diag_truck_mass->getBool())
+    if (IsDiagTruckMassEnabled())
     {
         LOG(fmt::format("recalculateNodeMasses() - average linear density (total beam len: {}m)", len));
         debugLogNodeMass(this);
@@ -782,6 +751,7 @@ void Actor::recalculateNodeMasses()
     }
 
     // Apply pre-defined cinecam node mass
+#ifndef TL_SOLVER_STANDALONE
     for (int i = 0; i < this->ar_num_cinecams; ++i)
     {
         // TODO: this expects all cinecams to be defined in root module (i.e. outside 'section/end_section')
@@ -789,8 +759,9 @@ void Actor::recalculateNodeMasses()
         ROR_ASSERT(m_used_actor_entry->actor_def);
         ar_nodes[ar_cinecam_node[i]].mass = m_used_actor_entry->actor_def->root_module->cinecam[i].node_mass;
     }
+#endif
 
-    if (App::diag_truck_mass->getBool())
+    if (IsDiagTruckMassEnabled())
     {
         LOG("recalculateNodeMasses() - ropes and cinecams");
         debugLogNodeMass(this);
@@ -803,7 +774,7 @@ void Actor::recalculateNodeMasses()
             !(ar_minimass_skip_loaded_nodes && ar_nodes[i].nd_loaded_mass) &&
             ar_nodes[i].mass < ar_minimass[i])
         {
-            if (App::diag_truck_mass->getBool())
+            if (IsDiagTruckMassEnabled())
             {
                 char buf[300];
                 snprintf(buf, 300, "Node '%d' mass (%f Kg) is too light. Resetting to 'minimass' (%f Kg)", i, ar_nodes[i].mass, ar_minimass[i]);
@@ -813,7 +784,7 @@ void Actor::recalculateNodeMasses()
         }
     }
 
-    if (App::diag_truck_mass->getBool())
+    if (IsDiagTruckMassEnabled())
     {
         LOG(fmt::format("recalculateNodeMasses() - minimass (ar_minimass_skip_loaded_nodes: {})",
             ar_minimass_skip_loaded_nodes));
@@ -823,7 +794,7 @@ void Actor::recalculateNodeMasses()
     ar_total_mass = 0;
     for (int i = 0; i < ar_num_nodes; i++)
     {
-        if (App::diag_truck_mass->getBool())
+        if (IsDiagTruckMassEnabled())
         {
             String msg = "Node " + TOSTRING(i) + " : " + TOSTRING((int)ar_nodes[i].mass) + " kg";
             if (ar_nodes[i].nd_loaded_mass)
@@ -879,7 +850,7 @@ void Actor::DetermineLinkedActors()
             if (!it_actor->second) // not visited yet?
             {
                 ActorPtr actor = it_actor->first;
-                for (auto inter_actor_link: App::GetGameContext()->GetActorManager()->inter_actor_links)
+                for (auto inter_actor_link: m_actor_manager->inter_actor_links)
                 {
                     auto actor_pair = inter_actor_link.second;
                     if (actor == actor_pair.first || actor == actor_pair.second)
@@ -923,11 +894,12 @@ void Actor::calcNodeConnectivityGraph()
     }
 }
 
+#ifndef TL_SOLVER_STANDALONE
 bool Actor::Intersects(ActorPtr actor, Vector3 offset)
 {
-    Vector3 bb_min = ar_bounding_box.getMinimum() + offset;
-    Vector3 bb_max = ar_bounding_box.getMaximum() + offset;
-    AxisAlignedBox bb = AxisAlignedBox(bb_min, bb_max);
+    RoR::Vec3 bb_min = ar_bounding_box.getMinimum() + ToVec3(offset);
+    RoR::Vec3 bb_max = ar_bounding_box.getMaximum() + ToVec3(offset);
+    RoR::SimAxisAlignedBox bb(bb_min, bb_max);
 
     if (!bb.intersects(actor->ar_bounding_box))
         return false;
@@ -994,20 +966,20 @@ Vector3 Actor::calculateCollisionOffset(Vector3 direction)
     if (direction == Vector3::ZERO)
         return Vector3::ZERO;
 
-    Real max_distance = direction.normalise();
+    SimReal max_distance = direction.normalise();
 
     // collision displacement
     Vector3 collision_offset = Vector3::ZERO;
 
     while (collision_offset.length() < max_distance)
     {
-        Vector3 bb_min = ar_bounding_box.getMinimum() + collision_offset;
-        Vector3 bb_max = ar_bounding_box.getMaximum() + collision_offset;
-        AxisAlignedBox bb = AxisAlignedBox(bb_min, bb_max);
+        RoR::Vec3 bb_min = ar_bounding_box.getMinimum() + ToVec3(collision_offset);
+        RoR::Vec3 bb_max = ar_bounding_box.getMaximum() + ToVec3(collision_offset);
+        RoR::SimAxisAlignedBox bb(bb_min, bb_max);
 
         bool collision = false;
 
-        for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
+        for (ActorPtr& actor : m_actor_manager->GetActors())
         {
             if (actor == this)
                 continue;
@@ -1024,9 +996,9 @@ Vector3 Actor::calculateCollisionOffset(Vector3 direction)
                     node_t* na = &actor->ar_nodes[actor->ar_cabs[tmpv + 1]];
                     node_t* nb = &actor->ar_nodes[actor->ar_cabs[tmpv + 2]];
 
-                    m_intra_point_col_detector->query(no->AbsPosition - collision_offset,
-                        na->AbsPosition - collision_offset,
-                        nb->AbsPosition - collision_offset,
+                    m_intra_point_col_detector->query(ToVec3(no->AbsPosition - collision_offset),
+                        ToVec3(na->AbsPosition - collision_offset),
+                        ToVec3(nb->AbsPosition - collision_offset),
                         actor->ar_collision_range * 3.0f);
 
                     if (collision = !m_intra_point_col_detector->hit_list.empty())
@@ -1074,9 +1046,9 @@ Vector3 Actor::calculateCollisionOffset(Vector3 direction)
                 node_t* na = &ar_nodes[ar_cabs[tmpv + 1]];
                 node_t* nb = &ar_nodes[ar_cabs[tmpv + 2]];
 
-                m_inter_point_col_detector->query(no->AbsPosition + collision_offset,
-                    na->AbsPosition + collision_offset,
-                    nb->AbsPosition + collision_offset,
+                m_inter_point_col_detector->query(ToVec3(no->AbsPosition + collision_offset),
+                    ToVec3(na->AbsPosition + collision_offset),
+                    ToVec3(nb->AbsPosition + collision_offset),
                     ar_collision_range * 3.0f);
 
                 if (collision = !m_inter_point_col_detector->hit_list.empty())
@@ -1087,7 +1059,7 @@ Vector3 Actor::calculateCollisionOffset(Vector3 direction)
         // Test beams (between contactable nodes) against cabs
         if (!collision)
         {
-            for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
+            for (ActorPtr& actor : m_actor_manager->GetActors())
             {
                 if (actor == this)
                     continue;
@@ -1108,10 +1080,10 @@ Vector3 Actor::calculateCollisionOffset(Vector3 direction)
 void Actor::resolveCollisions(Ogre::Vector3 direction)
 {
     if (m_intra_point_col_detector)
-        m_intra_point_col_detector->UpdateIntraPoint(true);
+        m_intra_point_col_detector->UpdateIntraPoint(*m_actor_manager, true);
 
     if (m_inter_point_col_detector)
-        m_inter_point_col_detector->UpdateInterPoint(true);
+        m_inter_point_col_detector->UpdateInterPoint(*m_actor_manager, true);
 
     Vector3 offset = calculateCollisionOffset(direction);
 
@@ -1127,10 +1099,10 @@ void Actor::resolveCollisions(Ogre::Vector3 direction)
 void Actor::resolveCollisions(float max_distance, bool consider_up)
 {
     if (m_intra_point_col_detector)
-        m_intra_point_col_detector->UpdateIntraPoint(true);
+        m_intra_point_col_detector->UpdateIntraPoint(*m_actor_manager, true);
 
     if (m_inter_point_col_detector)
-        m_inter_point_col_detector->UpdateInterPoint(true);
+        m_inter_point_col_detector->UpdateInterPoint(*m_actor_manager, true);
 
     Vector3 u = Vector3::UNIT_Y;
     Vector3 f = Vector3(getDirection().x, 0.0f, getDirection().z).normalisedCopy();
@@ -1162,6 +1134,7 @@ void Actor::resolveCollisions(float max_distance, bool consider_up)
 
     resetPosition(ar_nodes[0].AbsPosition.x + offset.x, ar_nodes[0].AbsPosition.z + offset.z, true, this->getMinHeight() + offset.y);
 }
+#endif // TL_SOLVER_STANDALONE (application spawn/placement collision queries)
 
 void Actor::calculateAveragePosition()
 {
@@ -1183,7 +1156,17 @@ void Actor::calculateAveragePosition()
     else
     {
         // the classic approach: average over all nodes and beams
-        Vector3 aposition = Vector3::ZERO;
+        //
+        // The zero here is load-bearing, not decoration. `Ogre::Vector3`'s
+        // default constructor deliberately does not initialise ("for
+        // efficiency" - OgreVector.h), so accumulating into a default-built
+        // vector summed the nodes onto whatever the stack happened to hold.
+        // That is what made getPosition() return a point off the bodywork and
+        // getMinimalCameraRadius() report 876.977 m for a six-metre tractor
+        // unit; see DECISIONS.md V-136. Note the solver's OGRE-free `Vec3`
+        // *does* zero-initialise, so this diverged by backing type and no
+        // solver test could see it.
+        SimVec3 aposition(0.f, 0.f, 0.f);
         for (int n = 0; n < ar_num_nodes; n++)
         {
             aposition += ar_nodes[n].AbsPosition;
@@ -1192,66 +1175,13 @@ void Actor::calculateAveragePosition()
     }
 }
 
-inline void PadBoundingBox(Ogre::AxisAlignedBox& box) // Internal helper
-{
-    box.setMinimum(box.getMinimum() - BOUNDING_BOX_PADDING);
-    box.setMaximum(box.getMaximum() + BOUNDING_BOX_PADDING);
-}
-
-void Actor::UpdateBoundingBoxes()
-{
-    // Reset
-    ar_bounding_box = AxisAlignedBox::BOX_NULL;
-    ar_predicted_bounding_box = AxisAlignedBox::BOX_NULL;
-    ar_evboxes_bounding_box = AxisAlignedBox::BOX_NULL;
-    for (size_t i = 0; i < ar_collision_bounding_boxes.size(); ++i)
-    {
-        ar_collision_bounding_boxes[i] = AxisAlignedBox::BOX_NULL;
-        ar_predicted_coll_bounding_boxes[i] = AxisAlignedBox::BOX_NULL;
-    }
-
-    // To avoid performance choking by overstretched bounding box (happens when vehicle drops some nodes),
-    // we set a maximum distance limit from the main camera.
-    const float CABNODE_MAX_CAMDIST = 15.f;
-    const Ogre::Vector3 mainCamPos = ar_nodes[ar_main_camera_node_pos].RelPosition;
-
-    // Update
-    for (int i = 0; i < ar_num_nodes; i++)
-    {
-        Vector3 vel = ar_nodes[i].Velocity;
-        Vector3 pos = ar_nodes[i].AbsPosition;
-        int16_t cid = ar_nodes[i].nd_coll_bbox_id;
-
-        ar_bounding_box.merge(pos);                                  // Current box
-        if (mainCamPos.squaredDistance(ar_nodes[i].RelPosition) < (CABNODE_MAX_CAMDIST*CABNODE_MAX_CAMDIST))
-        {
-            ar_evboxes_bounding_box.merge(pos);
-        }
-        ar_predicted_bounding_box.merge(pos);                        // Predicted box (current position)
-        ar_predicted_bounding_box.merge(pos + vel);                  // Predicted box (future position)
-        if (cid != node_t::INVALID_BBOX)
-        {
-            ar_collision_bounding_boxes[cid].merge(pos);
-            ar_predicted_coll_bounding_boxes[cid].merge(pos);
-            ar_predicted_coll_bounding_boxes[cid].merge(pos + vel);
-        }
-    }
-
-    // Finalize - add padding
-    PadBoundingBox(ar_bounding_box);
-    PadBoundingBox(ar_predicted_bounding_box);
-    for (size_t i = 0; i < ar_collision_bounding_boxes.size(); ++i)
-    {
-        PadBoundingBox(ar_collision_bounding_boxes[i]);
-        PadBoundingBox(ar_predicted_coll_bounding_boxes[i]);
-    }
-}
+// >> PadBB+UpdateBoundingBoxes moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
 void Actor::UpdatePhysicsOrigin()
 {
     if (ar_nodes[0].RelPosition.squaredLength() > 10000.0)
     {
-        Vector3 offset = ar_nodes[0].RelPosition;
+        SimVec3 offset = ar_nodes[0].RelPosition;
         ar_origin += offset;
         for (int i = 0; i < ar_num_nodes; i++)
         {
@@ -1260,6 +1190,7 @@ void Actor::UpdatePhysicsOrigin()
     }
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void Actor::ResetAngle(float rot)
 {
     // Set origin of rotation to camera node
@@ -1302,15 +1233,15 @@ void Actor::resetPosition(float px, float pz, bool setInitPosition, float miny)
 
     // vertical displacement
     float vertical_offset = miny - this->getMinHeight();
-    if (App::GetGameContext()->GetTerrain()->getWater())
+    if (GetTerrainWater())
     {
-        vertical_offset += std::max(0.0f, App::GetGameContext()->GetTerrain()->getWater()->GetStaticWaterHeight() - miny);
+        vertical_offset += std::max(0.0f, GetTerrainWater()->GetStaticWaterHeight() - miny);
     }
     for (int i = 1; i < ar_num_nodes; i++)
     {
         if (ar_nodes[i].nd_no_ground_contact)
             continue;
-        float terrainHeight = App::GetGameContext()->GetTerrain()->getHeightAt(ar_nodes[i].AbsPosition.x, ar_nodes[i].AbsPosition.z);
+        float terrainHeight = GetTerrainHeightAt(ar_nodes[i].AbsPosition.x, ar_nodes[i].AbsPosition.z);
         vertical_offset += std::max(0.0f, terrainHeight - (ar_nodes[i].AbsPosition.y + vertical_offset));
     }
     for (int i = 0; i < ar_num_nodes; i++)
@@ -1331,7 +1262,7 @@ void Actor::resetPosition(float px, float pz, bool setInitPosition, float miny)
         while (offset < 1.0f)
         {
             Vector3 query = ar_nodes[i].AbsPosition + Vector3(0.0f, offset, 0.0f);
-            if (!App::GetGameContext()->GetTerrain()->GetCollisions()->collisionCorrect(&query, false))
+            if (!TerrainCollisionCorrect(&query, false))
             {
                 mesh_offset = offset;
                 break;
@@ -1396,8 +1327,9 @@ void Actor::softRespawn(Ogre::Vector3 spawnpos, Ogre::Quaternion spawnrot)
         ar_nodes[i].RelPosition = ar_nodes[i].AbsPosition - ar_origin;
     };
 }
+#endif // TL_SOLVER_STANDALONE (application reset/spawn transforms)
 
-void Actor::mouseMove(NodeNum_t node, Vector3 pos, float force)
+void Actor::mouseMove(NodeNum_t node, SimVec3 pos, float force)
 {
     m_mouse_grab_node = node;
     m_mouse_grab_move_force = force * std::pow(ar_total_mass / 3000.0f, 0.75f);
@@ -1424,7 +1356,7 @@ void Actor::displayAxleDiffMode()
 {
     if (m_num_axle_diffs == 0)
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
+        PutInfoSystemNotice(
                 _L("No inter-axle differential installed on current vehicle!"), "error.png");
     }
     else
@@ -1443,7 +1375,7 @@ void Actor::displayAxleDiffMode()
                 message += m_axle_diffs[i]->GetDifferentialTypeName();
             }
         }
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
+        PutInfoSystemNotice(
                 "Inter-axle differentials:\n" + message, "cog.png");
     }
 }
@@ -1452,7 +1384,7 @@ void Actor::displayWheelDiffMode()
 {
     if (m_num_wheel_diffs == 0)
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
+        PutInfoSystemNotice(
                 _L("No inter-wheel differential installed on current vehicle!"), "error.png");
     }
     else
@@ -1469,7 +1401,7 @@ void Actor::displayWheelDiffMode()
                 message += m_wheel_diffs[i]->GetDifferentialTypeName();
             }
         }
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
+        PutInfoSystemNotice(
                 "Inter-wheel differentials:\n" + message, "cog.png");
     }
 }
@@ -1478,12 +1410,12 @@ void Actor::displayTransferCaseMode()
 {
     if (m_transfer_case)
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
+        PutInfoSystemNotice(
                 _L("Transfercase switched to: ") + this->getTransferCaseName(), "cog.png");
     }
     else
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE,
+        PutInfoSystemNotice(
                 _L("No transfercase installed on current vehicle!"), "error.png");
     }
 }
@@ -1547,6 +1479,7 @@ String Actor::getTransferCaseName()
     return name;
 }
 
+#ifndef TL_SOLVER_STANDALONE
 Ogre::Vector3 Actor::getRotationCenter()
 {
     Vector3 sum = Vector3::ZERO;
@@ -1564,6 +1497,7 @@ Ogre::Vector3 Actor::getRotationCenter()
     }
     return sum / positions.size();
 }
+#endif
 
 float Actor::getMinHeight(bool skip_virtual_nodes)
 {
@@ -1598,8 +1532,8 @@ float Actor::getHeightAboveGround(bool skip_virtual_nodes)
     {
         if (!skip_virtual_nodes || !ar_nodes[i].nd_no_ground_contact)
         {
-            Vector3 pos = ar_nodes[i].AbsPosition;
-            agl = std::min(pos.y - App::GetGameContext()->GetTerrain()->GetCollisions()->getSurfaceHeight(pos.x, pos.z), agl);
+            SimVec3 pos = ar_nodes[i].AbsPosition;
+            agl = std::min(pos.y - GetTerrainSurfaceHeight(pos.x, pos.z), agl);
         }
     }
     return (!skip_virtual_nodes || agl < std::numeric_limits<float>::max()) ? agl : getHeightAboveGround(false);
@@ -1612,13 +1546,14 @@ float Actor::getHeightAboveGroundBelow(float height, bool skip_virtual_nodes)
     {
         if (!skip_virtual_nodes || !ar_nodes[i].nd_no_ground_contact)
         {
-            Vector3 pos = ar_nodes[i].AbsPosition;
-            agl = std::min(pos.y - App::GetGameContext()->GetTerrain()->GetCollisions()->getSurfaceHeightBelow(pos.x, pos.z, height), agl);
+            SimVec3 pos = ar_nodes[i].AbsPosition;
+            agl = std::min(pos.y - GetTerrainSurfaceHeightBelow(pos.x, pos.z, height), agl);
         }
     }
     return (!skip_virtual_nodes || agl < std::numeric_limits<float>::max()) ? agl : getHeightAboveGroundBelow(height, false);
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void Actor::reset(bool keep_position)
 {
     if (ar_state == ActorState::DISPOSED)
@@ -1627,7 +1562,7 @@ void Actor::reset(bool keep_position)
     ActorModifyRequest* rq = new ActorModifyRequest;
     rq->amr_actor = this->ar_instance_id;
     rq->amr_type  = (keep_position) ? ActorModifyRequest::Type::RESET_ON_SPOT : ActorModifyRequest::Type::RESET_ON_INIT_POS;
-    App::GetGameContext()->PushMessage(Message(MSG_SIM_MODIFY_ACTOR_REQUESTED, (void*)rq));
+    RequestActorModify(rq);
 }
 
 void Actor::SoftReset()
@@ -1636,9 +1571,9 @@ void Actor::SoftReset()
 
     float agl = this->getHeightAboveGroundBelow(this->getMaxHeight(true), true);
 
-    if (App::GetGameContext()->GetTerrain()->getWater())
+    if (GetTerrainWater())
     {
-        agl = std::min(this->getMinHeight(true) - App::GetGameContext()->GetTerrain()->getWater()->GetStaticWaterHeight(), agl);
+        agl = std::min(this->getMinHeight(true) - GetTerrainWater()->GetStaticWaterHeight(), agl);
     }
 
     if (agl < 0.0f)
@@ -1737,7 +1672,7 @@ void Actor::SyncReset(bool reset_position)
 
     if (ar_engine)
     {
-        if (App::sim_spawn_running->getBool())
+        if (IsSpawnRunning())
         {
             ar_engine->startEngine();
         }
@@ -1775,9 +1710,9 @@ void Actor::SyncReset(bool reset_position)
         this->ResetAngle(cur_rot);
         this->resetPosition(cur_position, false);
         float agl = this->getHeightAboveGroundBelow(this->getMaxHeight(true), true);
-        if (App::GetGameContext()->GetTerrain()->getWater())
+        if (GetTerrainWater())
         {
-            agl = std::min(this->getMinHeight(true) - App::GetGameContext()->GetTerrain()->getWater()->GetStaticWaterHeight(), agl);
+            agl = std::min(this->getMinHeight(true) - GetTerrainWater()->GetStaticWaterHeight(), agl);
         }
         if (agl < 0.0f)
         {
@@ -1810,6 +1745,7 @@ void Actor::SyncReset(bool reset_position)
 
     m_ongoing_reset = true;
 }
+#endif // TL_SOLVER_STANDALONE (application reset and visual synchronization)
 
 void Actor::applyNodeBeamScales()
 {
@@ -1855,6 +1791,7 @@ void Actor::HandleAngelScriptEvents(float dt)
 #endif // USE_ANGELSCRIPT
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void Actor::searchBeamDefaults()
 {
     SyncReset(true);
@@ -1992,14 +1929,16 @@ void Actor::HandleInputEvents(float dt)
         calculateAveragePosition();
     }
 }
+#endif // TL_SOLVER_STANDALONE (application tuning and transform input)
 
 void Actor::sendStreamSetup()
 {
+#if defined(USE_SOCKETW) && !defined(TL_SOLVER_STANDALONE)
     RoRnet::ActorStreamRegister reg;
     memset(&reg, 0, sizeof(RoRnet::ActorStreamRegister));
     reg.status = 0;
     reg.type = 0;
-    reg.time = App::GetGameContext()->GetActorManager()->GetNetTime();
+    reg.time = m_actor_manager->GetNetTime();
 
     // Send the filename in "Bundle-qualified" format, i.e. "mybundle.zip:myactor.truck"
     std::string bname;
@@ -2021,12 +1960,13 @@ void Actor::sendStreamSetup()
 
     ar_net_source_id = reg.origin_sourceid;
     ar_net_stream_id = reg.origin_streamid;
+#endif
 }
 
 void Actor::sendStreamData()
 {
+#if defined(USE_SOCKETW) && !defined(TL_SOLVER_STANDALONE)
     using namespace RoRnet;
-#ifdef USE_SOCKETW
     if (ar_net_timer.getMilliseconds() - ar_net_last_update_time < 100)
         return;
 
@@ -2050,7 +1990,7 @@ void Actor::sendStreamData()
 
         send_oob->flagmask = 0;
 
-        send_oob->time = App::GetGameContext()->GetActorManager()->GetNetTime();
+        send_oob->time = m_actor_manager->GetNetTime();
         if (ar_engine)
         {
             send_oob->engine_speed = ar_engine->getRPM();
@@ -2158,818 +2098,18 @@ void Actor::sendStreamData()
     }
 
     App::GetNetwork()->AddPacket(ar_net_stream_id, MSG2_STREAM_DATA_DISCARDABLE, packet_len, send_buffer);
-#endif //SOCKETW
+#endif
 }
 
-void Actor::CalcAnimators(hydrobeam_t const& hydrobeam, float &cstate, int &div)
-{
-    // boat rudder
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_BRUDDER)
-    {
-        int spi;
-        float ctmp = 0.0f;
-        for (spi = 0; spi < ar_num_screwprops; spi++)
-            if (ar_screwprops[spi])
-                ctmp += ar_screwprops[spi]->getRudder();
+// >> CalcAnimators moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
-        if (spi > 0)
-            ctmp = ctmp / spi;
-        cstate = ctmp;
-        div++;
-    }
+// >> CalcCabCollisions moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
-    // boat throttle
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_BTHROTTLE)
-    {
-        int spi;
-        float ctmp = 0.0f;
-        for (spi = 0; spi < ar_num_screwprops; spi++)
-            if (ar_screwprops[spi])
-                ctmp += ar_screwprops[spi]->getThrottle();
+// >> CalcShocks2 moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
-        if (spi > 0)
-            ctmp = ctmp / spi;
-        cstate = ctmp;
-        div++;
-    }
+// >> CalcShocks3 moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
-    // differential lock status
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_DIFFLOCK)
-    {
-        if (m_num_wheel_diffs && m_wheel_diffs[0])
-        {
-            String name = m_wheel_diffs[0]->GetDifferentialTypeName();
-            if (name == "Open")
-                cstate = 0.0f;
-            if (name == "Split")
-                cstate = 0.5f;
-            if (name == "Locked")
-                cstate = 1.0f;
-        }
-        else // no axles/diffs avail, mode is split by default
-            cstate = 0.5f;
-
-        div++;
-    }
-
-    // heading
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_HEADING)
-    {
-        float heading = getRotation();
-        // rad2deg limitedrange  -1 to +1
-        cstate = (heading * 57.29578f) / 360.0f;
-        div++;
-    }
-
-    // torque
-    if (ar_engine && hydrobeam.hb_anim_flags & ANIM_FLAG_TORQUE)
-    {
-        float torque = ar_engine->getCrankFactor();
-        if (torque <= 0.0f)
-            torque = 0.0f;
-        if (torque >= ar_anim_previous_crank)
-            cstate -= torque / 10.0f;
-        else
-            cstate = 0.0f;
-
-        if (cstate <= -1.0f)
-            cstate = -1.0f;
-        ar_anim_previous_crank = torque;
-        div++;
-    }
-
-    // shifterseq, to amimate sequentiell shifting
-    if (ar_engine && (hydrobeam.hb_anim_flags & ANIM_FLAG_SHIFTER) && hydrobeam.hb_anim_param == 3.0f)
-    {
-
-        int shifter = ar_engine->getGear();
-        if (shifter > m_previous_gear)
-        {
-            cstate = 1.0f;
-            ar_anim_shift_timer = 0.2f;
-        }
-        if (shifter < m_previous_gear)
-        {
-            cstate = -1.0f;
-            ar_anim_shift_timer = -0.2f;
-        }
-        m_previous_gear = shifter;
-
-        if (ar_anim_shift_timer > 0.0f)
-        {
-            cstate = 1.0f;
-            ar_anim_shift_timer -= PHYSICS_DT;
-            if (ar_anim_shift_timer < 0.0f)
-                ar_anim_shift_timer = 0.0f;
-        }
-        if (ar_anim_shift_timer < 0.0f)
-        {
-            cstate = -1.0f;
-            ar_anim_shift_timer += PHYSICS_DT;
-            if (ar_anim_shift_timer > 0.0f)
-                ar_anim_shift_timer = 0.0f;
-        }
-
-        div++;
-    }
-
-    // shifterman1, left/right
-    if (ar_engine && (hydrobeam.hb_anim_flags & ANIM_FLAG_SHIFTER) && hydrobeam.hb_anim_param == 1.0f)
-    {
-        int shifter = ar_engine->getGear();
-        if (!shifter)
-        {
-            cstate = -0.5f;
-        }
-        else if (shifter < 0)
-        {
-            cstate = 1.0f;
-        }
-        else
-        {
-            cstate -= int((shifter - 1.0) / 2.0);
-        }
-        div++;
-    }
-
-    // shifterman2, up/down
-    if (ar_engine && (hydrobeam.hb_anim_flags & ANIM_FLAG_SHIFTER) && hydrobeam.hb_anim_param == 2.0f)
-    {
-        int shifter = ar_engine->getGear();
-        cstate = 0.5f;
-        if (shifter < 0)
-        {
-            cstate = 1.0f;
-        }
-        if (shifter > 0)
-        {
-            cstate = shifter % 2;
-        }
-        div++;
-    }
-
-    // shifterlinear, to amimate cockpit gearselect gauge and autotransmission stick
-    if (ar_engine && (hydrobeam.hb_anim_flags & ANIM_FLAG_SHIFTER) && hydrobeam.hb_anim_param == 4.0f)
-    {
-        int shifter = ar_engine->getGear();
-        int numgears = ar_engine->getNumGears();
-        cstate -= (shifter + 2.0) / (numgears + 2.0);
-        div++;
-    }
-
-    // parking brake
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_PBRAKE)
-    {
-        float pbrake = ar_parking_brake;
-        cstate -= pbrake;
-        div++;
-    }
-
-    // speedo ( scales with speedomax )
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_SPEEDO)
-    {
-        float speedo = ar_wheel_speed / ar_guisettings_speedo_max_kph;
-        cstate -= speedo * 3.0f;
-        div++;
-    }
-
-    // engine tacho ( scales with maxrpm, default is 3500 )
-    if (ar_engine && hydrobeam.hb_anim_flags & ANIM_FLAG_TACHO)
-    {
-        float tacho = ar_engine->getRPM() / ar_engine->getShiftUpRPM();
-        cstate -= tacho;
-        div++;
-    }
-
-    // turbo
-    if (ar_engine && hydrobeam.hb_anim_flags & ANIM_FLAG_TURBO)
-    {
-        float turbo = ar_engine->getTurboPSI() * 3.34;
-        cstate -= turbo / 67.0f;
-        div++;
-    }
-
-    // brake
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_BRAKE)
-    {
-        cstate -= ar_brake;
-        div++;
-    }
-
-    // accelerator
-    if (ar_engine && hydrobeam.hb_anim_flags & ANIM_FLAG_ACCEL)
-    {
-        float accel = ar_engine->getAcc();
-        cstate -= accel + 0.06f;
-        //( small correction, get acc is nver smaller then 0.06.
-        div++;
-    }
-
-    // clutch
-    if (ar_engine && hydrobeam.hb_anim_flags & ANIM_FLAG_CLUTCH)
-    {
-        float clutch = ar_engine->getClutch();
-        cstate -= fabs(1.0f - clutch);
-        div++;
-    }
-
-    // aeroengines (hb_anim_param is the engine index)
-    if ((int)hydrobeam.hb_anim_param < ar_num_aeroengines)
-    {
-        int aenum = (int)hydrobeam.hb_anim_param;
-        if (hydrobeam.hb_anim_flags & ANIM_FLAG_RPM)
-        {
-            float angle;
-            float pcent = ar_aeroengines[aenum]->getRPMpc();
-            if (pcent < 60.0)
-                angle = -5.0 + pcent * 1.9167;
-            else if (pcent < 110.0)
-                angle = 110.0 + (pcent - 60.0) * 4.075;
-            else
-                angle = 314.0;
-            cstate -= angle / 314.0f;
-            div++;
-        }
-        if (hydrobeam.hb_anim_flags & ANIM_FLAG_THROTTLE)
-        {
-            float throttle = ar_aeroengines[aenum]->getThrottle();
-            cstate -= throttle;
-            div++;
-        }
-
-        if (hydrobeam.hb_anim_flags & ANIM_FLAG_AETORQUE)
-            if (ar_aeroengines[aenum]->getType() == AeroEngineType::AE_XPROP)
-            {
-                Turboprop* tp = (Turboprop*)ar_aeroengines[aenum].GetRef();
-                cstate = (100.0 * tp->indicated_torque / tp->max_torque) / 120.0f;
-                div++;
-            }
-
-        if (hydrobeam.hb_anim_flags & ANIM_FLAG_AEPITCH)
-            if (ar_aeroengines[aenum]->getType() == AeroEngineType::AE_XPROP)
-            {
-                Turboprop* tp = (Turboprop*)ar_aeroengines[aenum].GetRef();
-                cstate = tp->pitch / 120.0f;
-                div++;
-            }
-
-        if (hydrobeam.hb_anim_flags & ANIM_FLAG_AESTATUS)
-        {
-            if (!ar_aeroengines[aenum]->getIgnition())
-                cstate = 0.0f;
-            else
-                cstate = 0.5f;
-            if (ar_aeroengines[aenum]->isFailed())
-                cstate = 1.0f;
-            div++;
-        }
-    }
-
-    // airspeed indicator
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_AIRSPEED)
-    {
-        float ground_speed_kt = ar_nodes[0].Velocity.length() * 1.9438;
-        float altitude = ar_nodes[0].AbsPosition.y;
-        float sea_level_pressure = 101325; //in Pa
-        float airpressure = sea_level_pressure * pow(1.0 - 0.0065 * altitude / 288.15, 5.24947); //in Pa
-        float airdensity = airpressure * 0.0000120896;//1.225 at sea level
-        float kt = ground_speed_kt * sqrt(airdensity / 1.225);
-        cstate -= kt / 100.0f;
-        div++;
-    }
-
-    // vvi indicator
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_VVI)
-    {
-        float vvi = ar_nodes[0].Velocity.y * 196.85;
-        // limit vvi scale to +/- 6m/s
-        cstate -= vvi / 6000.0f;
-        if (cstate >= 1.0f)
-            cstate = 1.0f;
-        if (cstate <= -1.0f)
-            cstate = -1.0f;
-        div++;
-    }
-
-    // altimeter
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_ALTIMETER)
-    {
-        //altimeter indicator 1k oscillating
-        if (hydrobeam.hb_anim_param == 3.0f)
-        {
-            float altimeter = (ar_nodes[0].AbsPosition.y * 1.1811) / 360.0f;
-            int alti_int = int(altimeter);
-            float alti_mod = (altimeter - alti_int);
-            cstate -= alti_mod;
-        }
-
-        //altimeter indicator 10k oscillating
-        if (hydrobeam.hb_anim_param == 2.0f)
-        {
-            float alti = ar_nodes[0].AbsPosition.y * 1.1811 / 3600.0f;
-            int alti_int = int(alti);
-            float alti_mod = (alti - alti_int);
-            cstate -= alti_mod;
-            if (cstate <= -1.0f)
-                cstate = -1.0f;
-        }
-
-        //altimeter indicator 100k limited
-        if (hydrobeam.hb_anim_param == 1.0f)
-        {
-            float alti = ar_nodes[0].AbsPosition.y * 1.1811 / 36000.0f;
-            cstate -= alti;
-            if (cstate <= -1.0f)
-                cstate = -1.0f;
-        }
-        div++;
-    }
-
-    // AOA
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_AOA)
-    {
-        float aoa = 0;
-        if (ar_num_wings > 4)
-            aoa = (ar_wings[4].fa->aoa) / 25.0f;
-        if ((ar_nodes[0].Velocity.length() * 1.9438) < 10.0f)
-            aoa = 0;
-        cstate -= aoa;
-        if (cstate <= -1.0f)
-            cstate = -1.0f;
-        if (cstate >= 1.0f)
-            cstate = 1.0f;
-        div++;
-    }
-
-    // roll
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_ROLL)
-    {
-        Vector3 rollv = this->GetCameraRoll();
-        Vector3 dirv = this->GetCameraDir();
-        Vector3 upv = dirv.crossProduct(-rollv);
-        float rollangle = asin(rollv.dotProduct(Vector3::UNIT_Y));
-        // rad to deg
-        rollangle = Math::RadiansToDegrees(rollangle);
-        // flip to other side when upside down
-        if (upv.y < 0)
-            rollangle = 180.0f - rollangle;
-        cstate = rollangle / 180.0f;
-        // data output is -0.5 to 1.5, normalize to -1 to +1 without changing the zero position.
-        // this is vital for the animator beams and does not effect the animated props
-        if (cstate >= 1.0f)
-            cstate = cstate - 2.0f;
-        div++;
-    }
-
-    // pitch
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_PITCH)
-    {
-        Vector3 dirv = this->GetCameraDir();
-        float pitchangle = asin(dirv.dotProduct(Vector3::UNIT_Y));
-        // radian to degrees with a max cstate of +/- 1.0
-        cstate = (Math::RadiansToDegrees(pitchangle) / 90.0f);
-        div++;
-    }
-
-    // airbrake
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_AIRBRAKE)
-    {
-        float airbrake = ar_airbrake_intensity;
-        // cstate limited to -1.0f
-        cstate -= airbrake / 5.0f;
-        div++;
-    }
-
-    // flaps
-    if (hydrobeam.hb_anim_flags & ANIM_FLAG_FLAP)
-    {
-        float flaps = FLAP_ANGLES[ar_aerial_flap];
-        // cstate limited to -1.0f
-        cstate = flaps;
-        div++;
-    }
-}
-
-void Actor::CalcCabCollisions()
-{
-    for (int i = 0; i < ar_num_nodes; i++)
-    {
-        ar_nodes[i].nd_has_mesh_contact = false;
-    }
-    if (m_intra_point_col_detector != nullptr)
-    {
-        m_intra_point_col_detector->UpdateIntraPoint();
-        ResolveIntraActorCollisions(PHYSICS_DT,
-            *m_intra_point_col_detector,
-            ar_num_collcabs,
-            ar_collcabs,
-            ar_cabs,
-            ar_intra_collcabrate,
-            ar_nodes,
-            ar_collision_range,
-            *ar_submesh_ground_model);
-    }
-}
-
-void Actor::CalcShocks2(int i, Real difftoBeamL, Real& k, Real& d, Real v)
-{
-    if (v > 0) // Extension
-    {
-        k = ar_beams[i].shock->springout;
-        d = ar_beams[i].shock->dampout;
-        // add progression
-        float logafactor = 1.0f;
-        if (ar_beams[i].longbound != 0.0f)
-        {
-            logafactor = difftoBeamL / (ar_beams[i].longbound * ar_beams[i].L);
-            logafactor = std::min(logafactor * logafactor, 1.0f);
-        }
-        k += ar_beams[i].shock->sprogout * k * logafactor;
-        d += ar_beams[i].shock->dprogout * d * logafactor;
-    }
-    else // Compression
-    {
-        k = ar_beams[i].shock->springin;
-        d = ar_beams[i].shock->dampin;
-        // add progression
-        float logafactor = 1.0f;
-        if (ar_beams[i].shortbound != 0.0f)
-        {
-            logafactor = difftoBeamL / (ar_beams[i].shortbound * ar_beams[i].L);
-            logafactor = std::min(logafactor * logafactor, 1.0f);
-        }
-        k += ar_beams[i].shock->sprogin * k * logafactor;
-        d += ar_beams[i].shock->dprogin * d * logafactor;
-    }
-    if (ar_beams[i].shock->flags & SHOCK_FLAG_SOFTBUMP)
-    {
-        // soft bump shocks
-        float beamsLep = ar_beams[i].L * 0.8f;
-        float longboundprelimit = ar_beams[i].longbound * beamsLep;
-        float shortboundprelimit = -ar_beams[i].shortbound * beamsLep;
-        if (difftoBeamL > longboundprelimit)
-        {
-            // reset to longbound progressive values (oscillating beam workaround)
-            k = ar_beams[i].shock->springout;
-            d = ar_beams[i].shock->dampout;
-            // add progression
-            float logafactor = 1.0f;
-            if (ar_beams[i].longbound != 0.0f)
-            {
-                logafactor = difftoBeamL / (ar_beams[i].longbound * ar_beams[i].L);
-                logafactor = std::min(logafactor * logafactor, 1.0f);
-            }
-            k += ar_beams[i].shock->sprogout * k * logafactor;
-            d += ar_beams[i].shock->dprogout * d * logafactor;
-            // add shortbump progression
-            logafactor = 1.0f;
-            if (ar_beams[i].longbound != 0.0f)
-            {
-                logafactor = ((difftoBeamL - longboundprelimit) * 5.0f) / (ar_beams[i].longbound * ar_beams[i].L);
-                logafactor = std::min(logafactor * logafactor, 1.0f);
-            }
-            k += (k + 100.0f) * ar_beams[i].shock->sprogout * logafactor;
-            d += (d + 100.0f) * ar_beams[i].shock->dprogout * logafactor;
-            if (v < 0)
-            // rebound mode..get new values
-            {
-                k = ar_beams[i].shock->springin;
-                d = ar_beams[i].shock->dampin;
-            }
-        }
-        else if (difftoBeamL < shortboundprelimit)
-        {
-            // reset to shortbound progressive values (oscillating beam workaround)
-            k = ar_beams[i].shock->springin;
-            d = ar_beams[i].shock->dampin;
-            // add progression
-            float logafactor = 1.0f;
-            if (ar_beams[i].shortbound != 0.0f)
-            {
-                logafactor = difftoBeamL / (ar_beams[i].shortbound * ar_beams[i].L);
-                logafactor = std::min(logafactor * logafactor, 1.0f);
-            }
-            k += ar_beams[i].shock->sprogin * k * logafactor;
-            d += ar_beams[i].shock->dprogin * d * logafactor;
-            // add shortbump progression
-            logafactor = 1.0f;
-            if (ar_beams[i].shortbound != 0.0f)
-            {
-                logafactor = ((difftoBeamL - shortboundprelimit) * 5.0f) / (ar_beams[i].shortbound * ar_beams[i].L);
-                logafactor = std::min(logafactor * logafactor, 1.0f);
-            }
-            k += (k + 100.0f) * ar_beams[i].shock->sprogout * logafactor;
-            d += (d + 100.0f) * ar_beams[i].shock->dprogout * logafactor;
-            if (v > 0)
-            // rebound mode..get new values
-            {
-                k = ar_beams[i].shock->springout;
-                d = ar_beams[i].shock->dampout;
-            }
-        }
-        if (difftoBeamL > ar_beams[i].longbound * ar_beams[i].L || difftoBeamL < -ar_beams[i].shortbound * ar_beams[i].L)
-        {
-            // block reached...hard bump in soft mode with 4x default damping
-            k = std::max(k, ar_beams[i].shock->sbd_spring);
-            d = std::max(d, ar_beams[i].shock->sbd_damp);
-        }
-    }
-    else if (difftoBeamL > ar_beams[i].longbound * ar_beams[i].L || difftoBeamL < -ar_beams[i].shortbound * ar_beams[i].L)
-    {
-        // hard (normal) shock bump
-        k = ar_beams[i].shock->sbd_spring;
-        d = ar_beams[i].shock->sbd_damp;
-    }
-}
-
-void Actor::CalcShocks3(int i, Real difftoBeamL, Real &k, Real& d, Real v)
-{
-    if (difftoBeamL > ar_beams[i].longbound * ar_beams[i].L)
-    {
-        float interp_ratio =  difftoBeamL - ar_beams[i].longbound  * ar_beams[i].L;
-        k += (ar_beams[i].shock->sbd_spring - k) * interp_ratio;
-        d += (ar_beams[i].shock->sbd_damp   - d) * interp_ratio;
-    }
-    else if (difftoBeamL < -ar_beams[i].shortbound * ar_beams[i].L)
-    {
-        float interp_ratio = -difftoBeamL - ar_beams[i].shortbound * ar_beams[i].L;
-        k += (ar_beams[i].shock->sbd_spring - k) * interp_ratio;
-        d += (ar_beams[i].shock->sbd_damp   - d) * interp_ratio;
-    }
-    else if (v > 0) // Extension
-    {
-        v = Math::Clamp(std::abs(v), +0.15f, +20.0f);
-        k = ar_beams[i].shock->springout;
-        d = ar_beams[i].shock->dampout * ar_beams[i].shock->dslowout * std::min(v,        ar_beams[i].shock->splitout) +
-            ar_beams[i].shock->dampout * ar_beams[i].shock->dfastout * std::max(0.0f, v - ar_beams[i].shock->splitout);
-        d /= v;
-    }
-    else if (v < 0) // Compression
-    {
-        v = Math::Clamp(std::abs(v), +0.15f, +20.0f);
-        k = ar_beams[i].shock->springin;
-        d = ar_beams[i].shock->dampin  * ar_beams[i].shock->dslowin  * std::min(v,        ar_beams[i].shock->splitin ) +
-            ar_beams[i].shock->dampin  * ar_beams[i].shock->dfastin  * std::max(0.0f, v - ar_beams[i].shock->splitin );
-        d /= v;
-    }
-}
-
-void Actor::CalcTriggers(int i, Real difftoBeamL, bool trigger_hooks)
-{
-    if ((ar_beams[i].shock->flags & SHOCK_FLAG_ISTRIGGER) && ar_beams[i].shock->trigger_enabled) // this is a trigger and its enabled
-    {
-        const float dt = PHYSICS_DT;
-
-        if (difftoBeamL > ar_beams[i].longbound * ar_beams[i].L || difftoBeamL < -ar_beams[i].shortbound * ar_beams[i].L) // that has hit boundary
-        {
-            ar_beams[i].shock->trigger_switch_state -= dt;
-            if (ar_beams[i].shock->trigger_switch_state <= 0.0f) // emergency release for dead-switched trigger
-                ar_beams[i].shock->trigger_switch_state = 0.0f;
-            if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_BLOCKER) // this is an enabled blocker and past boundary
-            {
-                for (int scount = i + 1; scount <= i + ar_beams[i].shock->trigger_cmdshort; scount++) // (cycle blockerbeamID +1) to (blockerbeamID + beams to lock)
-                {
-                    if (ar_beams[scount].shock && (ar_beams[scount].shock->flags & SHOCK_FLAG_ISTRIGGER)) // don't mess anything up if the user set the number too big
-                    {
-                        if (m_trigger_debug_enabled && !ar_beams[scount].shock->trigger_enabled && ar_beams[i].shock->last_debug_state != 1)
-                        {
-                            LOG(" Trigger disabled. Blocker BeamID " + TOSTRING(i) + " enabled trigger " + TOSTRING(scount));
-                            ar_beams[i].shock->last_debug_state = 1;
-                        }
-                        ar_beams[scount].shock->trigger_enabled = false; // disable the trigger
-                    }
-                }
-            }
-            else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_BLOCKER_A) // this is an enabled inverted blocker and inside boundary
-            {
-                for (int scount = i + 1; scount <= i + ar_beams[i].shock->trigger_cmdlong; scount++) // (cycle blockerbeamID + 1) to (blockerbeamID + beams to release)
-                {
-                    if (ar_beams[scount].shock && (ar_beams[scount].shock->flags & SHOCK_FLAG_ISTRIGGER)) // don't mess anything up if the user set the number too big
-                    {
-                        if (m_trigger_debug_enabled && ar_beams[scount].shock->trigger_enabled && ar_beams[i].shock->last_debug_state != 9)
-                        {
-                            LOG(" Trigger enabled. Inverted Blocker BeamID " + TOSTRING(i) + " disabled trigger " + TOSTRING(scount));
-                            ar_beams[i].shock->last_debug_state = 9;
-                        }
-                        ar_beams[scount].shock->trigger_enabled = true; // enable the triggers
-                    }
-                }
-            }
-            else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_CMD_BLOCKER) // this an enabled cmd-key-blocker and past a boundary
-            {
-                ar_command_key[ar_beams[i].shock->trigger_cmdshort].trigger_cmdkeyblock_state = false; // Release the cmdKey
-                if (m_trigger_debug_enabled && ar_beams[i].shock->last_debug_state != 2)
-                {
-                    LOG(" F-key trigger block released. Blocker BeamID " + TOSTRING(i) + " Released F" + TOSTRING(ar_beams[i].shock->trigger_cmdshort));
-                    ar_beams[i].shock->last_debug_state = 2;
-                }
-            }
-            else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_CMD_SWITCH) // this is an enabled cmdkey switch and past a boundary
-            {
-                if (!ar_beams[i].shock->trigger_switch_state)// this switch is triggered first time in this boundary
-                {
-                    for (int scount = 0; scount < ar_num_shocks; scount++)
-                    {
-                        int short1 = ar_beams[ar_shocks[scount].beamid].shock->trigger_cmdshort; // cmdshort of checked trigger beam
-                        int short2 = ar_beams[i].shock->trigger_cmdshort; // cmdshort of switch beam
-                        int long1 = ar_beams[ar_shocks[scount].beamid].shock->trigger_cmdlong; // cmdlong of checked trigger beam
-                        int long2 = ar_beams[i].shock->trigger_cmdlong; // cmdlong of switch beam
-                        int tmpi = ar_beams[ar_shocks[scount].beamid].shock->beamid; // beamID global of checked trigger beam
-                        if (((short1 == short2 && long1 == long2) || (short1 == long2 && long1 == short2)) && i != tmpi) // found both command triggers then swap if its not the switching trigger
-                        {
-                            int tmpcmdkey = ar_beams[ar_shocks[scount].beamid].shock->trigger_cmdlong;
-                            ar_beams[ar_shocks[scount].beamid].shock->trigger_cmdlong = ar_beams[ar_shocks[scount].beamid].shock->trigger_cmdshort;
-                            ar_beams[ar_shocks[scount].beamid].shock->trigger_cmdshort = tmpcmdkey;
-                            ar_beams[i].shock->trigger_switch_state = ar_beams[i].shock->trigger_boundary_t; //prevent trigger switching again before leaving boundaries or timeout
-                            if (m_trigger_debug_enabled && ar_beams[i].shock->last_debug_state != 3)
-                            {
-                                LOG(" Trigger F-key commands switched. Switch BeamID " + TOSTRING(i)+ " switched commands of Trigger BeamID " + TOSTRING(ar_beams[ar_shocks[scount].beamid].shock->beamid) + " to cmdShort: F" + TOSTRING(ar_beams[ar_shocks[scount].beamid].shock->trigger_cmdshort) + ", cmdlong: F" + TOSTRING(ar_beams[ar_shocks[scount].beamid].shock->trigger_cmdlong));
-                                ar_beams[i].shock->last_debug_state = 3;
-                            }
-                        }
-                    }
-                }
-            }
-            else
-            { // just a trigger, check high/low boundary and set action
-                if (difftoBeamL > ar_beams[i].longbound * ar_beams[i].L) // trigger past longbound
-                {
-                    if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_HOOK_UNLOCK)
-                    {
-                        if (trigger_hooks)
-                        {
-                            //autolock hooktoggle unlock
-                            //hookToggle(ar_beams[i].shock->trigger_cmdlong, HOOK_UNLOCK, NODENUM_INVALID);
-                            ActorLinkingRequest* rq = new ActorLinkingRequest();
-                            rq->alr_type = ActorLinkingRequestType::HOOK_UNLOCK;
-                            rq->alr_actor_instance_id = ar_instance_id;
-                            rq->alr_hook_group = ar_beams[i].shock->trigger_cmdlong;
-                            App::GetGameContext()->PushMessage(Message(MSG_SIM_ACTOR_LINKING_REQUESTED, rq));
-                        }
-                    }
-                    else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_HOOK_LOCK)
-                    {
-                        if (trigger_hooks)
-                        {
-                            //autolock hooktoggle lock
-                            //hookToggle(ar_beams[i].shock->trigger_cmdlong, HOOK_LOCK, NODENUM_INVALID);
-                            ActorLinkingRequest* rq = new ActorLinkingRequest();
-                            rq->alr_type = ActorLinkingRequestType::HOOK_LOCK;
-                            rq->alr_actor_instance_id = ar_instance_id;
-                            rq->alr_hook_group = ar_beams[i].shock->trigger_cmdlong;
-                            App::GetGameContext()->PushMessage(Message(MSG_SIM_ACTOR_LINKING_REQUESTED, rq));
-                        }
-                    }
-                    else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_ENGINE)
-                    {
-                        engineTriggerHelper(ar_beams[i].shock->trigger_cmdshort, EngineTriggerType(ar_beams[i].shock->trigger_cmdlong), 1.0f);
-                    }
-                    else
-                    {
-                        //just a trigger
-                        if (!ar_command_key[ar_beams[i].shock->trigger_cmdlong].trigger_cmdkeyblock_state) // related cmdkey is not blocked
-                        {
-                            if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_CONTINUOUS)
-                                ar_command_key[ar_beams[i].shock->trigger_cmdshort].triggerInputValue = 1; // continuous trigger only operates on trigger_cmdshort
-                            else
-                                ar_command_key[ar_beams[i].shock->trigger_cmdlong].triggerInputValue = 1;
-                            if (m_trigger_debug_enabled && ar_beams[i].shock->last_debug_state != 4)
-                            {
-                                LOG(" Trigger Longbound activated. Trigger BeamID " + TOSTRING(i) + " Triggered F" + TOSTRING(ar_beams[i].shock->trigger_cmdlong));
-                                ar_beams[i].shock->last_debug_state = 4;
-                            }
-                        }
-                    }
-                }
-                else // trigger past short bound
-                {
-                    if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_HOOK_UNLOCK)
-                    {
-                        if (trigger_hooks)
-                        {
-                            //autolock hooktoggle unlock
-                            //hookToggle(ar_beams[i].shock->trigger_cmdshort, HOOK_UNLOCK, NODENUM_INVALID);
-                            ActorLinkingRequest* rq = new ActorLinkingRequest();
-                            rq->alr_type = ActorLinkingRequestType::HOOK_UNLOCK;
-                            rq->alr_actor_instance_id = ar_instance_id;
-                            rq->alr_hook_group = ar_beams[i].shock->trigger_cmdshort;
-                            App::GetGameContext()->PushMessage(Message(MSG_SIM_ACTOR_LINKING_REQUESTED, rq));
-                        }
-                    }
-                    else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_HOOK_LOCK)
-                    {
-                        if (trigger_hooks)
-                        {
-                            //autolock hooktoggle lock
-                            //hookToggle(ar_beams[i].shock->trigger_cmdshort, HOOK_LOCK, NODENUM_INVALID);
-                            ActorLinkingRequest* rq = new ActorLinkingRequest();
-                            rq->alr_type = ActorLinkingRequestType::HOOK_LOCK;
-                            rq->alr_actor_instance_id = ar_instance_id;
-                            rq->alr_hook_group = ar_beams[i].shock->trigger_cmdshort;
-                            App::GetGameContext()->PushMessage(Message(MSG_SIM_ACTOR_LINKING_REQUESTED, rq));
-                        }
-                    }
-                    else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_ENGINE)
-                    {
-                        bool triggerValue = !(ar_beams[i].shock->flags & SHOCK_FLAG_TRG_CONTINUOUS); // 0 if trigger is continuous, 1 otherwise
-
-                        engineTriggerHelper(ar_beams[i].shock->trigger_cmdshort, EngineTriggerType(ar_beams[i].shock->trigger_cmdlong), triggerValue);
-                    }
-                    else
-                    {
-                        //just a trigger
-                        if (!ar_command_key[ar_beams[i].shock->trigger_cmdshort].trigger_cmdkeyblock_state) // related cmdkey is not blocked
-                        {
-                            if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_CONTINUOUS)
-                                ar_command_key[ar_beams[i].shock->trigger_cmdshort].triggerInputValue = 0; // continuous trigger only operates on trigger_cmdshort
-                            else
-                                ar_command_key[ar_beams[i].shock->trigger_cmdshort].triggerInputValue = 1;
-
-                            if (m_trigger_debug_enabled && ar_beams[i].shock->last_debug_state != 5)
-                            {
-                                LOG(" Trigger Shortbound activated. Trigger BeamID " + TOSTRING(i) + " Triggered F" + TOSTRING(ar_beams[i].shock->trigger_cmdshort));
-                                ar_beams[i].shock->last_debug_state = 5;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        else // this is a trigger inside boundaries and its enabled
-        {
-            if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_CONTINUOUS) // this is an enabled continuous trigger
-            {
-                if (ar_beams[i].longbound - ar_beams[i].shortbound > 0.0f)
-                {
-                    float diffPercentage = difftoBeamL / ar_beams[i].L;
-                    float triggerValue = (diffPercentage - ar_beams[i].shortbound) / (ar_beams[i].longbound - ar_beams[i].shortbound);
-
-                    triggerValue = std::max(0.0f, triggerValue);
-                    triggerValue = std::min(triggerValue, 1.0f);
-
-                    if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_ENGINE) // this trigger controls an engine
-                    {
-                        engineTriggerHelper(ar_beams[i].shock->trigger_cmdshort, EngineTriggerType(ar_beams[i].shock->trigger_cmdlong), triggerValue);
-                    }
-                    else
-                    {
-                        // normal trigger
-                        ar_command_key[ar_beams[i].shock->trigger_cmdshort].triggerInputValue = triggerValue;
-                        ar_command_key[ar_beams[i].shock->trigger_cmdlong].triggerInputValue = triggerValue;
-                    }
-                }
-            }
-            else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_BLOCKER) // this is an enabled blocker and inside boundary
-            {
-                for (int scount = i + 1; scount <= i + ar_beams[i].shock->trigger_cmdlong; scount++) // (cycle blockerbeamID + 1) to (blockerbeamID + beams to release)
-                {
-                    if (ar_beams[scount].shock && (ar_beams[scount].shock->flags & SHOCK_FLAG_ISTRIGGER)) // don't mess anything up if the user set the number too big
-                    {
-                        if (m_trigger_debug_enabled && ar_beams[scount].shock->trigger_enabled && ar_beams[i].shock->last_debug_state != 6)
-                        {
-                            LOG(" Trigger enabled. Blocker BeamID " + TOSTRING(i) + " disabled trigger " + TOSTRING(scount));
-                            ar_beams[i].shock->last_debug_state = 6;
-                        }
-                        ar_beams[scount].shock->trigger_enabled = true; // enable the triggers
-                    }
-                }
-            }
-            else if (ar_beams[i].shock->flags & SHOCK_FLAG_TRG_BLOCKER_A) // this is an enabled reverse blocker and past boundary
-            {
-                for (int scount = i + 1; scount <= i + ar_beams[i].shock->trigger_cmdshort; scount++) // (cylce blockerbeamID +1) to (blockerbeamID + beams tob lock)
-                {
-                    if (ar_beams[scount].shock && (ar_beams[scount].shock->flags & SHOCK_FLAG_ISTRIGGER)) // dont mess anything up if the user set the number too big
-                    {
-                        if (m_trigger_debug_enabled && !ar_beams[scount].shock->trigger_enabled && ar_beams[i].shock->last_debug_state != 10)
-                        {
-                            LOG(" Trigger disabled. Inverted Blocker BeamID " + TOSTRING(i) + " enabled trigger " + TOSTRING(scount));
-                            ar_beams[i].shock->last_debug_state = 10;
-                        }
-                        ar_beams[scount].shock->trigger_enabled = false; // disable the trigger
-                    }
-                }
-            }
-            else if ((ar_beams[i].shock->flags & SHOCK_FLAG_TRG_CMD_SWITCH) && ar_beams[i].shock->trigger_switch_state) // this is a switch that was activated and is back inside boundaries again
-            {
-                ar_beams[i].shock->trigger_switch_state = 0.0f; //trigger_switch reset
-                if (m_trigger_debug_enabled && ar_beams[i].shock->last_debug_state != 7)
-                {
-                    LOG(" Trigger switch reset. Switch BeamID " + TOSTRING(i));
-                    ar_beams[i].shock->last_debug_state = 7;
-                }
-            }
-            else if ((ar_beams[i].shock->flags & SHOCK_FLAG_TRG_CMD_BLOCKER) && !ar_command_key[ar_beams[i].shock->trigger_cmdshort].trigger_cmdkeyblock_state) // this cmdkeyblocker is inside boundaries and cmdkeystate is diabled
-            {
-                ar_command_key[ar_beams[i].shock->trigger_cmdshort].trigger_cmdkeyblock_state = true; // activate trigger blocking
-                if (m_trigger_debug_enabled && ar_beams[i].shock->last_debug_state != 8)
-                {
-                    LOG(" F-key trigger blocked. Blocker BeamID " + TOSTRING(i) + " Blocked F" + TOSTRING(ar_beams[i].shock->trigger_cmdshort));
-                    ar_beams[i].shock->last_debug_state = 8;
-                }
-            }
-        }
-    }
-}
+// >> CalcTriggers moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
 void Actor::setAirbrakeIntensity(float intensity)
 {
@@ -3021,7 +2161,7 @@ float Actor::getEventValue(int eventID, bool pure, InputSourceType valueSource)
     if (simulated_value_info != ar_actor_event_simulated_values.end())
         value = simulated_value_info->second;
     else if (ShouldAllowNonSimulatedInputs())
-        value = App::GetInputEngine()->getEventValue(eventID, pure, valueSource);
+        value = GetInputEventValue(eventID, pure, valueSource);
 
     return value;
 }
@@ -3040,7 +2180,7 @@ bool Actor::getEventBoolValueBounce(int eventID, float time)
     if (simulated_value_info != ar_actor_event_simulated_values.end())
         value = simulated_value_info->second > 0.5f;
     else if (ShouldAllowNonSimulatedInputs())
-        value = App::GetInputEngine()->getEventBoolValueBounce(eventID, time);
+        value = GetInputEventBoolValueBounce(eventID, time);
 
     return value;
 }
@@ -3100,10 +2240,9 @@ bool Actor::ShouldAllowNonSimulatedInputs()
     // Inputs from InputEngine are disabled for actors when:
     //  - this actor is not the player actor
     //  - camera behaviour is "Free"
-    ActorPtr player_actor = App::GetGameContext()->GetPlayerActor();
+    ActorPtr player_actor = GetPlayerActorHandle();
     bool is_player_actor = player_actor != nullptr && ar_instance_id == player_actor->getInstanceId();
-    return is_player_actor &&
-        (App::GetCameraManager()->GetCurrentBehavior() != CameraManager::CAMERA_BEHAVIOR_FREE);
+    return is_player_actor && !IsFreeCameraActive();
 }
 
 bool Actor::isEventAnalog(int eventID)
@@ -3111,14 +2250,14 @@ bool Actor::isEventAnalog(int eventID)
     // Simulated values are analog, so we'll return true.
     bool is_analog = true;
     if (!hasEventSimulatedValue(eventID) && ShouldAllowNonSimulatedInputs())
-        is_analog = App::GetInputEngine()->isEventAnalog(eventID);
+        is_analog = IsInputEventAnalog(eventID);
 
     return is_analog;
 }
 
 bool Actor::isEventDefined(int eventID)
 {
-    return hasEventSimulatedValue(eventID) || (ShouldAllowNonSimulatedInputs() && App::GetInputEngine()->isEventDefined(eventID));
+    return hasEventSimulatedValue(eventID) || (ShouldAllowNonSimulatedInputs() && IsInputEventDefined(eventID));
 }
 
 float Actor::getEventBounceTime(int eventID)
@@ -3126,12 +2265,13 @@ float Actor::getEventBounceTime(int eventID)
     // Simulated values don't have bounce times.
     float bounce_time = 0;
     if (!hasEventSimulatedValue(eventID) && ShouldAllowNonSimulatedInputs())
-        bounce_time = App::GetInputEngine()->getEventBounceTime(eventID);
+        bounce_time = GetInputEventBounceTime(eventID);
 
     return bounce_time;
 }
 
 // call this once per frame in order to update the skidmarks
+#ifndef TL_SOLVER_STANDALONE
 void Actor::updateSkidmarks()
 {
     for (int i = 0; i < ar_num_wheels; i++)
@@ -3143,7 +2283,7 @@ void Actor::updateSkidmarks()
         {
             auto n = ar_wheels[i].wh_nodes[j];
             if (!n || !n->nd_has_ground_contact || n->nd_last_collision_gm == nullptr ||
-                    n->nd_last_collision_gm->fx_type != Collisions::FX_HARD)
+                    n->nd_last_collision_gm->fx_type != ACTOR_FX_HARD)
             {
                 continue;
             }
@@ -3161,7 +2301,7 @@ void Actor::prepareInside(bool inside)
     // TODO: this whole function belongs to GfxActor ~ 08/2018
     if (inside)
     {
-        App::GetCameraManager()->GetCamera()->setNearClipDistance(0.1f);
+        SetCameraNearClipDistance(0.1f);
 
         // enable transparent seat
         MaterialPtr seatmat = (MaterialPtr)(MaterialManager::getSingleton().getByName("driversseat"));
@@ -3175,7 +2315,7 @@ void Actor::prepareInside(bool inside)
             ar_dashboard->setVisible(false);
         }
 
-        App::GetCameraManager()->GetCamera()->setNearClipDistance(0.5f);
+        SetCameraNearClipDistance(0.5f);
 
         // disable transparent seat
         MaterialPtr seatmat = (MaterialPtr)(MaterialManager::getSingleton().getByName("driversseat"));
@@ -3189,7 +2329,7 @@ void Actor::prepareInside(bool inside)
   //      m_gfx_actor->GetCabTransMaterial()->setReceiveShadows(!inside);
   //  }
 
-    if (App::gfx_reduce_shadows->getBool())
+    if (IsReduceShadowsEnabled())
     {
         m_gfx_actor->SetCastShadows(!inside);
     }
@@ -3198,10 +2338,10 @@ void Actor::prepareInside(bool inside)
 void Actor::toggleHeadlights()
 {
     // export light command
-    ActorPtr player_actor = App::GetGameContext()->GetPlayerActor();
+    ActorPtr player_actor = GetPlayerActorHandle();
     if (ar_state == ActorState::LOCAL_SIMULATED && this == player_actor.GetRef() && ar_forward_commands)
     {
-        for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
+        for (ActorPtr& actor : m_actor_manager->GetActors())
         {
             if (actor->ar_state == ActorState::LOCAL_SIMULATED && this != actor.GetRef() && actor->ar_import_commands)
                 actor->toggleHeadlights();
@@ -3331,7 +2471,7 @@ void Actor::setBlinkType(BlinkType blink)
 void Actor::autoBlinkReset()
 {
     // TODO: make this set-able per actor
-    const float blink_lock_range = App::io_blink_lock_range->getFloat();
+    const float blink_lock_range = GetBlinkLockRange();
 
     if (this->getBlinkType() == BLINK_LEFT && ar_hydro_dir_state < -blink_lock_range)
     {
@@ -3496,6 +2636,7 @@ void Actor::updateVisual(float dt)
     ar_hydro_rudder_command = autorudder;
     ar_hydro_elevator_command = autoelevator;
 }
+#endif // TL_SOLVER_STANDALONE (renderer, sound, flare and particle updates)
 
 void Actor::AddInterActorBeam(beam_t* beam, ActorPtr other, ActorLinkingRequestType type)
 {
@@ -3509,11 +2650,11 @@ void Actor::AddInterActorBeam(beam_t* beam, ActorPtr other, ActorLinkingRequestT
         ar_inter_beams.push_back(beam);
     }
 
-    const bool linked_before = App::GetGameContext()->GetActorManager()->AreActorsDirectlyLinked(this, other);
-    ROR_ASSERT(App::GetGameContext()->GetActorManager()->inter_actor_links.find(beam) == App::GetGameContext()->GetActorManager()->inter_actor_links.end());
+    const bool linked_before = m_actor_manager->AreActorsDirectlyLinked(this, other);
+    ROR_ASSERT(m_actor_manager->inter_actor_links.find(beam) == m_actor_manager->inter_actor_links.end());
     std::pair<ActorPtr, ActorPtr> actor_pair(this, other);
-    App::GetGameContext()->GetActorManager()->inter_actor_links[beam] = actor_pair;
-    const bool linked_now = App::GetGameContext()->GetActorManager()->AreActorsDirectlyLinked(this, other);
+    m_actor_manager->inter_actor_links[beam] = actor_pair;
+    const bool linked_now = m_actor_manager->AreActorsDirectlyLinked(this, other);
 
     if (linked_before != linked_now)
     {
@@ -3530,11 +2671,13 @@ void Actor::AddInterActorBeam(beam_t* beam, ActorPtr other, ActorLinkingRequestT
         for (ActorPtr& actor : this->ar_linked_actors)
         {
             actor->ar_physics_paused = this->ar_physics_paused;
+#ifndef TL_SOLVER_STANDALONE
             actor->GetGfxActor()->SetDebugView(this->GetGfxActor()->GetDebugView());
+#endif
         }
 
         // Let scripts know.
-        TRIGGER_EVENT_ASYNC(SE_GENERIC_TRUCK_LINKING_CHANGED, 1, (int)type, this->ar_instance_id, other->ar_instance_id);
+        TriggerScriptEventAsync(SE_GENERIC_TRUCK_LINKING_CHANGED, 1, (int)type, this->ar_instance_id, other->ar_instance_id);
     }
 }
 
@@ -3552,14 +2695,14 @@ void Actor::RemoveInterActorBeam(beam_t* beam, ActorLinkingRequestType type)
         ar_inter_beams.erase(pos);
     }
 
-    const bool linked_before = App::GetGameContext()->GetActorManager()->AreActorsDirectlyLinked(this, other);
-    auto it = App::GetGameContext()->GetActorManager()->inter_actor_links.find(beam);
-    ROR_ASSERT(it != App::GetGameContext()->GetActorManager()->inter_actor_links.end());
-    if (it != App::GetGameContext()->GetActorManager()->inter_actor_links.end())
+    const bool linked_before = m_actor_manager->AreActorsDirectlyLinked(this, other);
+    auto it = m_actor_manager->inter_actor_links.find(beam);
+    ROR_ASSERT(it != m_actor_manager->inter_actor_links.end());
+    if (it != m_actor_manager->inter_actor_links.end())
     {
-        App::GetGameContext()->GetActorManager()->inter_actor_links.erase(it);
+        m_actor_manager->inter_actor_links.erase(it);
     }
-    const bool linked_now = App::GetGameContext()->GetActorManager()->AreActorsDirectlyLinked(this, other);
+    const bool linked_now = m_actor_manager->AreActorsDirectlyLinked(this, other);
 
     if (linked_before != linked_now)
     {
@@ -3578,16 +2721,20 @@ void Actor::RemoveInterActorBeam(beam_t* beam, ActorLinkingRequestType type)
 
             // Reset toggled states.
             other->ar_physics_paused = false;
+#ifndef TL_SOLVER_STANDALONE
             other->GetGfxActor()->SetDebugView(DebugViewType::DEBUGVIEW_NONE);
+#endif
             for (ActorPtr& actor : other->ar_linked_actors)
             {
                 actor->ar_physics_paused = false;
+#ifndef TL_SOLVER_STANDALONE
                 actor->GetGfxActor()->SetDebugView(DebugViewType::DEBUGVIEW_NONE);
+#endif
             }
         }
 
         // Let scripts know.
-        TRIGGER_EVENT_ASYNC(SE_GENERIC_TRUCK_LINKING_CHANGED, 0, (int)type, this->ar_instance_id, other->ar_instance_id);
+        TriggerScriptEventAsync(SE_GENERIC_TRUCK_LINKING_CHANGED, 0, (int)type, this->ar_instance_id, other->ar_instance_id);
     }
 }
 
@@ -3604,7 +2751,7 @@ void Actor::DisjoinInterActorBeams()
     this->tieToggle(-1, ActorLinkingRequestType::TIE_RESET); // OK to be invoked here - DisjoinInterActorBeams() - `processing MSG_SIM_MODIFY/DELETE_ACTOR_REQUESTED`
 
     // Remove any possible links from other actors to this actor.
-    for (ActorPtr& other_actor : App::GetGameContext()->GetActorManager()->GetActors())
+    for (ActorPtr& other_actor : m_actor_manager->GetActors())
     {
         if (other_actor->ar_state != ActorState::LOCAL_SIMULATED)
             continue;
@@ -3618,7 +2765,7 @@ void Actor::DisjoinInterActorBeams()
 
 void Actor::tieToggle(int group, ActorLinkingRequestType mode, ActorInstanceID_t forceunlock_filter)
 {
-    ActorPtr player_actor = App::GetGameContext()->GetPlayerActor();
+    ActorPtr player_actor = GetPlayerActorHandle();
 
     // untie all ties if one is tied
     bool istied = false;
@@ -3675,7 +2822,7 @@ void Actor::tieToggle(int group, ActorLinkingRequestType mode, ActorInstanceID_t
                 ActorPtr nearest_actor = 0;
                 ropable_t* locktedto = 0;
                 // iterate over all actors
-                for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
+                for (ActorPtr& actor : m_actor_manager->GetActors())
                 {
                     if (actor->ar_state == ActorState::LOCAL_SLEEPING ||
                         (actor == this && it->ti_no_self_lock))
@@ -3730,12 +2877,12 @@ void Actor::tieToggle(int group, ActorLinkingRequestType mode, ActorInstanceID_t
     }
 
     //ScriptEvent - Tie toggle
-    TRIGGER_EVENT_ASYNC(SE_TRUCK_TIE_TOGGLE, ar_instance_id);
+    TriggerScriptEventAsync(SE_TRUCK_TIE_TOGGLE, ar_instance_id);
 }
 
 void Actor::ropeToggle(int group, ActorLinkingRequestType mode, ActorInstanceID_t forceunlock_filter)
 {
-    ActorPtr player_actor = App::GetGameContext()->GetPlayerActor();
+    ActorPtr player_actor = GetPlayerActorHandle();
 
     // iterate over all ropes
     for (std::vector<rope_t>::iterator it = ar_ropes.begin(); it != ar_ropes.end(); it++)
@@ -3773,7 +2920,7 @@ void Actor::ropeToggle(int group, ActorLinkingRequestType mode, ActorInstanceID_
             ActorPtr nearest_actor = nullptr;
             ropable_t* rop = 0;
             // iterate over all actor_slots
-            for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
+            for (ActorPtr& actor : m_actor_manager->GetActors())
             {
                 if (actor->ar_state == ActorState::LOCAL_SLEEPING)
                     continue;
@@ -3875,7 +3022,7 @@ void Actor::hookToggle(int group, ActorLinkingRequestType mode, NodeNum_t mousen
             float mindist = it->hk_lockrange;
             float distance = 100000000.0f;
             // iterate over all actor_slots
-            for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
+            for (ActorPtr& actor : m_actor_manager->GetActors())
             {
                 if (actor->ar_state == ActorState::LOCAL_SLEEPING)
                     continue;
@@ -3961,7 +3108,7 @@ void Actor::parkingbrakeToggle()
     else
         SOUND_STOP(ar_instance_id, SS_TRIG_PARK);
 
-    TRIGGER_EVENT_ASYNC(SE_TRUCK_PARKINGBRAKE_TOGGLE, ar_instance_id);
+    TriggerScriptEventAsync(SE_TRUCK_PARKINGBRAKE_TOGGLE, ar_instance_id);
 }
 
 void Actor::antilockbrakeToggle()
@@ -3982,6 +3129,7 @@ void Actor::tractioncontrolToggle()
         tc_mode = !tc_mode;
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void Actor::beaconsToggle()
 {
     if (ar_state == ActorState::DISPOSED)
@@ -3995,8 +3143,9 @@ void Actor::beaconsToggle()
     BITMASK_SET(m_lightmask, RoRnet::LIGHTMASK_BEACONS, !this->getBeaconMode());
 
     //ScriptEvent - Beacon toggle
-    TRIGGER_EVENT_ASYNC(SE_TRUCK_BEACONS_TOGGLE, ar_instance_id);
+    TriggerScriptEventAsync(SE_TRUCK_BEACONS_TOGGLE, ar_instance_id);
 }
+#endif
 
 void Actor::muteAllSounds()
 {
@@ -4046,16 +3195,7 @@ void Actor::NotifyActorCameraChanged()
 }
 
 //Returns the number of active (non bounded) beams connected to a node
-int Actor::GetNumActiveConnectedBeams(int nodeid)
-{
-    int totallivebeams = 0;
-    for (unsigned int ni = 0; ni < ar_node_to_beam_connections[nodeid].size(); ++ni)
-    {
-        if (!ar_beams[ar_node_to_beam_connections[nodeid][ni]].bm_disabled && !ar_beams[ar_node_to_beam_connections[nodeid][ni]].bounded)
-            totallivebeams++;
-    }
-    return totallivebeams;
-}
+// >> GetNumActiveConnectedBeams moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
 bool Actor::isTied()
 {
@@ -4073,6 +3213,7 @@ bool Actor::isLocked()
     return false;
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void Actor::updateDashBoards(float dt)
 {
     if (!ar_dashboard)
@@ -4529,7 +3670,7 @@ void Actor::calculateLocalGForces()
     Vector3 cam_roll = this->GetCameraRoll();
     Vector3 cam_up   = cam_dir.crossProduct(cam_roll);
 
-    float gravity = App::GetGameContext()->GetTerrain()->getGravity();
+    float gravity = GetTerrainGravity();
 
     float vertacc = m_camera_gforces.dotProduct(cam_up) + gravity;
     float longacc = m_camera_gforces.dotProduct(cam_dir);
@@ -4544,104 +3685,13 @@ void Actor::calculateLocalGForces()
         m_camera_local_gforces_max.makeCeil(+m_camera_local_gforces_cur);
     }
 }
+#endif // TL_SOLVER_STANDALONE (dashboard/UI projection)
 
-void Actor::engineTriggerHelper(int engineNumber, EngineTriggerType type, float triggerValue)
-{
-    // engineNumber = placeholder: actors do not have multiple engines yet
+// >> engineTriggerHelper moved to ActorForcesEuler.cpp (V-70): solver member, now part of the standalone force-loop TU.
 
-    switch (type)
-    {
-    case TRG_ENGINE_CLUTCH:
-        if (ar_engine)
-            ar_engine->setClutch(triggerValue);
-        break;
-    case TRG_ENGINE_BRAKE:
-        ar_brake = triggerValue;
-        break;
-    case TRG_ENGINE_ACC:
-        if (ar_engine)
-            ar_engine->setAcc(triggerValue);
-        break;
-    case TRG_ENGINE_RPM:
-        // TODO: Implement setTargetRPM in the Engine.cpp
-        break;
-    case TRG_ENGINE_SHIFTUP:
-        if (ar_engine)
-            ar_engine->shift(1);
-        break;
-    case TRG_ENGINE_SHIFTDOWN:
-        if (ar_engine)
-            ar_engine->shift(-1);
-        break;
-    default:
-        break;
-    }
-}
-
-Actor::Actor(
-    ActorInstanceID_t actor_id,
-    unsigned int vector_index,
-    RigDef::DocumentPtr def,
-    RoR::ActorSpawnRequest rq
-) 
-    // Special values
-    : ar_nb_optimum(7, std::numeric_limits<float>::max())
-    , ar_nb_reference(7, std::numeric_limits<float>::max())
-    , m_tyre_pressure(this)
-    , ar_nb_beams_scale(std::make_pair(1.0f, 1.0f))
-    , ar_nb_shocks_scale(std::make_pair(1.0f, 1.0f))
-    , ar_nb_wheels_scale(std::make_pair(1.0f, 1.0f))
-    , ar_nb_beams_k_interval(std::make_pair(0.1f, 2.0f))
-    , ar_nb_beams_d_interval(std::make_pair(0.1f, 2.0f))
-    , ar_nb_shocks_k_interval(std::make_pair(0.1f, 8.0f))
-    , ar_nb_shocks_d_interval(std::make_pair(0.1f, 8.0f))
-    , ar_nb_wheels_k_interval(std::make_pair(1.0f, 1.0f))
-    , ar_nb_wheels_d_interval(std::make_pair(1.0f, 1.0f))
-
-    // Constructor parameters
-    , m_avg_node_position_prev(rq.asr_position)
-    , m_preloaded_with_terrain(rq.asr_origin == RoR::ActorSpawnRequest::Origin::TERRN_DEF)
-    , m_avg_node_position(rq.asr_position)
-    , ar_instance_id(actor_id)
-    , ar_vector_index(vector_index)
-    , m_avg_proped_wheel_radius(0.2f)
-    , ar_filename(rq.asr_cache_entry->fname)
-    , m_section_config(rq.asr_config)
-    , m_used_actor_entry(rq.asr_cache_entry)
-    , m_used_skin_entry(rq.asr_skin_entry)
-    , m_working_tuneup_def(rq.asr_working_tuneup)
-
-    // Public bit flags
-    , ar_update_physics(false)
-    , ar_disable_aerodyn_turbulent_drag(false)
-    , ar_engine_hydraulics_ready(true) // !!
-    , ar_guisettings_use_engine_max_rpm(false)
-    , ar_hydro_speed_coupling_active(false)
-    , ar_hydro_speed_coupling_enabled(false)
-    , ar_arcade_controls(false)
-    , ar_collision_relevant(false)
-    , ar_is_police(false)
-    , ar_rescuer_flag(false)
-    , ar_forward_commands(false)
-    , ar_import_commands(false)
-    , ar_toggle_ropes(false)
-    , ar_toggle_ties(false)
-
-    // Private bit flags
-    , m_hud_features_ok(false)
-    , m_slidenodes_locked(false)
-    , m_net_initialized(false)
-    , m_water_contact(false)
-    , m_water_contact_old(false)
-    , m_has_command_beams(false)
-    , ar_cparticles_active(false)
-    , m_beam_break_debug_enabled(false)
-    , m_beam_deform_debug_enabled(false)
-    , m_trigger_debug_enabled(false)
-    , m_disable_default_sounds(false)
-    , m_disable_smoke(false)
-{
-}
+// >> Actor::Actor moved to ActorForcesEuler.cpp (V-71): pure initializer list
+//    with zero application tokens; relocating it lets the standalone harness
+//    construct real Actors without linking this TU.
 
 float Actor::getSteeringAngle()
 {
@@ -4768,9 +3818,29 @@ bool Actor::getCustomParticleMode()
     return ar_cparticles_active;
 }
 
-Ogre::Real Actor::getMinimalCameraRadius()
+SimReal Actor::getMinimalCameraRadius()
 {
     return m_min_camera_radius;
+}
+
+DashBoardManagerPtr Actor::getDashboardManager()
+{
+    return ar_dashboard;
+}
+
+VehicleAIPtr Actor::getVehicleAI()
+{
+    return ar_vehicle_ai;
+}
+
+AutopilotPtr Actor::getAutopilot()
+{
+    return ar_autopilot;
+}
+
+EnginePtr Actor::getEngine()
+{
+    return ar_engine;
 }
 
 AeroEnginePtr Actor::getAircraftEngine(int index)
@@ -4836,7 +3906,7 @@ std::vector<std::string> Actor::getManagedMaterialNames()
     return names;
 }
 
-Vector3 Actor::getNodePosition(int nodeNumber)
+SimVec3 Actor::getNodePosition(int nodeNumber)
 {
     if (nodeNumber >= 0 && nodeNumber < ar_num_nodes)
     {
@@ -4844,7 +3914,7 @@ Vector3 Actor::getNodePosition(int nodeNumber)
     }
     else
     {
-        return Ogre::Vector3::ZERO;
+        return SimVec3();
     }
 }
 
@@ -4872,7 +3942,7 @@ float Actor::getNodeMass(int nodeNumber)
     }
 }
 
-Vector3 Actor::getNodeVelocity(int nodeNumber)
+SimVec3 Actor::getNodeVelocity(int nodeNumber)
 {
     if (nodeNumber >= 0 && nodeNumber < ar_num_nodes)
     {
@@ -4880,11 +3950,11 @@ Vector3 Actor::getNodeVelocity(int nodeNumber)
     }
     else
     {
-        return Ogre::Vector3::ZERO;
+        return SimVec3();
     }
 }
 
-Vector3 Actor::getNodeForces(int nodeNumber)
+SimVec3 Actor::getNodeForces(int nodeNumber)
 {
     if (nodeNumber >= 0 && nodeNumber < ar_num_nodes)
     {
@@ -4892,7 +3962,7 @@ Vector3 Actor::getNodeForces(int nodeNumber)
     }
     else
     {
-        return Ogre::Vector3::ZERO;
+        return SimVec3();
     }
 }
 
@@ -4934,6 +4004,7 @@ bool Actor::isNodeWheelTire(int nodeNumber)
     }
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void Actor::WriteDiagnosticDump(std::string const& fileName)
 {
     // Purpose: to diff against output from https://github.com/only-a-ptr/rigs-of-rods/tree/retro-0407
@@ -4991,6 +4062,7 @@ void Actor::WriteDiagnosticDump(std::string const& fileName)
     std::string text = buf.str();
     outStream->write(text.c_str(), text.length());
 }
+#endif
 
 void Actor::UpdatePropAnimInputEvents()
 {
@@ -5014,10 +4086,12 @@ void Actor::UpdatePropAnimInputEvents()
     }
 }
 
+#ifndef TL_SOLVER_STANDALONE
 std::string Actor::getTruckFileResourceGroup()
 {
     return m_used_actor_entry->resource_group;
 }
+#endif
 
 CacheEntryPtr& Actor::getUsedActorEntry()
 {
@@ -5044,6 +4118,7 @@ TuneupDefPtr& Actor::getWorkingTuneupDef()
     return m_working_tuneup_def;
 }
 
+#ifndef TL_SOLVER_STANDALONE
 void Actor::ensureWorkingTuneupDef()
 {
     if (!m_working_tuneup_def)
@@ -5052,6 +4127,7 @@ void Actor::ensureWorkingTuneupDef()
         m_working_tuneup_def->name = fmt::format("Tuned {}", ar_filename);
     }
 }
+#endif
 
 void Actor::removeWorkingTuneupDef()
 {
@@ -5103,11 +4179,12 @@ int Actor::getShockNode2(int shock_number)
     return -1.f;
 }
 
+#ifndef TL_SOLVER_STANDALONE
 bool Actor::shouldSetSimAttribute(ActorSimAttr attr, float val, int index)
 {
-    if (App::mp_state->getEnum<MpState>() == MpState::CONNECTED)
+    if (IsMultiplayerConnected())
     {
-        App::GetConsole()->putMessage(Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_WARNING,
+        PutInfoSystemWarning(
             "Cannot change simulation attributes in multiplayer mode.");
         return false;
     }
@@ -5273,6 +4350,7 @@ float Actor::getIndexedSimAttribute(ActorSimAttr attr, int index)
 
     return 0.f;
 }
+#endif // TL_SOLVER_STANDALONE (script-facing tuning surface)
 
 void Actor::setForcedCinecam(CineCameraID_t cinecam_id, BitMask_t flags)
 {

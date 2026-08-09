@@ -21,14 +21,13 @@
 
 #include "DynamicCollisions.h"
 
-#include "Application.h"
 #include "Actor.h"
+#include "ActorManager.h"
 #include "SimData.h"
 #include "CartesianToTriangleTransform.h"
-#include "Collisions.h"
-#include "GameContext.h"
 #include "PointColDetector.h"
 #include "Triangle.h"
+#include "Vec3Ogre.h"
 
 using namespace Ogre;
 using namespace RoR;
@@ -44,10 +43,10 @@ using namespace RoR;
  * @param normal        Surface normal of the triangle.
  * @param surface_point Arbitrary point within the triangle plane.
  * @param neighbour_node_ids Indices of neighbouring nodes connected to the colliding node.
- * @param nodes         
+ * @param nodes
  */
 static bool BackfaceCollisionTest(const float distance,
-        const Vector3 &normal,
+        const Vec3 &normal,
         const node_t &surface_point,
         const std::vector<int> &neighbour_node_ids,
         const node_t nodes[])
@@ -65,7 +64,7 @@ static bool BackfaceCollisionTest(const float distance,
     // calculate the contribution of neighbouring nodes (if it can still change the final outcome)
     if (neighbour_node_ids.size() > weight) {
         for (auto id : neighbour_node_ids) {
-            const auto neighbour_distance = normal.dotProduct(nodes[id].AbsPosition - surface_point.AbsPosition);
+            const auto neighbour_distance = normal.dotProduct(ToVec3(nodes[id].AbsPosition) - ToVec3(surface_point.AbsPosition));
             face_indicator += sign(neighbour_distance);
         }
     }
@@ -97,7 +96,7 @@ static bool InsideTriangleTest(const CartesianToTriangleTransform::TriangleCoord
 void ResolveCollisionForces(const float penetration_depth,
         node_t &hitnode, node_t &na, node_t &nb, node_t &no,
         const float alpha, const float beta, const float gamma,
-        const Vector3 &normal,
+        const Vec3 &normal,
         const float dt,
         const bool remote,
         ground_model_t &submesh_ground_model)
@@ -106,7 +105,7 @@ void ResolveCollisionForces(const float penetration_depth,
     const float tr_mass = na.mass * alpha + nb.mass * beta + no.mass * gamma;
     const float    mass = remote ? hitnode.mass : (hitnode.mass * tr_mass) / (hitnode.mass + tr_mass);
 
-    auto forcevec = primitiveCollision(&hitnode, velocity, mass, normal, dt, &submesh_ground_model, penetration_depth);
+    auto forcevec = primitiveCollision(&hitnode, velocity, mass, ToOgreVector3(normal), dt, &submesh_ground_model, penetration_depth);
 
     hitnode.Forces += forcevec;
     na.Forces      -= forcevec * alpha;
@@ -115,7 +114,7 @@ void ResolveCollisionForces(const float penetration_depth,
 }
 
 
-void RoR::ResolveInterActorCollisions(const float dt, PointColDetector &interPointCD,
+void RoR::ResolveInterActorCollisions(ActorManager& actor_manager, const float dt, PointColDetector &interPointCD,
         const int free_collcab, int collcabs[], int cabs[],
         collcab_rate_t inter_collcabrate[], node_t nodes[],
         const float collrange,
@@ -137,20 +136,20 @@ void RoR::ResolveInterActorCollisions(const float dt, PointColDetector &interPoi
         const auto na = &nodes[cabs[tmpv+1]];
         const auto nb = &nodes[cabs[tmpv+2]];
 
-        interPointCD.query(no->AbsPosition
-                , na->AbsPosition
-                , nb->AbsPosition, collrange);
+        interPointCD.query(ToVec3(no->AbsPosition)
+                , ToVec3(na->AbsPosition)
+                , ToVec3(nb->AbsPosition), collrange);
 
         if (!interPointCD.hit_list.empty())
         {
             // setup transformation of points to triangle local coordinates
-            const Triangle triangle(na->AbsPosition, nb->AbsPosition, no->AbsPosition);
+            const Triangle triangle(ToVec3(na->AbsPosition), ToVec3(nb->AbsPosition), ToVec3(no->AbsPosition));
             const CartesianToTriangleTransform transform(triangle);
 
             // To avoid repeated lookups in ActorManager, we loop actors first and skip non-matching hits.
             for (ActorInstanceID_t actorid: interPointCD.hit_list_actorset)
             {
-                const ActorPtr& hit_actor = App::GetGameContext()->GetActorManager()->GetActorById(actorid);
+                const ActorPtr& hit_actor = actor_manager.GetActorById(actorid);
                 for (PointidID_t h : interPointCD.hit_list)
                 {
                     // skip hits from other actors
@@ -161,7 +160,7 @@ void RoR::ResolveInterActorCollisions(const float dt, PointColDetector &interPoi
                     node_t& hitnode = hit_actor->ar_nodes[hitnode_num];
 
                     // transform point to triangle local coordinates
-                    const auto local_point = transform(hitnode.AbsPosition);
+                    const auto local_point = transform(ToVec3(hitnode.AbsPosition));
 
                     // collision test
                     const bool is_colliding = InsideTriangleTest(local_point, collrange);
@@ -232,16 +231,16 @@ void RoR::ResolveIntraActorCollisions(const float dt, PointColDetector &intraPoi
         const auto na = &nodes[cabs[tmpv+1]];
         const auto nb = &nodes[cabs[tmpv+2]];
 
-        intraPointCD.query(no->AbsPosition
-                , na->AbsPosition
-                , nb->AbsPosition, collrange);
+        intraPointCD.query(ToVec3(no->AbsPosition)
+                , ToVec3(na->AbsPosition)
+                , ToVec3(nb->AbsPosition), collrange);
 
         bool collision = false;
 
         if (!intraPointCD.hit_list.empty())
         {
             // setup transformation of points to triangle local coordinates
-            const Triangle triangle(na->AbsPosition, nb->AbsPosition, no->AbsPosition);
+            const Triangle triangle(ToVec3(na->AbsPosition), ToVec3(nb->AbsPosition), ToVec3(no->AbsPosition));
             const CartesianToTriangleTransform transform(triangle);
 
             for (PointidID_t h : intraPointCD.hit_list)
@@ -254,7 +253,7 @@ void RoR::ResolveIntraActorCollisions(const float dt, PointColDetector &intraPoi
                 if (no == &hitnode || na == &hitnode || nb == &hitnode) continue;
 
                 // transform point to triangle local coordinates
-                const auto local_point = transform(hitnode.AbsPosition);
+                const auto local_point = transform(ToVec3(hitnode.AbsPosition));
 
                 // collision test
                 const bool is_colliding = InsideTriangleTest(local_point, collrange);
@@ -267,7 +266,7 @@ void RoR::ResolveIntraActorCollisions(const float dt, PointColDetector &intraPoi
                     auto normal   = triangle.normal();
 
                     // adapt in case the collision is occuring on the backface of the triangle
-                    if (distance < 0) 
+                    if (distance < 0)
                     {
                         // flip surface normal and distance to triangle plane
                         normal   = -normal;

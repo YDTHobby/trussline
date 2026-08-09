@@ -19,7 +19,7 @@
 
 #pragma once
 
-#include <OgreVector3.h>
+#include "Vec3.h"
 
 /// @addtogroup Physics
 /// @{
@@ -36,7 +36,7 @@ class Triangle
 {
 public:
     /// Construct triangle from three given vertices.
-    explicit Triangle(const Ogre::Vector3& a, const Ogre::Vector3& b, const Ogre::Vector3& c)
+    explicit Triangle(const RoR::Vec3& a, const RoR::Vec3& b, const RoR::Vec3& c)
         : a{a}, b{b}, c{c}, u{a - c}, v{b - c}, m_initialized{false}
     {
     }
@@ -45,7 +45,7 @@ public:
     ///
     /// The normal vector has unit length.
     /// @warning Not thread-safe due to caching implementation!
-    Ogre::Vector3 normal() const
+    RoR::Vec3 normal() const
     {
         if (!m_initialized)
         {
@@ -56,16 +56,16 @@ public:
         return m_normal;
     }
 
-    const Ogre::Vector3 a, //!< Vertex a
-                        b, //!< Vertex b
-                        c; //!< Vertex c
+    const RoR::Vec3 a, //!< Vertex a
+                    b, //!< Vertex b
+                    c; //!< Vertex c
 
-    const Ogre::Vector3 u, //!< Span vector u
-                        v; //!< Span vector v
+    const RoR::Vec3 u, //!< Span vector u
+                    v; //!< Span vector v
 
 private:
     mutable bool m_initialized;
-    mutable Ogre::Vector3 m_normal; //!< Cached normal vector
+    mutable RoR::Vec3 m_normal; //!< Cached normal vector
 };
 
 /// @} // addtogroup Collisions

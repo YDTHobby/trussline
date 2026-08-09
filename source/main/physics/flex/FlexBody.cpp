@@ -25,7 +25,7 @@
 #include <OgreVertexIndexData.h>
 
 #include "Application.h"
-#include "ApproxMath.h"
+#include "ApproxMathOgre.h"
 #include "Console.h"
 #include "SimData.h"
 #include "FlexFactory.h"

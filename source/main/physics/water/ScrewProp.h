@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
 #include "RefCountingObject.h"
 #include "RefCountingObjectPtr.h"
 #include "SimData.h"

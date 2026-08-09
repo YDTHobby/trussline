@@ -6,16 +6,17 @@
 
 #pragma once
 
-#include <angelscript.h>
-
 #include <mutex> // Against accidental threaded access
-#include "Application.h" // Provides access to AppContext
-#include "AppContext.h" // Stores main thread ID for debug checking
+#include <thread>
 
 
 #if !defined(RefCoutingObject_DEBUGTRACE)
 #   define RefCoutingObject_DEBUGTRACE()
 #endif
+
+namespace RoR {
+bool RefCountingObjectIsMainThread();
+}
 
 #if !defined(RefCountingObject_ASSERT)
 #   include <cassert>
@@ -39,7 +40,7 @@ public:
     void AddRef()
     {
         // Detect and prevent accidental threaded access.
-        RefCountingObject_ASSERT(RoR::App::GetAppContext()->GetMainThreadID() == std::this_thread::get_id());
+        RefCountingObject_ASSERT(RoR::RefCountingObjectIsMainThread());
         std::unique_lock<std::mutex> lock(m_refcount_mtx);
         m_refcount++;
         RefCoutingObject_DEBUGTRACE();
@@ -48,7 +49,7 @@ public:
     void Release()
     {
         // Detect and prevent accidental threaded access.
-        RefCountingObject_ASSERT(RoR::App::GetAppContext()->GetMainThreadID() == std::this_thread::get_id());
+        RefCountingObject_ASSERT(RoR::RefCountingObjectIsMainThread());
         int nw_refcount = -1;
         {
             std::unique_lock<std::mutex> lock(m_refcount_mtx);
@@ -62,22 +63,6 @@ public:
             // to correctly invoke destructor, we must cast to wrapped type!
             delete static_cast<T*>(this);
         }
-    }
-
-    static void  RegisterRefCountingObject(AS_NAMESPACE_QUALIFIER asIScriptEngine* engine, const char* name)
-    {
-        int r;
-
-#if defined(AS_USE_NAMESPACE)
-        using namespace AngelScript;
-#endif
-
-        // Registering the reference type
-        r = engine->RegisterObjectType(name, 0, asOBJ_REF); RefCountingObject_ASSERT( r >= 0 );
-
-        // Registering the addref/release behaviours
-        r = engine->RegisterObjectBehaviour(name, asBEHAVE_ADDREF, "void f()", asMETHOD(T,AddRef), asCALL_THISCALL); RefCountingObject_ASSERT( r >= 0 );
-        r = engine->RegisterObjectBehaviour(name, asBEHAVE_RELEASE, "void f()", asMETHOD(T,Release), asCALL_THISCALL); RefCountingObject_ASSERT( r >= 0 );
     }
 
     int m_refcount = 0;

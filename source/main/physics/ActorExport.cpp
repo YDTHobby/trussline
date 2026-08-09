@@ -324,7 +324,7 @@ void Actor::propagateNodeBeamChangesToDef()
         UpdateSetBeamDefaults(beam_defaults, this, ar_wheels[i].wh_beam_start);
         switch (ar_wheels[i].wh_arg_keyword)
         {
-        case Keyword::WHEELS:
+        case WheelDefinitionSource::WHEELS:
         {
             RigDef::Wheel wheel;
             wheel.beam_defaults = beam_defaults;
@@ -354,7 +354,7 @@ void Actor::propagateNodeBeamChangesToDef()
             m_used_actor_entry->actor_def->root_module->wheels.push_back(wheel);
             break;
         }
-        case Keyword::WHEELS2:
+        case WheelDefinitionSource::WHEELS2:
         {
             RigDef::Wheel2 wheel;
             wheel.beam_defaults = beam_defaults;
@@ -387,7 +387,7 @@ void Actor::propagateNodeBeamChangesToDef()
             m_used_actor_entry->actor_def->root_module->wheels2.push_back(wheel);
             break;
         }
-        case Keyword::MESHWHEELS:
+        case WheelDefinitionSource::MESHWHEELS:
         {
             RigDef::MeshWheel wheel;
             wheel.beam_defaults = beam_defaults;
@@ -419,7 +419,7 @@ void Actor::propagateNodeBeamChangesToDef()
             m_used_actor_entry->actor_def->root_module->meshwheels.push_back(wheel);
             break;
         }
-        case Keyword::MESHWHEELS2:
+        case WheelDefinitionSource::MESHWHEELS2:
         {
             RigDef::MeshWheel2 wheel;
             wheel.beam_defaults = beam_defaults;
@@ -455,7 +455,7 @@ void Actor::propagateNodeBeamChangesToDef()
             m_used_actor_entry->actor_def->root_module->meshwheels2.push_back(wheel);
             break;
         }
-        case Keyword::FLEXBODYWHEELS:
+        case WheelDefinitionSource::FLEXBODYWHEELS:
         {
             RigDef::FlexBodyWheel wheel;
             wheel.beam_defaults = beam_defaults;

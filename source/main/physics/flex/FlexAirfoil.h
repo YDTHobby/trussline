@@ -20,9 +20,13 @@
 
 #pragma once
 
-#include <Ogre.h>
+#ifdef TL_SOLVER_STANDALONE
+#   include "OgreFwd.h" // remaining OGRE names are pointers, smart pointers or declaration-only signature types
+#else
+#   include <Ogre.h>
+#endif
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
 #include "SimData.h" // For MAX_AEROENGINES
 
 namespace RoR {
@@ -73,6 +77,7 @@ private:
 
     float airfoilpos[90];
 
+#ifndef TL_SOLVER_STANDALONE
     typedef struct
     {
         Ogre::Vector3 vertex;
@@ -80,6 +85,9 @@ private:
         //	Ogre::Vector3 color;
         Ogre::Vector2 texcoord;
     } CoVertice_t;
+#else
+    struct CoVertice_t; // mesh layout internal; held by pointer below
+#endif
 
     Ogre::MeshPtr msh;
     Ogre::SubMesh* subface;

@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
 #include "Vec3.h"
 
 namespace RoR {
@@ -70,7 +70,7 @@ public:
 
     std::vector<BuoyCachedNode> buoy_cached_nodes;
     std::vector<BuoyCachedNode> buoy_projected_nodes;
-    
+
     bool buoy_debug_view = false;
     std::vector<BuoyDebugSubCab> buoy_debug_subcabs;
     long long buoy_total_steps = 0;
@@ -83,10 +83,10 @@ private:
 
     //compute pressure and drag force on a submerged triangle
     Vec3 computePressureForceSub(Vec3 a, Vec3 b, Vec3 c, Vec3 vel, int type);
-    
+
     //compute pressure and drag forces on a random triangle
     Vec3 computePressureForce(Vec3 a, Vec3 b, Vec3 c, Vec3 vel, int type);
-    
+
     DustPool *splashp, *ripplep;
 };
 

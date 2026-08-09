@@ -24,6 +24,8 @@
 #include "AeroEngine.h"
 #include "Application.h"
 #include "Actor.h"
+#include "ActorAmbient.h"
+#include "ActorNotify.h"
 #include "Buoyance.h"
 #include "CacheSystem.h"
 #include "ContentManager.h"
@@ -67,9 +69,9 @@ void GameContext::LoadScene(std::string const& filename)
     m_actor_manager.LoadScene(filename);
 }
 
-void GameContext::SaveScene(std::string const& filename)
+bool GameContext::SaveScene(std::string const& filename)
 {
-    m_actor_manager.SaveScene(filename);
+    return m_actor_manager.SaveScene(filename);
 }
 
 std::string GameContext::ExtractSceneName(std::string const& filename)
@@ -244,14 +246,12 @@ bool ActorManager::LoadScene(Ogre::String save_filename)
     if (!App::GetContentManager()->LoadAndParseJson(save_filename, RGN_SAVEGAMES, j_doc) ||
         !j_doc.IsObject() || !j_doc.HasMember("format_version") || !j_doc["format_version"].IsNumber())
     {
-        App::GetConsole()->putMessage(
-            Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, _L("Error while loading scene: File invalid or missing"));
+        PutInfoSystemError(_L("Error while loading scene: File invalid or missing"));
         return false;
     }
     if (j_doc["format_version"].GetInt() != SAVEGAME_FILE_FORMAT)
     {
-        App::GetConsole()->putMessage(
-            Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, _L("Error while loading scene: File format mismatch"));
+        PutInfoSystemError(_L("Error while loading scene: File format mismatch"));
         return false;
     }
 
@@ -264,14 +264,12 @@ bool ActorManager::LoadScene(Ogre::String save_filename)
             return false;
         if (terrain_name != App::sim_terrain_name->getStr())
         {
-            App::GetConsole()->putMessage(
-                Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, _L("Error while loading scene: Terrain mismatch"));
+            PutInfoSystemError(_L("Error while loading scene: Terrain mismatch"));
             return false;
         }
         if (j_doc["actors"].GetArray().Size() > 3)
         {
-            App::GetConsole()->putMessage(
-                Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, _L("Error while loading scene: Too many vehicles"));
+            PutInfoSystemError(_L("Error while loading scene: Too many vehicles"));
             return false;
         }
     }
@@ -280,15 +278,13 @@ bool ActorManager::LoadScene(Ogre::String save_filename)
 
     App::GetGameContext()->GetActorManager()->SetSimulationPaused(j_doc["physics_paused"].GetBool());
 
-#ifdef USE_CAELUM
-    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::CAELUM)
+    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::TRUSSLINE)
     {
         if (j_doc.HasMember("daytime"))
         {
             App::GetGameContext()->GetTerrain()->getSkyManager()->SetTime(j_doc["daytime"].GetDouble());
         }
     }
-#endif // USE_CAELUM
 
     // Character
     auto data = j_doc["player_position"].GetArray();
@@ -298,7 +294,7 @@ bool ActorManager::LoadScene(Ogre::String save_filename)
 
     // Actors
     auto actors_changed = false;
-    auto player_actor = App::GetGameContext()->GetPlayerActor();
+    auto player_actor = GetPlayerActorHandle();
     auto prev_player_actor = App::GetGameContext()->GetPrevPlayerActor();
     std::vector<ActorPtr> actors;
     std::vector<ActorPtr> x_actors = GetLocalActors();
@@ -346,7 +342,7 @@ bool ActorManager::LoadScene(Ogre::String save_filename)
                 {
                     App::GetGameContext()->SetPrevPlayerActor(nullptr);
                 }
-                App::GetGameContext()->PushMessage(Message(MSG_SIM_DELETE_ACTOR_REQUESTED, static_cast<void*>(new ActorPtr(x_actors[index]))));
+                RequestActorDelete(new ActorPtr(x_actors[index]));
                 actors_changed = true;
             }
             else
@@ -373,7 +369,7 @@ bool ActorManager::LoadScene(Ogre::String save_filename)
             rq->asr_saved_state = std::shared_ptr<rapidjson::Document>(new rapidjson::Document());
             rq->asr_saved_state->CopyFrom(j_entry, rq->asr_saved_state->GetAllocator());
 
-            App::GetGameContext()->PushMessage(Message(MSG_SIM_SPAWN_ACTOR_REQUESTED, (void*)rq));
+            RequestActorSpawn(rq);
             actors_changed = true;
             // CAUTION: `actor` remains nullptr!
         }
@@ -390,7 +386,7 @@ bool ActorManager::LoadScene(Ogre::String save_filename)
         {
             App::GetGameContext()->SetPrevPlayerActor(nullptr);
         }
-        App::GetGameContext()->PushMessage(Message(MSG_SIM_DELETE_ACTOR_REQUESTED, static_cast<void*>(new ActorPtr(x_actors[index]))));
+        RequestActorDelete(new ActorPtr(x_actors[index]));
         actors_changed = true;
     }
 
@@ -408,8 +404,7 @@ bool ActorManager::LoadScene(Ogre::String save_filename)
 
     if (save_filename != "autosave.sav")
     {
-        App::GetConsole()->putMessage(
-            Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE, _L("Scene loaded"));
+        PutInfoSystemNotice(_L("Scene loaded"));
     }
 
     return true;
@@ -425,8 +420,7 @@ bool ActorManager::SaveScene(Ogre::String filename)
             return false;
         if (x_actors.size() > 3)
         {
-            App::GetConsole()->putMessage(
-                Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, _L("Error while saving scene: Too many vehicles"));
+            PutInfoSystemError(_L("Error while saving scene: Too many vehicles"));
             return false;
         }
     }
@@ -443,12 +437,10 @@ bool ActorManager::SaveScene(Ogre::String filename)
     // Terrain
     j_doc.AddMember("terrain_name", rapidjson::StringRef(App::sim_terrain_name->getStr().c_str()), j_doc.GetAllocator());
 
-#ifdef USE_CAELUM
-    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::CAELUM)
+    if (App::gfx_sky_mode->getEnum<GfxSkyMode>() == GfxSkyMode::TRUSSLINE)
     {
         j_doc.AddMember("daytime", App::GetGameContext()->GetTerrain()->getSkyManager()->GetTime(), j_doc.GetAllocator());
     }
-#endif // USE_CAELUM
 
     j_doc.AddMember("forced_awake", m_forced_awake, j_doc.GetAllocator());
 
@@ -499,7 +491,7 @@ bool ActorManager::SaveScene(Ogre::String filename)
         j_entry.AddMember("preloaded_with_terrain", actor->isPreloadedWithTerrain(), j_doc.GetAllocator());
         j_entry.AddMember("sim_state", static_cast<int>(actor->ar_state), j_doc.GetAllocator());
         j_entry.AddMember("physics_paused", actor->ar_physics_paused, j_doc.GetAllocator());
-        j_entry.AddMember("player_actor", actor==App::GetGameContext()->GetPlayerActor(), j_doc.GetAllocator());
+        j_entry.AddMember("player_actor", actor==GetPlayerActorHandle(), j_doc.GetAllocator());
         j_entry.AddMember("prev_player_actor", actor==App::GetGameContext()->GetPrevPlayerActor(), j_doc.GetAllocator());
 
         if (actor->m_used_skin_entry)
@@ -770,15 +762,13 @@ bool ActorManager::SaveScene(Ogre::String filename)
     if (!App::GetContentManager()->SerializeAndWriteJson(filename, RGN_SAVEGAMES, j_doc))
     {
         // Error already logged
-        App::GetConsole()->putMessage(
-            Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_ERROR, _L("Error while saving scene"));
+        PutInfoSystemError(_L("Error while saving scene"));
         return false;
     }
 
     if (filename != "autosave.sav")
     {
-        App::GetConsole()->putMessage(
-            Console::CONSOLE_MSGTYPE_INFO, Console::CONSOLE_SYSTEM_NOTICE, _L("Scene saved"));
+        PutInfoSystemNotice(_L("Scene saved"));
     }
 
     return true;

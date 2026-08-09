@@ -23,7 +23,7 @@
 
 #include <Ogre.h>
 
-#include "ApproxMath.h"
+#include "ApproxMathOgre.h"
 #include "SimData.h"
 #include "GfxActor.h"
 

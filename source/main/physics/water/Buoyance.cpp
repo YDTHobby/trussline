@@ -19,6 +19,7 @@
 */
 
 #include "Buoyance.h"
+#include "Vec3Ogre.h"
 
 #include "Application.h"
 #include "SimData.h"
@@ -121,13 +122,13 @@ Vec3 Buoyance::computePressureForceSub(Vec3 a, Vec3 b, Vec3 c, Vec3 vel, int typ
                         fxdir.y = -fxdir.y;
 
                     if (App::GetGameContext()->GetTerrain()->getWater()->CalcWavesHeight(a) - a.y < 0.1)
-                        splashp->malloc(a, fxdir);
+                        splashp->malloc(ToOgreVector3(a), ToOgreVector3(fxdir));
 
                     else if (App::GetGameContext()->GetTerrain()->getWater()->CalcWavesHeight(b) - b.y < 0.1)
-                        splashp->malloc(b, fxdir);
+                        splashp->malloc(ToOgreVector3(b), ToOgreVector3(fxdir));
 
                     else if (App::GetGameContext()->GetTerrain()->getWater()->CalcWavesHeight(c) - c.y < 0.1)
-                        splashp->malloc(c, fxdir);
+                        splashp->malloc(ToOgreVector3(c), ToOgreVector3(fxdir));
                 }
             }
         }

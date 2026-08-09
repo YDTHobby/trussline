@@ -27,6 +27,7 @@
 */
 
 #include "ActorSpawner.h"
+#include "GfxActor.h"
 
 #include "Actor.h"
 #include "CacheSystem.h"

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#define PHYSICS_DT 0.0005f // fixed dt of 0.5 ms
+static constexpr float PHYSICS_DT = 0.0005f; // fixed dt of 0.5 ms; simulation semantics, not a tuning knob
 
 /* maximum limits */
 static const int   MAX_ACTORS                 = 5000;            //!< maximum number of actors per game session

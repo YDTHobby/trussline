@@ -27,8 +27,10 @@
 #pragma once
 
 #include "ForwardDeclarations.h"
+#include "SimReal.h"
+#include "Vec3.h"
 
-#include <OgreVector3.h>
+#include <cmath>
 #include <vector>
 
 namespace RoR {
@@ -42,7 +44,7 @@ struct RailSegment
     RailSegment(beam_t* beam): rs_prev(nullptr), rs_next(nullptr), rs_beam(beam) {}
 
     /// Check if the slidenode should skip to a neighbour rail segment
-    RailSegment* CheckCurSlideSegment(Ogre::Vector3 const& point );
+    RailSegment* CheckCurSlideSegment(Vec3 const& point );
 
     RailSegment*   rs_prev;
     RailSegment*   rs_next;
@@ -55,7 +57,7 @@ struct RailGroup
     RailGroup(): rg_id(-1) {}
 
     /// Search for closest rail segment (the one with closest node in it) in the entire RailGroup
-    RailSegment* FindClosestSegment(Ogre::Vector3 const& point );
+    RailSegment* FindClosestSegment(Vec3 const& point );
 
     std::vector<RailSegment> rg_segments;
     int                      rg_id; //!< Spawn context - matching separately defined rails with slidenodes.
@@ -96,11 +98,11 @@ public:
         this->ResetPositions();
     }
 
-    void           SetCorThreshold(float threshold )   { m_initial_threshold = m_cur_threshold = fabs( threshold ); } //!< Distance from a beam before corrective forces take effect
-    void           SetSpringRate(float rate )          { m_spring_rate = fabs( rate); }      //!< Spring force used to calculate corrective forces
-    void           SetBreakForce(float breakRate )     { m_break_force = fabs( breakRate); } //!< Force required to break the Node from the Rail
-    void           SetAttachmentRate(float rate )      { m_attach_rate = fabs( rate); }      //!< How long it will take for springs to fully attach to the Rail
-    void           SetAttachmentDistance(float dist )  { m_attach_distance = fabs( dist); }  //!< Maximum distance this spring node is allowed to reach out for a Rail
+    void           SetCorThreshold(float threshold )   { m_initial_threshold = m_cur_threshold = std::fabs( threshold ); } //!< Distance from a beam before corrective forces take effect
+    void           SetSpringRate(float rate )          { m_spring_rate = std::fabs( rate); }      //!< Spring force used to calculate corrective forces
+    void           SetBreakForce(float breakRate )     { m_break_force = std::fabs( breakRate); } //!< Force required to break the Node from the Rail
+    void           SetAttachmentRate(float rate )      { m_attach_rate = std::fabs( rate); }      //!< How long it will take for springs to fully attach to the Rail
+    void           SetAttachmentDistance(float dist )  { m_attach_distance = std::fabs( dist); }  //!< Maximum distance this spring node is allowed to reach out for a Rail
     float          GetAttachmentDistance() const       { return m_attach_distance; }         //!< Maximum distance this spring node is allowed to reach out for a Rail
 
     bool sn_attach_self:1;      //!< Attach/detach to rails on the current vehicle only
@@ -109,7 +111,7 @@ public:
 
 private:
     /// Calculate forces between the ideal and actual position of the sliding node.
-    Ogre::Vector3 CalcCorrectiveForces();
+    Vec3 CalcCorrectiveForces();
 
     node_t*        m_sliding_node;        //!< Pointer to node that is sliding
     beam_t*        m_sliding_beam;        //!< Pointer to current beam sliding on
@@ -117,7 +119,7 @@ private:
     RailGroup*     m_cur_railgroup;       //!< Current Rail group, used for attachments
     RailSegment*   m_cur_rail_seg;        //!< Current rail segment we are sliding on
     float          m_node_forces_ratio;   //!< Ratio of length along the slide beam where the virtual node is "0.0f = p1, 1.0f = p2"
-    Ogre::Vector3  m_ideal_position;      //!< Where the node SHOULD be. (World, m)
+    Vec3           m_ideal_position;      //!< Where the node SHOULD be. (World, m)
     float          m_initial_threshold;   //!< Distance from beam calculating corrective forces (m)
     float          m_cur_threshold;       //!< Distance away from beam before corrective forces begin to act on the node (m)
     float          m_spring_rate;         //!< Spring rate holding node to rail (N/m)
@@ -131,7 +133,7 @@ public:
     /**
      * @return The current position of the SlideNode
      */
-    const Ogre::Vector3& GetSlideNodePosition() const;
+    Vec3 GetSlideNodePosition() const;
 
     /**
      * @param toAttach Which rail to attach to, Pass NULL to detach this
@@ -149,41 +151,41 @@ public:
      * @param point
      * @return value is always positive, if group is null return infinity.
      */
-    static Ogre::Real getLenTo( const RailGroup* group, const Ogre::Vector3& point );
+    static SimReal getLenTo( const RailGroup* group, const Vec3& point );
 
     /**
      * @param rail
      * @param point
      * @return value is always positive, if rail is null return infinity.
      */
-    static Ogre::Real getLenTo( const RailSegment* rail, const Ogre::Vector3& point );
+    static SimReal getLenTo( const RailSegment* rail, const Vec3& point );
 
     /**
      * @param beam
      * @param point
      * @return value is always positive, if beam is null return infinity
      */
-    static Ogre::Real getLenTo( const beam_t* beam, const Ogre::Vector3& point );
+    static SimReal getLenTo( const beam_t* beam, const Vec3& point );
 
 
     /**
      * @param group
      * @return value is always positive, if group is null return infinity.
      */
-    Ogre::Real getLenTo( const RailGroup* group ) const;
+    SimReal getLenTo( const RailGroup* group ) const;
 
     /**
      * @param rail
      * @return value is always positive, if rail is null return infinity.
      */
-    Ogre::Real getLenTo( const RailSegment* rail ) const;
+    SimReal getLenTo( const RailSegment* rail ) const;
 
     /**
      *
      * @param beam
      * @return value is always positive, if beam is null return infinity
      */
-    Ogre::Real getLenTo( const beam_t* beam) const;
+    SimReal getLenTo( const beam_t* beam) const;
 };
 
 /// @} // addtogroup Physics

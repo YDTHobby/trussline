@@ -25,6 +25,13 @@
 #include "SimData.h"
 
 namespace RoR {
+/// Declared here as well as in Collisions.h (identically) so the dynamic
+/// collision source needs no collision-world header; the shared production
+/// implementation lives in PrimitiveCollision.cpp.
+SimVec3 primitiveCollision(node_t* node, SimVec3 velocity, float mass, SimVec3 normal, float dt, ground_model_t* gm, float penetration = 0);
+}
+
+namespace RoR {
 
 /// @addtogroup Physics
 /// @{
@@ -32,7 +39,7 @@ namespace RoR {
 /// @addtogroup Collisions
 /// @{
 
-void ResolveInterActorCollisions(const float dt, PointColDetector &interPointCD,
+void ResolveInterActorCollisions(ActorManager& actor_manager, const float dt, PointColDetector &interPointCD,
         const int free_collcab, int collcabs[], int cabs[],
         collcab_rate_t inter_collcabrate[], node_t nodes[],
         const float collrange,

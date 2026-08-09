@@ -168,9 +168,11 @@ Turboprop::~Turboprop()
     }
 }
 
-void Turboprop::updateVisuals(RoR::GfxActor* gfx_m_actor)
+void Turboprop::updateVisuals(RoR::GfxActor* gfx_m_actor, int aeroengine_index)
 {
     RoR::NodeSB* node_buf = gfx_m_actor->GetSimNodeBuffer();
+    const RoR::AeroEngineSB& ae_buf =
+        gfx_m_actor->GetSimDataBuffer().simbuf_aeroengines.at(aeroengine_index);
 
     //smoke
     if (smokeNode)
@@ -180,14 +182,16 @@ void Turboprop::updateVisuals(RoR::GfxActor* gfx_m_actor)
         ParticleEmitter* emit = smokePS->getEmitter(0);
         Vector3 dir = node_buf[nodeback].AbsPosition - node_buf[noderef].AbsPosition;
         emit->setDirection(dir);
-        emit->setParticleVelocity(propwash - propwash / 10, propwash + propwash / 10);
-        if (!failed)
+        emit->setParticleVelocity(
+            ae_buf.simbuf_tp_propwash - ae_buf.simbuf_tp_propwash / 10,
+            ae_buf.simbuf_tp_propwash + ae_buf.simbuf_tp_propwash / 10);
+        if (!ae_buf.simbuf_ae_failed)
         {
-            if (ignition)
+            if (ae_buf.simbuf_ae_ignition)
             {
                 emit->setEnabled(true);
-                emit->setColour(ColourValue(0.0, 0.0, 0.0, 0.03 + throtle * 0.05));
-                emit->setTimeToLive((0.03 + throtle * 0.05) / 0.1);
+                emit->setColour(ColourValue(0.0, 0.0, 0.0, 0.03 + ae_buf.simbuf_ae_throttle * 0.05));
+                emit->setTimeToLive((0.03 + ae_buf.simbuf_ae_throttle * 0.05) / 0.1);
             }
             else
             {
@@ -205,10 +209,10 @@ void Turboprop::updateVisuals(RoR::GfxActor* gfx_m_actor)
     }
 
 #ifdef USE_ANGELSCRIPT
-    if (failed != failedold)
+    if (ae_buf.simbuf_ae_failed != failedold)
     {
         TRIGGER_EVENT_ASYNC(SE_TRUCK_ENGINE_FIRE, m_actor->ar_instance_id);
-        failedold = failed;
+        failedold = ae_buf.simbuf_ae_failed;
     }
 #endif
 }

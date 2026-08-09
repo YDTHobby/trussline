@@ -1075,7 +1075,7 @@ void ActorSpawner::ProcessWing(RigDef::Wing & def)
                 left_flash_prop.pp_beacon_rot_rate[0]=1.0;
                 left_flash_prop.pp_beacon_type='w';
                 //light
-                left_flash_prop.pp_beacon_light[0]=App::GetGfxScene()->GetSceneManager()->createLight(this->ComposeName("left flash light @ wing", m_actor->ar_num_wings));
+                left_flash_prop.pp_beacon_light[0]=App::GetGfxScene()->CreateSceneLight(this->ComposeName("left flash light @ wing", m_actor->ar_num_wings));
                 left_flash_prop.pp_beacon_light[0]->setType(Ogre::Light::LT_POINT);
                 left_flash_prop.pp_beacon_light[0]->setDiffuseColour( Ogre::ColourValue(1.0, 1.0, 1.0));
                 left_flash_prop.pp_beacon_light[0]->setSpecularColour( Ogre::ColourValue(1.0, 1.0, 1.0));
@@ -1138,7 +1138,7 @@ void ActorSpawner::ProcessWing(RigDef::Wing & def)
                 right_flash_prop.pp_beacon_rot_rate[0]=1.0;
                 right_flash_prop.pp_beacon_type='w';
                 //light
-                right_flash_prop.pp_beacon_light[0]=App::GetGfxScene()->GetSceneManager()->createLight(this->ComposeName("right flash flare light @ wing", m_actor->ar_num_wings));
+                right_flash_prop.pp_beacon_light[0]=App::GetGfxScene()->CreateSceneLight(this->ComposeName("right flash flare light @ wing", m_actor->ar_num_wings));
                 right_flash_prop.pp_beacon_light[0]->setType(Ogre::Light::LT_POINT);
                 right_flash_prop.pp_beacon_light[0]->setDiffuseColour( Ogre::ColourValue(1.0, 1.0, 1.0));
                 right_flash_prop.pp_beacon_light[0]->setSpecularColour( Ogre::ColourValue(1.0, 1.0, 1.0));
@@ -1785,7 +1785,7 @@ void ActorSpawner::ProcessProp(RigDef::Prop & def)
             prop.pp_beacon_rot_angle[0] = 2.0 * 3.14 * frand();
             prop.pp_beacon_rot_rate[0] = 4.0 * 3.14 + frand() - 0.5;
             /* the light */
-            auto pp_beacon_light = App::GetGfxScene()->GetSceneManager()->createLight();
+            auto pp_beacon_light = App::GetGfxScene()->CreateSceneLight();
             pp_beacon_light->setType(Ogre::Light::LT_SPOTLIGHT);
             pp_beacon_light->setDiffuseColour(def.special_prop_beacon.color);
             pp_beacon_light->setSpecularColour(def.special_prop_beacon.color);
@@ -1817,7 +1817,7 @@ void ActorSpawner::ProcessProp(RigDef::Prop & def)
             prop.pp_beacon_rot_rate[0] = 1.0;
             prop.pp_beacon_type = 'r';
             //the light
-            auto pp_beacon_light=App::GetGfxScene()->GetSceneManager()->createLight();//propname);
+            auto pp_beacon_light=App::GetGfxScene()->CreateSceneLight();//propname);
             pp_beacon_light->setType(Ogre::Light::LT_POINT);
             pp_beacon_light->setDiffuseColour( Ogre::ColourValue(1.0, 0.0, 0.0));
             pp_beacon_light->setSpecularColour( Ogre::ColourValue(1.0, 0.0, 0.0));
@@ -1853,7 +1853,7 @@ void ActorSpawner::ProcessProp(RigDef::Prop & def)
                 prop.pp_beacon_rot_rate[k] = 4.0 * 3.14 + frand() - 0.5;
                 prop.pp_beacon_bbs[k] = nullptr;
                 //the light
-                prop.pp_beacon_light[k]=App::GetGfxScene()->GetSceneManager()->createLight();
+                prop.pp_beacon_light[k]=App::GetGfxScene()->CreateSceneLight();
                 prop.pp_beacon_light[k]->setType(Ogre::Light::LT_SPOTLIGHT);
                 if (k>1)
                 {
@@ -2089,7 +2089,7 @@ void ActorSpawner::ProcessProp(RigDef::Prop & def)
             {
                 PropAnimKeyState state;
                 state.eventlock_present = BITMASK_IS_1(anim_def.mode, RigDef::Animation::MODE_EVENT_LOCK);
-                state.event_id = static_cast<events>(event_id);
+                state.event_id = event_id;
                 m_actor->m_prop_anim_key_states.push_back(state);
                 BITMASK_SET_1(anim.animFlags, PROP_ANIM_FLAG_EVENT);
             }
@@ -2363,7 +2363,7 @@ void ActorSpawner::AddBaseFlare(RigDef::FlareBase & def)
     {
         if (flare.fl_type == FlareType::HEADLIGHT)
         {
-            flare.light=App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light=App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setType(Ogre::Light::LT_SPOTLIGHT);
             flare.light->setDiffuseColour( Ogre::ColourValue(1, 1, 1));
             flare.light->setSpecularColour( Ogre::ColourValue(1, 1, 1));
@@ -2373,7 +2373,7 @@ void ActorSpawner::AddBaseFlare(RigDef::FlareBase & def)
         }
         else if (flare.fl_type == FlareType::HIGH_BEAM)
         {
-            flare.light = App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light = App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setType(Ogre::Light::LT_SPOTLIGHT);
             flare.light->setDiffuseColour(Ogre::ColourValue(1, 1, 1));
             flare.light->setSpecularColour(Ogre::ColourValue(1, 1, 1));
@@ -2383,7 +2383,7 @@ void ActorSpawner::AddBaseFlare(RigDef::FlareBase & def)
         }
         else if (flare.fl_type == FlareType::FOG_LIGHT)
         {
-            flare.light = App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light = App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setType(Ogre::Light::LT_SPOTLIGHT);
             flare.light->setDiffuseColour(Ogre::ColourValue(1, 1, 1));
             flare.light->setSpecularColour(Ogre::ColourValue(1, 1, 1));
@@ -2396,42 +2396,42 @@ void ActorSpawner::AddBaseFlare(RigDef::FlareBase & def)
     {
         if (flare.fl_type == FlareType::TAIL_LIGHT)
         {
-            flare.light=App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light=App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setDiffuseColour( Ogre::ColourValue(1.0, 0, 0));
             flare.light->setSpecularColour( Ogre::ColourValue(1.0, 0, 0));
             flare.light->setAttenuation(10.0, 1.0, 0, 0);
         }
         else if (flare.fl_type == FlareType::REVERSE_LIGHT)
         {
-            flare.light=App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light=App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setDiffuseColour(Ogre::ColourValue(1, 1, 1));
             flare.light->setSpecularColour(Ogre::ColourValue(1, 1, 1));
             flare.light->setAttenuation(20.0, 1, 0, 0);
         }
         else if (flare.fl_type == FlareType::BRAKE_LIGHT)
         {
-            flare.light=App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light=App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setDiffuseColour( Ogre::ColourValue(1.0, 0, 0));
             flare.light->setSpecularColour( Ogre::ColourValue(1.0, 0, 0));
             flare.light->setAttenuation(10.0, 1.0, 0, 0);
         }
         else if (flare.fl_type == FlareType::BLINKER_LEFT || (flare.fl_type == FlareType::BLINKER_RIGHT))
         {
-            flare.light=App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light=App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setDiffuseColour( Ogre::ColourValue(1, 1, 0));
             flare.light->setSpecularColour( Ogre::ColourValue(1, 1, 0));
             flare.light->setAttenuation(10.0, 1, 1, 0);
         }
         else if (flare.fl_type == FlareType::USER)
         {
-            flare.light=App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light=App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setDiffuseColour( Ogre::ColourValue(1, 1, 1));
             flare.light->setSpecularColour( Ogre::ColourValue(1, 1, 1));
             flare.light->setAttenuation(1.0, 1.0, 1, 0.2);
         }
         else if (flare.fl_type == FlareType::SIDELIGHT)
         {
-            flare.light = App::GetGfxScene()->GetSceneManager()->createLight(flare_name);
+            flare.light = App::GetGfxScene()->CreateSceneLight(flare_name);
             flare.light->setDiffuseColour(Ogre::ColourValue(1, 1, 1));
             flare.light->setSpecularColour(Ogre::ColourValue(1, 1, 1));
             flare.light->setAttenuation(5.0, 1.0, 1, 0.2);
@@ -2747,8 +2747,8 @@ void ActorSpawner::ProcessCollisionBox(RigDef::CollisionBox & def)
         m_actor->ar_nodes[node].nd_coll_bbox_id = bbox_id;
     }
 
-    m_actor->ar_collision_bounding_boxes.push_back(Ogre::AxisAlignedBox()); // Updated later
-    m_actor->ar_predicted_coll_bounding_boxes.push_back(Ogre::AxisAlignedBox());
+    m_actor->ar_collision_bounding_boxes.push_back(RoR::SimAxisAlignedBox()); // Updated later
+    m_actor->ar_predicted_coll_bounding_boxes.push_back(RoR::SimAxisAlignedBox());
 }
 
 void ActorSpawner::ProcessCollisionRange(RigDef::CollisionRange & def)
@@ -4464,7 +4464,7 @@ void ActorSpawner::ProcessFlexBodyWheel(RigDef::FlexBodyWheel & def)
         wheel.wh_nodes[(i * 2) + 1] = & inner_node;
     }
 
-    m_actor->ar_wheels[wheel_id].wh_arg_keyword = RigDef::Keyword::FLEXBODYWHEELS;
+    m_actor->ar_wheels[wheel_id].wh_arg_keyword = WheelDefinitionSource::FLEXBODYWHEELS;
     m_actor->ar_wheels[wheel_id].wh_arg_num_rays = def.num_rays;
     m_actor->ar_wheels[wheel_id].wh_arg_media1 = def.rim_mesh_name;
     m_actor->ar_wheels[wheel_id].wh_arg_media2 = def.tyre_mesh_name;
@@ -4663,7 +4663,7 @@ void ActorSpawner::ProcessMeshWheel(RigDef::MeshWheel & meshwheel_def)
         meshwheel_def.mass
     );
 
-    m_actor->ar_wheels[wheel_id].wh_arg_keyword = RigDef::Keyword::MESHWHEELS;
+    m_actor->ar_wheels[wheel_id].wh_arg_keyword = WheelDefinitionSource::MESHWHEELS;
     m_actor->ar_wheels[wheel_id].wh_arg_num_rays = meshwheel_def.num_rays;
     m_actor->ar_wheels[wheel_id].wh_arg_rigidity_node = this->ResolveNodeRef(meshwheel_def.rigidity_node, /* optional: */ true);
     m_actor->ar_wheels[wheel_id].wh_arg_simple_spring = meshwheel_def.spring;
@@ -4732,7 +4732,7 @@ void ActorSpawner::ProcessMeshWheel2(RigDef::MeshWheel2 & def)
     );
 
     // --- Args ---
-    m_actor->ar_wheels[wheel_id].wh_arg_keyword = RigDef::Keyword::MESHWHEELS2;
+    m_actor->ar_wheels[wheel_id].wh_arg_keyword = WheelDefinitionSource::MESHWHEELS2;
     m_actor->ar_wheels[wheel_id].wh_arg_num_rays = def.num_rays;
     m_actor->ar_wheels[wheel_id].wh_arg_rigidity_node = this->ResolveNodeRef(def.rigidity_node, /* optional: */ true);
     m_actor->ar_wheels[wheel_id].wh_arg_simple_spring = def.spring;
@@ -5013,7 +5013,7 @@ void ActorSpawner::ProcessWheel(RigDef::Wheel & wheel_def)
         -1.f // Set width to axis length (width in definition is ignored)
     );
 
-    m_actor->ar_wheels[wheel_id].wh_arg_keyword = RigDef::Keyword::WHEELS;
+    m_actor->ar_wheels[wheel_id].wh_arg_keyword = WheelDefinitionSource::WHEELS;
     m_actor->ar_wheels[wheel_id].wh_arg_num_rays = wheel_def.num_rays;
     m_actor->ar_wheels[wheel_id].wh_arg_rigidity_node = this->ResolveNodeRef(wheel_def.rigidity_node, /* optional: */ true);
     m_actor->ar_wheels[wheel_id].wh_arg_simple_spring =  wheel_def.springiness;
@@ -5053,9 +5053,14 @@ void ActorSpawner::ProcessWheel(RigDef::Wheel & wheel_def)
 
 void ActorSpawner::CreateWheelSkidmarks(WheelID_t wheel_index)
 {
-    // Always create, even if disabled by config
+    // Always create: quality tiers retain skid feedback and scale its bounded
+    // history instead of deleting the feature. The update path still honours
+    // gfx_skidmarks_mode for diagnostic configs.
+    const int length = Ogre::Math::Clamp(App::gfx_skidmark_length->getInt(), 40, 500);
+    const int segments = Ogre::Math::Clamp(App::gfx_skidmark_segments->getInt(), 2, 20);
     m_actor->m_skid_trails[wheel_index] = new RoR::Skidmark(
-        RoR::App::GetGfxScene()->GetSkidmarkConf(), &m_actor->ar_wheels[wheel_index], m_particles_parent_scenenode, 300, 20);
+        RoR::App::GetGfxScene()->GetSkidmarkConf(), &m_actor->ar_wheels[wheel_index],
+        m_particles_parent_scenenode, length, segments);
 }
 
 void ActorSpawner::ProcessWheel2(RigDef::Wheel2 & wheel_2_def)
@@ -5171,7 +5176,7 @@ void ActorSpawner::ProcessWheel2(RigDef::Wheel2 & wheel_2_def)
     }
 
     // ~~~ Args ~~~
-    m_actor->ar_wheels[wheel_id].wh_arg_keyword = RigDef::Keyword::WHEELS2;
+    m_actor->ar_wheels[wheel_id].wh_arg_keyword = WheelDefinitionSource::WHEELS2;
     m_actor->ar_wheels[wheel_id].wh_radius = wheel_2_def.tyre_radius;
     m_actor->ar_wheels[wheel_id].wh_rim_radius = wheel_2_def.rim_radius;
     m_actor->ar_wheels[wheel_id].wh_arg_num_rays = wheel_2_def.num_rays;    
@@ -6805,6 +6810,7 @@ Ogre::MaterialPtr ActorSpawner::FindOrCreateCustomizedMaterial(const std::string
             {
                 for (auto& tex_unit: pass->getTextureUnitStates())
                 {
+#ifdef USE_MYGUI
                     // The built-in 'renderdash' material and associated 'dashtexture'.
                     if (tex_unit->getTextureName() == "dashtexture")
                     {
@@ -6832,7 +6838,9 @@ Ogre::MaterialPtr ActorSpawner::FindOrCreateCustomizedMaterial(const std::string
                         }
                     }
                     // .skin
-                    else if (m_actor->m_used_skin_entry != nullptr)
+                    else
+#endif
+                    if (m_actor->m_used_skin_entry != nullptr)
                     {
                         const size_t num_frames = tex_unit->getNumFrames();
                         for (size_t i = 0; i < num_frames; ++i)
@@ -6980,6 +6988,7 @@ void ActorSpawner::FinalizeGfxSetup()
         m_actor->m_gfx_actor->SetVideoCamState(VideoCamState::VCSTATE_DISABLED);
     }
 
+#ifdef USE_MYGUI
     // Load dashboard layouts
     this->SetCurrentKeyword(RigDef::Keyword::GUISETTINGS); // Logging
     for (auto& module: m_selected_modules)
@@ -7028,6 +7037,7 @@ void ActorSpawner::FinalizeGfxSetup()
         break;
     }
 
+#endif
     if (m_actor->ar_guisettings_help_material != "")
     {
         try
@@ -7215,14 +7225,20 @@ void ActorSpawner::CreateVideoCamera(RigDef::VideoCamera* def)
 
         vcam.vcam_ogre_camera = App::GetGfxScene()->GetSceneManager()->createCamera(vcam.vcam_material->getName() + "_camera");
 
+        const float texture_scale = Ogre::Math::Clamp(App::gfx_videocam_scale->getFloat(), 0.25f, 1.0f);
+        const unsigned texture_width = std::max(32u,
+            static_cast<unsigned>(def->texture_width * texture_scale + 0.5f));
+        const unsigned texture_height = std::max(32u,
+            static_cast<unsigned>(def->texture_height * texture_scale + 0.5f));
+
         if (!App::gfx_window_videocams->getBool())
         {
             vcam.vcam_render_tex = Ogre::TextureManager::getSingleton().createManual(
                 vcam.vcam_material->getName() + "_texture",
                 Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME,
                 Ogre::TEX_TYPE_2D,
-                def->texture_width,
-                def->texture_height,
+                texture_width,
+                texture_height,
                 0, // no mip maps
                 Ogre::PF_R8G8B8,
                 Ogre::TU_RENDERTARGET);
@@ -7232,7 +7248,8 @@ void ActorSpawner::CreateVideoCamera(RigDef::VideoCamera* def)
         else
         {
             const std::string window_name = (!def->camera_name.empty()) ? def->camera_name : def->material_name;
-            vcam.vcam_render_window = App::GetAppContext()->CreateCustomRenderWindow(window_name, def->texture_width, def->texture_height);
+            vcam.vcam_render_window = App::GetAppContext()->CreateCustomRenderWindow(
+                window_name, texture_width, texture_height);
             vcam.vcam_render_window->setAutoUpdated(false);
             vcam.vcam_render_window->setDeactivateOnFocusChange(false);
 
@@ -7242,7 +7259,7 @@ void ActorSpawner::CreateVideoCamera(RigDef::VideoCamera* def)
         vcam.vcam_ogre_camera->setNearClipDistance(def->min_clip_distance);
         vcam.vcam_ogre_camera->setFarClipDistance(def->max_clip_distance);
         vcam.vcam_ogre_camera->setFOVy(Ogre::Degree(def->field_of_view));
-        const float aspect_ratio = static_cast<float>(def->texture_width) / static_cast<float>(def->texture_height);
+        const float aspect_ratio = static_cast<float>(texture_width) / static_cast<float>(texture_height);
         vcam.vcam_ogre_camera->setAspectRatio(aspect_ratio);
         vcam.vcam_material->getTechnique(0)->getPass(0)->setLightingEnabled(false);
         vcam.vcam_off_tex_name = "Chrome.dds"; // Built-in gray texture
@@ -7255,6 +7272,7 @@ void ActorSpawner::CreateVideoCamera(RigDef::VideoCamera* def)
             vp->setVisibilityMask(~HIDE_MIRROR);
             vp->setVisibilityMask(~DEPTHMAP_DISABLED);
             vp->setOverlaysEnabled(false);
+            vp->setShadowsEnabled(App::gfx_auxiliary_shadow_updates->getBool());
 
             vcam.vcam_material->getTechnique(0)->getPass(0)->getTextureUnitState(0)->setTextureName(vcam.vcam_render_tex->getName());
 
@@ -7271,6 +7289,7 @@ void ActorSpawner::CreateVideoCamera(RigDef::VideoCamera* def)
             vp->setVisibilityMask(~HIDE_MIRROR);
             vp->setVisibilityMask(~DEPTHMAP_DISABLED);
             vp->setOverlaysEnabled(false);
+            vp->setShadowsEnabled(App::gfx_auxiliary_shadow_updates->getBool());
             vcam.vcam_material->getTechnique(0)->getPass(0)->getTextureUnitState(0)->setTextureName(vcam.vcam_off_tex_name);
         }
 
@@ -7283,6 +7302,10 @@ void ActorSpawner::CreateVideoCamera(RigDef::VideoCamera* def)
         }
 
         m_actor->m_gfx_actor->m_videocameras.push_back(vcam);
+        RoR::LogFormat("[RoR|Gfx] Vehicle camera '%s': %ux%u at %d fps (source %dx%d)",
+            def->material_name.c_str(), texture_width, texture_height,
+            Ogre::Math::Clamp(App::gfx_videocam_fps->getInt(), 1, 60),
+            def->texture_width, def->texture_height);
     }
     catch (std::exception & ex)
     {
@@ -7320,12 +7343,15 @@ void ActorSpawner::CreateMirrorPropVideoCam(
         }
 
         // Create rendering texture
+        const float texture_scale = Ogre::Math::Clamp(App::gfx_videocam_scale->getFloat(), 0.25f, 1.0f);
+        const unsigned texture_width = std::max(32u, static_cast<unsigned>(128.f * texture_scale + 0.5f));
+        const unsigned texture_height = std::max(32u, static_cast<unsigned>(256.f * texture_scale + 0.5f));
         vcam.vcam_render_tex = Ogre::TextureManager::getSingleton().createManual(
             this->ComposeName("texture @ mirror", mprop_counter)
             , m_custom_resource_group
             , Ogre::TEX_TYPE_2D
-            , 128
-            , 256
+            , texture_width
+            , texture_height
             , 0
             , Ogre::PF_R8G8B8
             , Ogre::TU_RENDERTARGET);
@@ -7341,10 +7367,12 @@ void ActorSpawner::CreateMirrorPropVideoCam(
         // Setup rendering
         vcam.vcam_render_target = vcam.vcam_render_tex->getBuffer()->getRenderTarget();
         vcam.vcam_render_target->setActive(true);
+        vcam.vcam_render_target->setAutoUpdated(false);
         Ogre::Viewport* v = vcam.vcam_render_target->addViewport(vcam.vcam_ogre_camera);
         v->setClearEveryFrame(true);
         v->setBackgroundColour(App::GetCameraManager()->GetCamera()->getViewport()->getBackgroundColour());
         v->setOverlaysEnabled(false);
+        v->setShadowsEnabled(App::gfx_auxiliary_shadow_updates->getBool());
 
         // Setup material
         vcam.vcam_material = custom_mat;
@@ -7592,6 +7620,7 @@ void ActorSpawner::AssignManagedMaterialTexture(Ogre::TextureUnitState* tus, con
 
 void ActorSpawner::CreateDashboardRttLayers()
 {
+#ifdef USE_MYGUI
     // Create 'RTTTexture#' textures for 'guisettings/texturedashboard' (# is number starting with 1).
     // The first texturedashboard is rendered to RTTTexture1, the second one to RTTTexture2, and so on.
     // This must be done before loading the meshes (usually 'props') that use these textures.
@@ -7611,10 +7640,12 @@ void ActorSpawner::CreateDashboardRttLayers()
             }
         }
     }
+#endif
 }
 
 void ActorSpawner::PrepareRenderdashMaterial()
 {
+#ifdef USE_MYGUI
     // Set up the built-in "renderdash" material for use in meshes.
     // Must be done before 'props' are processed because those traditionally use it.
 
@@ -7637,4 +7668,5 @@ void ActorSpawner::PrepareRenderdashMaterial()
     ROR_ASSERT(renderdash_tex && "failed to find 'renderdash' texture");
     LOG(fmt::format("[RoR|DashBoard] Swapping placeholder 'dashtexture' for '{}'", m_renderdash_rtt_layer->getTextureName()));
     mat->getTechnique(0)->getPass(0)->getTextureUnitState(0)->setTexture(renderdash_tex);
+#endif
 }

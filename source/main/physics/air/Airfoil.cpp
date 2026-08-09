@@ -27,7 +27,7 @@
 using namespace Ogre;
 using namespace RoR;
 
-Airfoil::Airfoil(Ogre::String const& fname)
+Airfoil::Airfoil(std::string const& fname)
 {
     for (int i = 0; i < 3601; i++) //init in case of bad things
     {

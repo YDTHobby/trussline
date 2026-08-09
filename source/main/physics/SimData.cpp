@@ -22,8 +22,13 @@
 #include "SimData.h"
 
 #include "Actor.h"
-#include "CacheSystem.h"
-#include "TuneupFileFormat.h"
+#include "SoundScriptManager.h"
+#ifndef TL_SOLVER_STANDALONE
+    // Complete CacheEntry/TuneupDef for the intrusive handles below; the
+    // standalone build gets stand-ins from ForwardDeclarations.h instead.
+#   include "CacheSystem.h"
+#   include "TuneupFileFormat.h"
+#endif
 
 using namespace RoR;
 

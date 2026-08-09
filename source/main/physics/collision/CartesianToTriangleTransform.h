@@ -21,8 +21,7 @@
 
 #include "Triangle.h"
 
-#include <OgreMatrix3.h>
-#include <OgreVector3.h>
+#include <cmath>
 
 /// @addtogroup Physics
 /// @{
@@ -55,11 +54,11 @@ public:
      */
     struct TriangleCoord {
         const struct {
-            Ogre::Real alpha,  //!< Barycentric coordinate
-                       beta,   //!< Barycentric coordinate
-                       gamma;  //!< Barycentric coordinate
+            float alpha,  //!< Barycentric coordinate
+                  beta,   //!< Barycentric coordinate
+                  gamma;  //!< Barycentric coordinate
         } barycentric;
-        const Ogre::Real distance;  //!< Shortest (signed) distance to triangle plane
+        const float distance;  //!< Shortest (signed) distance to triangle plane
     };
 
     /// Construct transformation for specified triangle.
@@ -110,7 +109,7 @@ public:
      * \f$\gamma\f$ can be immediately calculated from known values \f$\alpha\f$ and \f$\beta\f$ because
      * \f$\alpha + \beta + \gamma = 1\f$ always holds.
      */
-    TriangleCoord operator() (const Ogre::Vector3 &p) const
+    TriangleCoord operator() (const RoR::Vec3 &p) const
     {
         // lazy initialization of transformation matrix
         if (!m_initialized) {
@@ -119,27 +118,53 @@ public:
         }
 
         // apply transformation matrix and extract alpha, beta, gamma and perpendicular offset
-        const Ogre::Vector3 result = m_matrix * (p - m_triangle.c);
-        return {result[0], result[1], (1.f - result[0] - result[1]), result[2]};
+        const RoR::Vec3 offset = p - m_triangle.c;
+        const float result_x = m_matrix[0][0] * offset.x + m_matrix[0][1] * offset.y + m_matrix[0][2] * offset.z;
+        const float result_y = m_matrix[1][0] * offset.x + m_matrix[1][1] * offset.y + m_matrix[1][2] * offset.z;
+        const float result_z = m_matrix[2][0] * offset.x + m_matrix[2][1] * offset.y + m_matrix[2][2] * offset.z;
+        return {{result_x, result_y, (1.f - result_x - result_y)}, result_z};
     }
 
 private:
     /// Initialize the transformation matrix
     void InitMatrix() const {
         // determine span and normal vectors
-        const Ogre::Vector3 u = m_triangle.u;
-        const Ogre::Vector3 v = m_triangle.v;
-        const Ogre::Vector3 n = m_triangle.normal();
+        const RoR::Vec3 u = m_triangle.u;
+        const RoR::Vec3 v = m_triangle.v;
+        const RoR::Vec3 n = m_triangle.normal();
         
-        // construct and invert matrix
-        m_matrix = Ogre::Matrix3{ u[0], v[0], n[0],
-                                  u[1], v[1], n[1],
-                                  u[2], v[2], n[2] }.Inverse();
+        // Construct and invert the matrix using OGRE 14.5.2's cofactor order.
+        const float matrix[3][3] = {
+            {u[0], v[0], n[0]},
+            {u[1], v[1], n[1]},
+            {u[2], v[2], n[2]}};
+
+        m_matrix[0][0] = matrix[1][1] * matrix[2][2] - matrix[1][2] * matrix[2][1];
+        m_matrix[0][1] = matrix[0][2] * matrix[2][1] - matrix[0][1] * matrix[2][2];
+        m_matrix[0][2] = matrix[0][1] * matrix[1][2] - matrix[0][2] * matrix[1][1];
+        m_matrix[1][0] = matrix[1][2] * matrix[2][0] - matrix[1][0] * matrix[2][2];
+        m_matrix[1][1] = matrix[0][0] * matrix[2][2] - matrix[0][2] * matrix[2][0];
+        m_matrix[1][2] = matrix[0][2] * matrix[1][0] - matrix[0][0] * matrix[1][2];
+        m_matrix[2][0] = matrix[1][0] * matrix[2][1] - matrix[1][1] * matrix[2][0];
+        m_matrix[2][1] = matrix[0][1] * matrix[2][0] - matrix[0][0] * matrix[2][1];
+        m_matrix[2][2] = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];
+
+        const float determinant = matrix[0][0] * m_matrix[0][0] +
+            matrix[0][1] * m_matrix[1][0] + matrix[0][2] * m_matrix[2][0];
+        if (std::fabs(determinant) <= 1e-06f)
+            return;
+
+        const float inverse_determinant = 1.0f / determinant;
+        for (int row = 0; row < 3; ++row)
+        {
+            for (int column = 0; column < 3; ++column)
+                m_matrix[row][column] *= inverse_determinant;
+        }
     }
 
     const Triangle m_triangle;       //!< The triangle on which the transformation is based.
     mutable bool m_initialized;
-    mutable Ogre::Matrix3 m_matrix;  //!< Cached transformation matrix.
+    mutable float m_matrix[3][3];  //!< Cached transformation matrix.
 };
 
 /// @} // addtogroup Collisions

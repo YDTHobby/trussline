@@ -21,24 +21,27 @@
 
 #pragma once
 
-#include <OgrePrerequisites.h>
+#include <cstddef>
 #include <string>
-#include <unordered_map>
 
 namespace RoR {
 
 /// @addtogroup Gameplay
 /// @{
 
-/// Loads and manages 'inertia_models.cfg'
-class CmdKeyInertiaConfig
-{
-public:
-    void LoadDefaultInertiaModels();
-    Ogre::SimpleSpline* GetSplineByName(Ogre::String model);
+class CmdKeyInertiaConfig;
 
-private:
-    std::map<Ogre::String, Ogre::SimpleSpline> m_splines;
+/// Non-owning sampler used by the physics-side inertia state machines.
+/// Resource/config implementations keep ownership of the referenced curve.
+struct InertiaCurve
+{
+    typedef float (*SampleFn)(void* context, float time);
+
+    void* context = nullptr;
+    SampleFn sample = nullptr;
+
+    explicit operator bool() const { return context != nullptr && sample != nullptr; }
+    float Sample(float time) const { return sample(context, time); }
 };
 
 /// Designed to be run in physics loop (2khz)
@@ -61,11 +64,11 @@ protected:
     float               m_stop_delay;
     float               m_time;
     std::string         m_start_function;
-    Ogre::SimpleSpline* m_start_spline;
+    InertiaCurve        m_start_curve;
     std::string         m_stop_function;
-    Ogre::SimpleSpline* m_stop_spline;
+    InertiaCurve        m_stop_curve;
 
-    float CalculateCmdOutput(float time, Ogre::SimpleSpline* spline);
+    float CalculateCmdOutput(float time, const InertiaCurve& curve);
 };
 
 /// Designed to be run on main/rendering loop (FPS)
@@ -77,13 +80,13 @@ public:
     /// Expected to be invoked in main/rendering loop, once per frame. The `dt` is in seconds.
     float CalcSimpleDelay(bool input, float dt);
 
-private:
+protected:
     bool               m_last_input = false;
     float               m_start_delay = 0;
     float               m_stop_delay = 0;
     float               m_spline_time = 0;
-    Ogre::SimpleSpline* m_start_spline = nullptr;
-    Ogre::SimpleSpline* m_stop_spline = nullptr;
+    InertiaCurve       m_start_curve;
+    InertiaCurve       m_stop_curve;
 };
 
 /// @} // addtogroup Gameplay

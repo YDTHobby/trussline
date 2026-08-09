@@ -139,7 +139,7 @@ TurbojetVisual::~TurbojetVisual()
     }
 }
 
-void Turbojet::updateVisuals(RoR::GfxActor* gfx_actor)
+void Turbojet::updateVisuals(RoR::GfxActor* gfx_actor, int /*aeroengine_index*/)
 {
     if (this->tjet_visual.IsVisible())
         this->tjet_visual.UpdateVisuals(gfx_actor);

@@ -20,7 +20,9 @@
 
 #pragma once
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
+
+#include <string>
 
 namespace RoR {
 
@@ -34,7 +36,7 @@ public:
 
     /// Parses the airfoil from file.
     /// @param fname File name (X-Plane's .AFL file format)
-    Airfoil(Ogre::String const& fname);
+    Airfoil(std::string const& fname);
     ~Airfoil();
 
     void getparams(float a, float cratio, float cdef, float* ocl, float* ocd, float* ocm);

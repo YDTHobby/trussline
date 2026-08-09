@@ -35,6 +35,8 @@
 
 #include "RefCountingObject.h"
 #include "RefCountingObjectPtr.h"
+
+#include <angelscript.h>
 #include "BitFlags.h"
 #include "Application.h"
 

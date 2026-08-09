@@ -28,6 +28,7 @@
 
 #include "Application.h"
 #include "ForceFeedback.h"
+#include "InputSourceType.h"
 
 #include "OISEvents.h"
 #include "OISForceFeedback.h"
@@ -61,13 +62,6 @@ enum eventtypes
     ET_JoystickSliderX,
     ET_JoystickSliderY,
     ET_END
-};
-
-enum class InputSourceType
-{
-    IST_ANY,
-    IST_DIGITAL,
-    IST_ANALOG
 };
 
 enum events
@@ -111,6 +105,7 @@ enum events
     EV_SKY_INCREASE_TIME,        //!< increase day-time
     EV_SKY_INCREASE_TIME_FAST,   //!< increase day-time a lot faster
     EV_CAMERA_CHANGE,            //!< change camera mode
+    EV_CAMERA_CYCLE_VEHICLE,     //!< cycle curated vehicle camera styles
     EV_CAMERA_DOWN,
     EV_CAMERA_FREE_MODE,
     EV_CAMERA_FREE_MODE_FIX,
@@ -490,7 +485,11 @@ public:
     void                ProcessKeyRelease(const OIS::KeyEvent& arg);
     void                ProcessJoystickEvent(const OIS::JoyStickEvent& arg);
     void                resetKeysAndMouseButtons();
-    void                setEventSimulatedValue(events eventID, float value);
+    /// Publish a value for an event with no physical device behind it (touch
+    /// overlay, GameActivity controller). `analog` declares which source class
+    /// the value belongs to; `getEventValue` will only answer a matching query.
+    /// Continuous axes must pass true - see the comment in `getEventValue`.
+    void                setEventSimulatedValue(events eventID, float value, bool analog = false);
     void                setEventStatusSupressed(events eventID, bool supress);
     /// @}
 
@@ -590,6 +589,7 @@ protected:
     // define event aliases
     std::map<int, std::vector<event_trigger_t>> events;
     std::map<int, float> event_values_simulated;
+    std::map<int, bool>  event_values_simulated_analog; //!< source class of the above, per event
     std::map<int, float> event_times;
     std::map<int, bool> event_states_supressed;
     std::string m_loaded_configs[MAX_JOYSTICKS];

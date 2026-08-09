@@ -19,6 +19,7 @@
 */
 
 #include "ScrewProp.h"
+#include "Vec3Ogre.h"
 
 #include "Application.h"
 #include "Actor.h"
@@ -56,7 +57,7 @@ void Screwprop::updateForces(int update)
     if (!App::GetGameContext()->GetTerrain()->getWater())
         return;
 
-    float depth = App::GetGameContext()->GetTerrain()->getWater()->CalcWavesHeight(m_actor->ar_nodes[noderef].AbsPosition) - m_actor->ar_nodes[noderef].AbsPosition.y;
+    float depth = App::GetGameContext()->GetTerrain()->getWater()->CalcWavesHeight(ToVec3(m_actor->ar_nodes[noderef].AbsPosition)) - m_actor->ar_nodes[noderef].AbsPosition.y;
     if (depth < 0)
         return; //out of water!
     Vector3 dir = m_actor->ar_nodes[nodeback].RelPosition - m_actor->ar_nodes[noderef].RelPosition;

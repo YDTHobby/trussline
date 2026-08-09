@@ -20,9 +20,14 @@
 
 #pragma once
 
-#include "Application.h"
+#include "ForwardDeclarations.h"
+#include "SimData.h"
 
-#include <Ogre.h>
+#ifdef TL_SOLVER_STANDALONE
+#   include "OgreFwd.h" // remaining OGRE names are pointers/smart pointers
+#else
+#   include <Ogre.h>
+#endif
 
 namespace RoR {
 
@@ -38,12 +43,15 @@ class Airbrake
 
 private:
 
+#ifndef TL_SOLVER_STANDALONE
+    // Mesh-building internal, only used by the spawner-side constructor.
     struct CoVertice_t
     {
         Ogre::Vector3 vertex;
         Ogre::Vector3 normal;
         Ogre::Vector2 texcoord;
     };
+#endif
 
     Ogre::MeshPtr msh;
     Ogre::SceneNode* snode;
@@ -51,7 +59,7 @@ private:
     node_t* nodex;
     node_t* nodey;
     node_t* nodea;
-    Ogre::Vector3 offset; //!< gfx attribute
+    SimVec3 offset; //!< gfx attribute
     float ratio; //!< Current state
     float maxangle; //!< attribute from truckfile
     float area; //!< Attribute set at spawn
@@ -59,7 +67,7 @@ private:
     Ogre::Entity* ec;
 
 public:
-    Airbrake(ActorPtr actor, const char* basename, int num, node_t* ndref, node_t* ndx, node_t* ndy, node_t* nda, Ogre::Vector3 pos, float width, float length, float maxang, std::string const & texname, float tx1, float tx2, float tx3, float tx4, float lift_coef);
+    Airbrake(ActorPtr actor, const char* basename, int num, node_t* ndref, node_t* ndx, node_t* ndy, node_t* nda, SimVec3 pos, float width, float length, float maxang, std::string const & texname, float tx1, float tx2, float tx3, float tx4, float lift_coef);
     ~Airbrake() {} // Cleanup of visuals is done by GfxActor
 
     void updatePosition(float amount);

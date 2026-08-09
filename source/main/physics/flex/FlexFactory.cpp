@@ -23,6 +23,7 @@
 /// @date   05/2015
 
 #include "FlexFactory.h"
+#include "GfxActor.h"
 
 #include "Application.h"
 #include "Actor.h"

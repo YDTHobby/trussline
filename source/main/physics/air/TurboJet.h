@@ -100,7 +100,7 @@ public:
 
     // AeroEngine visuals
 
-    void updateVisuals(RoR::GfxActor* gfx_actor) override;
+    void updateVisuals(RoR::GfxActor* gfx_actor, int aeroengine_index) override;
     void setVisible(bool visible) override;
 
     bool tjet_afterburnable;

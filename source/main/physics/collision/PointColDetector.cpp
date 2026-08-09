@@ -22,12 +22,18 @@
 
 #include "Actor.h"
 #include "ActorManager.h"
-#include "GameContext.h"
+#include "Vec3Ogre.h"
 
 using namespace Ogre;
 using namespace RoR;
 
-void PointColDetector::UpdateIntraPoint(bool contactables)
+PointColDetector::PointColDetector(ActorPtr actor):
+    m_actor(actor),
+    m_object_list_size(-1)
+{
+}
+
+void PointColDetector::UpdateIntraPoint(ActorManager& actor_manager, bool contactables)
 {
     int contacters_size = contactables ? m_actor->ar_num_contactable_nodes : m_actor->ar_num_contacters;
 
@@ -36,11 +42,11 @@ void PointColDetector::UpdateIntraPoint(bool contactables)
         m_collision_partners.clear();
         m_collision_partners.push_back(m_actor->ar_instance_id);
         m_object_list_size = contacters_size;
-        update_structures_for_contacters(contactables);
+        update_structures_for_contacters(actor_manager, contactables);
     }
     else
     {
-        refresh_node_positions();
+        refresh_node_positions(actor_manager);
     }
 
     m_kdtree[0].refid = REFELEMID_INVALID;
@@ -48,11 +54,11 @@ void PointColDetector::UpdateIntraPoint(bool contactables)
     m_kdtree[0].end = -m_object_list_size;
 }
 
-void PointColDetector::UpdateInterPoint(bool ignorestate)
+void PointColDetector::UpdateInterPoint(ActorManager& actor_manager, bool ignorestate)
 {
     int contacters_size = 0;
     std::vector<ActorInstanceID_t> collision_partners;
-    for (ActorPtr& actor : App::GetGameContext()->GetActorManager()->GetActors())
+    for (ActorPtr& actor : actor_manager.GetActors())
     {
         if (actor != m_actor && (ignorestate || actor->ar_update_physics) &&
                 m_actor->ar_bounding_box.intersects(actor->ar_bounding_box))
@@ -82,11 +88,11 @@ void PointColDetector::UpdateInterPoint(bool ignorestate)
     {
         m_collision_partners = collision_partners;
         m_object_list_size = contacters_size;
-        update_structures_for_contacters(false);
+        update_structures_for_contacters(actor_manager, false);
     }
     else
     {
-        refresh_node_positions();
+        refresh_node_positions(actor_manager);
     }
 
     m_kdtree[0].refid = REFELEMID_INVALID;
@@ -94,7 +100,7 @@ void PointColDetector::UpdateInterPoint(bool ignorestate)
     m_kdtree[0].end = -m_object_list_size;
 }
 
-void PointColDetector::update_structures_for_contacters(bool ignoreinternal)
+void PointColDetector::update_structures_for_contacters(ActorManager& actor_manager, bool ignoreinternal)
 {
     m_ref_list.resize(m_object_list_size);
     hit_pointid_list.resize(m_object_list_size);
@@ -103,7 +109,7 @@ void PointColDetector::update_structures_for_contacters(bool ignoreinternal)
     int refi = 0;
     for (ActorInstanceID_t actorid : m_collision_partners)
     {
-        const ActorPtr& actor = App::GetGameContext()->GetActorManager()->GetActorById(actorid);
+        const ActorPtr& actor = actor_manager.GetActorById(actorid);
 
         bool is_linked = std::find(m_actor->ar_linked_actors.begin(), m_actor->ar_linked_actors.end(), actor) != m_actor->ar_linked_actors.end();
         bool internal_collision = !ignoreinternal && ((actorid == m_actor->ar_instance_id) || is_linked);
@@ -114,7 +120,7 @@ void PointColDetector::update_structures_for_contacters(bool ignoreinternal)
                 hit_pointid_list[refi].actorid = actor->ar_instance_id;
                 hit_pointid_list[refi].nodenum = static_cast<NodeNum_t>(i);
                 m_ref_list[refi].pidrefid = refi;
-                m_ref_list[refi].setPoint(actor->ar_nodes[i].AbsPosition);
+                m_ref_list[refi].setPoint(ToVec3(actor->ar_nodes[i].AbsPosition));
                 refi++;
             }
         }
@@ -123,7 +129,7 @@ void PointColDetector::update_structures_for_contacters(bool ignoreinternal)
     m_kdtree.resize(std::max(1.0, std::pow(2, std::ceil(std::log2(m_object_list_size)) + 1)));
 }
 
-void PointColDetector::query(const Vector3 &vec1, const Vector3 &vec2, const Vector3 &vec3, float enlargeBB)
+void PointColDetector::query(const Vec3 &vec1, const Vec3 &vec2, const Vec3 &vec3, float enlargeBB)
 {
     m_bbmin = vec1;
 
@@ -136,7 +142,9 @@ void PointColDetector::query(const Vector3 &vec1, const Vector3 &vec2, const Vec
     m_bbmin.z = std::min(vec2.z, m_bbmin.z);
     m_bbmin.z = std::min(vec3.z, m_bbmin.z);
 
-    m_bbmin -= enlargeBB;
+    m_bbmin.x -= enlargeBB;
+    m_bbmin.y -= enlargeBB;
+    m_bbmin.z -= enlargeBB;
 
     m_bbmax = vec1;
 
@@ -149,7 +157,9 @@ void PointColDetector::query(const Vector3 &vec1, const Vector3 &vec2, const Vec
     m_bbmax.z = std::max(m_bbmax.z, vec2.z);
     m_bbmax.z = std::max(m_bbmax.z, vec3.z);
 
-    m_bbmax += enlargeBB;
+    m_bbmax.x += enlargeBB;
+    m_bbmax.y += enlargeBB;
+    m_bbmax.z += enlargeBB;
 
     hit_list.clear();
     hit_list_actorset.clear();
@@ -339,19 +349,19 @@ void PointColDetector::partintwo(const int start, const int median, const int en
     }
 }
 
-void PointColDetector::refresh_node_positions()
+void PointColDetector::refresh_node_positions(ActorManager& actor_manager)
 {
     // Because the reflist contains cached node positions, we must update it on each tick.
     // To avoid repeated lookup in actormanager, we loop actors first.
     // ----------------------------------------------------------------------------------
 
-    for (ActorPtr& actor: App::GetGameContext()->GetActorManager()->GetActors())
+    for (ActorPtr& actor: actor_manager.GetActors())
     {
         for (refelem_t& refelem: m_ref_list)
         {
             if (hit_pointid_list[refelem.pidrefid].actorid == actor->ar_instance_id)
             {
-                refelem.setPoint(actor->ar_nodes[hit_pointid_list[refelem.pidrefid].nodenum].AbsPosition);
+                refelem.setPoint(ToVec3(actor->ar_nodes[hit_pointid_list[refelem.pidrefid].nodenum].AbsPosition));
             }
         }
     }

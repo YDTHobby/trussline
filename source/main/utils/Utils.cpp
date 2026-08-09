@@ -84,7 +84,7 @@ String RoR::getVersionString(bool multiline)
     char tmp[1024] = "";
     if (multiline)
     {
-        sprintf(tmp, "Rigs of Rods\n"
+        sprintf(tmp, "Trussline\n"
             " version: %s\n"
             " protocol version: %s\n"
             " build time: %s, %s\n"
@@ -92,7 +92,7 @@ String RoR::getVersionString(bool multiline)
     }
     else
     {
-        sprintf(tmp, "Rigs of Rods version %s, protocol version: %s, build time: %s, %s", ROR_VERSION_STRING, RORNET_VERSION, ROR_BUILD_DATE, ROR_BUILD_TIME);
+        sprintf(tmp, "Trussline version %s, protocol version: %s, build time: %s, %s", ROR_VERSION_STRING, RORNET_VERSION, ROR_BUILD_DATE, ROR_BUILD_TIME);
     }
 
     return String(tmp);

@@ -21,26 +21,35 @@
 
 #pragma once
 
-#include "AeroEngine.h"
-#include "Application.h"
-#include "AutoPilot.h"
+#include "BitFlags.h"
 #include "CmdKeyInertia.h"
-#include "DashBoardManager.h"
 #include "Differentials.h"
-#include "Engine.h"
-#include "GfxActor.h"
+#include "ForwardDeclarations.h"
+#include "InputSourceType.h"
 #include "PerVehicleCameraContext.h"
 #include "RigDef_Prerequisites.h"
 #include "RoRnet.h"
 #include "RefCountingObject.h"
 #include "RefCountingObjectPtr.h"
-#include "ScrewProp.h"
 #include "SimData.h"
-#include "SoundScriptManager.h"
 #include "TyrePressure.h"
-#include "VehicleAI.h"
+#include "SimAxisAlignedBox.h"
+#include "SimReal.h"
+#include "SimTimer.h"
 
-#include <Ogre.h>
+#include <deque>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#ifdef TL_SOLVER_STANDALONE
+    // The remaining OGRE names here are pointers and smart pointers only
+    // (materials, deletion lists); declarations suffice.
+#   include "OgreFwd.h"
+#else
+#   include <Ogre.h>
+#endif
 
 namespace RoR {
 
@@ -57,6 +66,10 @@ class Actor : public RefCountingObject<Actor>
     friend class ActorManager;
     friend class GfxActor; // Temporary until all visuals are moved there. ~ only_a_ptr, 2018
     friend class OutGauge;
+#ifdef TL_SOLVER_STANDALONE
+    friend struct HarnessDriver; // android/solver/production_trajectory.cpp - substep driver standing in for ActorManager
+    friend struct HarnessActorFactoryAccess; // android/solver/harness_actor_factory.cpp - reconstructs private spawn summaries
+#endif
 public:
 
     Actor(
@@ -64,6 +77,7 @@ public:
         , unsigned int vector_index
         , RigDef::DocumentPtr def
         , ActorSpawnRequest rq
+        , ActorManager* actor_manager //!< The manager that owns this actor; replaces the former `App::` singleton lookups.
         );
 
     virtual ~Actor() override;
@@ -74,7 +88,7 @@ public:
     /// @{
     void              sendStreamSetup();
     void              sendStreamData();                    //!< Send outgoing data
-    void              pushNetwork(char* data, int size);   //!< Process incoming data; fills actor's data buffers and flips them. Called by the network thread.//! 
+    void              pushNetwork(char* data, int size);   //!< Process incoming data; fills actor's data buffers and flips them. Called by the network thread.//!
     void              calcNetwork();
     /// @}
 
@@ -82,24 +96,24 @@ public:
     /// @{
     // PLEASE maintain the same order as in 'scripting/bindings/ActorAngelscript.cpp' and 'doc/angelscript/.../BeamClass.h'
     ActorState        getTruckState() { return ar_state; }
-    Ogre::Vector3     getPosition();
+    SimVec3     getPosition();
     // AngelScript alias: `getVehiclePosition()`
     float             getRotation();
     // AngelScript alias: `getHeadingDirectionAngle()`
-    Ogre::Quaternion  getOrientation();
+    SimQuat           getOrientation();
     float             getSpeed() { return m_avg_node_velocity.length(); };
-    Ogre::Vector3     getGForces() { return m_camera_local_gforces_cur; };
+    SimVec3     getGForces() { return m_camera_local_gforces_cur; };
     float             getTotalMass(bool withLocked = true);
     float             getDryMass() { return ar_dry_mass; }
     float             getLoadedMass() { return ar_load_mass; }
     float             getInitialDryMass() { return ar_original_dry_mass; }
     float             getInitialLoadedMass() { return ar_original_load_mass; }
     int               getNodeCount() { return ar_num_nodes; }
-    Ogre::Vector3     getNodePosition(int nodeNumber);     //!< Returns world position of node
+    SimVec3     getNodePosition(int nodeNumber);     //!< Returns world position of node
     float             getNodeInitialMass(int nodeNumber);
     float             getNodeMass(int nodeNumber);
-    Ogre::Vector3     getNodeVelocity(int nodeNumber);
-    Ogre::Vector3     getNodeForces(int nodeNumber);
+    SimVec3     getNodeVelocity(int nodeNumber);
+    SimVec3     getNodeForces(int nodeNumber);
     void              getNodeMassOptions(int nodeNumber, bool& loaded, bool& overrideMass);
     bool              isNodeWheelRim(int nodeNumber);      //!< Is node marked as wheel rim? Note some wheel models use only tire nodes. See https://docs.rigsofrods.org/vehicle-creation/fileformat-truck/#wheels
     bool              isNodeWheelTire(int nodeNumber);     //!< Is node marked as wheel tire? Note some wheel models use only tire nodes. See https://docs.rigsofrods.org/vehicle-creation/fileformat-truck/#wheels
@@ -114,24 +128,24 @@ public:
     float             getAirbrakeIntensity() { return ar_airbrake_intensity; }
     int               getAircraftFlaps() { return ar_aerial_flap; }
     // not exported to scripting:
-    void              resetPosition(Ogre::Vector3 translation, bool setInitPosition); //!< Moves the actor to given world coords (pivot point is node 0).
+    void              resetPosition(SimVec3 translation, bool setInitPosition); //!< Moves the actor to given world coords (pivot point is node 0).
     void              resetPosition(float px, float pz, bool setInitPosition, float miny); //!< Moves the actor to given world coords (pivot point is node 0).
-    void              softRespawn(Ogre::Vector3 spawnpos, Ogre::Quaternion spawnrot); //!< Use `MSG_SIM_MODIFY_ACTOR_REQUESTED` with type `SOFT_RESPAWN`; Resets the actor to given position as if spawned there (pivot point is `spawnpos`).
-    void              requestRotation(float rotation, Ogre::Vector3 center) { m_rotation_request += rotation; m_rotation_request_center = center; };
+    void              softRespawn(SimVec3 spawnpos, SimQuat spawnrot); //!< Use `MSG_SIM_MODIFY_ACTOR_REQUESTED` with type `SOFT_RESPAWN`; Resets the actor to given position as if spawned there (pivot point is `spawnpos`).
+    void              requestRotation(float rotation, SimVec3 center) { m_rotation_request += rotation; m_rotation_request_center = center; };
     void              requestAngleSnap(int division) { m_anglesnap_request = division; };
-    void              requestTranslation(Ogre::Vector3 translation) { m_translation_request += translation; };
+    void              requestTranslation(SimVec3 translation) { m_translation_request += translation; };
     int               getShockCount() { return ar_num_shocks; }
-    Ogre::Vector3     getVelocity() const { return m_avg_node_velocity; }; //!< average actor velocity, calculated using the actor positions of the last two frames
-    Ogre::Vector3     getDirection();
-    Ogre::Vector3     getRotationCenter();
+    SimVec3     getVelocity() const { return m_avg_node_velocity; }; //!< average actor velocity, calculated using the actor positions of the last two frames
+    SimVec3     getDirection();
+    SimVec3     getRotationCenter();
     float             getMinHeight(bool skip_virtual_nodes=true);
     float             getMaxHeight(bool skip_virtual_nodes=true);
     float             getHeightAboveGround(bool skip_virtual_nodes=true);
     float             getHeightAboveGroundBelow(float height, bool skip_virtual_nodes=true);
-    Ogre::Vector3     getMaxGForces() { return m_camera_local_gforces_max; };
+    SimVec3     getMaxGForces() { return m_camera_local_gforces_max; };
     bool              hasSlidenodes() { return !m_slidenodes.empty(); };
     void              updateSlideNodePositions();          //!< incrementally update the position of all SlideNodes
-    void              updateSlideNodeForces(const Ogre::Real delta_time_sec); //!< calculate and apply Corrective forces
+    void              updateSlideNodeForces(const SimReal delta_time_sec); //!< calculate and apply Corrective forces
     void              resetSlideNodePositions();           //!< Recalculate SlideNode positions
     void              resetSlideNodes();                   //!< Reset all the SlideNodes
     /// @}
@@ -184,13 +198,13 @@ public:
     int               getCameraDirNode(int camIndex) { return camIndex >= 0 && camIndex < ar_num_cameras ? ar_camera_node_dir[camIndex] : NODENUM_INVALID; }
     int               getCameraRollNode(int camIndex) { return camIndex >= 0 && camIndex < ar_num_cameras ? ar_camera_node_roll[camIndex] : NODENUM_INVALID; }
     // not exported to scripting:
-    void              mouseMove(NodeNum_t node, Ogre::Vector3 pos, float force);
+    void              mouseMove(NodeNum_t node, SimVec3 pos, float force);
     void              tieToggle(int group=-1, ActorLinkingRequestType mode=ActorLinkingRequestType::TIE_TOGGLE, ActorInstanceID_t forceunlock_filter=ACTORINSTANCEID_INVALID);
     bool              isTied();
     void              hookToggle(int group=-1, ActorLinkingRequestType mode=ActorLinkingRequestType::HOOK_TOGGLE,NodeNum_t mousenode=NODENUM_INVALID, ActorInstanceID_t forceunlock_filter=ACTORINSTANCEID_INVALID);
     void              ropeToggle(int group=-1, ActorLinkingRequestType mode=ActorLinkingRequestType::ROPE_TOGGLE, ActorInstanceID_t forceunlock_filter=ACTORINSTANCEID_INVALID);
     void              engineTriggerHelper(int engineNumber, EngineTriggerType type, float triggerValue);
-    void              toggleSlideNodeLock();
+    void              toggleSlideNodeLock();               //!< Enumerates rail groups across all actors through the owning `m_actor_manager`.
     void              toggleAxleDiffMode();                //! Cycles through the available inter axle diff modes
     void              displayAxleDiffMode();               //! Writes info to console/notify box
     int               getAxleDiffMode() { return m_num_axle_diffs; }
@@ -200,7 +214,7 @@ public:
     void              toggleTransferCaseMode();            //! Toggles between 2WD and 4WD mode
     TransferCase*     getTransferCaseMode() { return m_transfer_case; }
     void              toggleTransferCaseGearRatio();       //! Toggles between Hi and Lo mode
-    Ogre::String      getTransferCaseName();               //! Gets the current transfer case mode name (4WD Hi, ...)
+    std::string       getTransferCaseName();               //! Gets the current transfer case mode name (4WD Hi, ...)
     void              displayTransferCaseMode();           //! Writes info to console/notify area
     void              setSmokeEnabled(bool enabled) { m_disable_smoke = !enabled; }
     bool              getSmokeEnabled() const { return !m_disable_smoke; }
@@ -278,13 +292,13 @@ public:
 
     /// @name Subsystems
     /// @{
-    DashBoardManagerPtr         getDashboardManager() { return ar_dashboard; }
-    VehicleAIPtr                getVehicleAI() { return ar_vehicle_ai; }
+    DashBoardManagerPtr         getDashboardManager();
+    VehicleAIPtr                getVehicleAI();
     int                         getAircraftEngineCount() { return ar_num_aeroengines; };
     AeroEnginePtr               getAircraftEngine(int index);
     AeroEnginePtr               getTurbojet(int index);
     AeroEnginePtr               getTurboprop(int index);
-    AutopilotPtr                getAutopilot() { return ar_autopilot; };
+    AutopilotPtr                getAutopilot();
     int                         getScrewpropCount() { return ar_num_screwprops; };
     ScrewpropPtr                getScrewprop(int index);
     Ogre::MaterialPtr           getManagedMaterialInstance(const std::string& orig_name);
@@ -292,7 +306,7 @@ public:
     // not exported to scripting:
     Replay*                     getReplay();
     TyrePressure&               getTyrePressure() { return m_tyre_pressure; }
-    EnginePtr                   getEngine() { return ar_engine; }
+    EnginePtr                   getEngine();
     //! @}
 
     /// @name Organizational
@@ -302,7 +316,7 @@ public:
     std::string       getTruckFileName() { return ar_filename; }
     std::string       getTruckFileResourceGroup();
     int               getTruckType() { return ar_driveable; }
-    Ogre::String      getSectionConfig() { return m_section_config; }
+    std::string       getSectionConfig() { return m_section_config; }
     int               getInstanceId() { return ar_instance_id; }
     // not exported to scripting:
     CacheEntryPtr&    getUsedActorEntry(); //!< The actor entry itself.
@@ -321,12 +335,12 @@ public:
     void              HandleInputEvents(float dt);
     void              HandleAngelScriptEvents(float dt);
     void              UpdateCruiseControl(float dt);       //!< Defined in 'gameplay/CruiseControl.cpp'
-    bool              Intersects(ActorPtr actor, Ogre::Vector3 offset = Ogre::Vector3::ZERO);  //!< Slow intersection test
+    bool              Intersects(ActorPtr actor, SimVec3 offset = SimVec3(0.0f, 0.0f, 0.0f));  //!< Slow intersection test
     /// Moves the actor at most 'direction.length()' meters towards 'direction' to resolve any collisions
-    void              resolveCollisions(Ogre::Vector3 direction);
+    void              resolveCollisions(SimVec3 direction);
     /// Auto detects an ideal collision avoidance direction (front, back, left, right, up)
     /// Then moves the actor at most 'max_distance' meters towards that direction to resolve any collisions
-    void              resolveCollisions(float max_distance, bool consider_up);    
+    void              resolveCollisions(float max_distance, bool consider_up);
     float             getSteeringAngle();
     float             getMinCameraRadius() { return m_min_camera_radius; };
     int               GetNumActiveConnectedBeams(int nodeid);     //!< Returns the number of active (non bounded) beams connected to a node
@@ -338,12 +352,12 @@ public:
     void              SoftReset();
     void              SyncReset(bool reset_position);      //!< this one should be called only synchronously (without physics running in background)
     void              WriteDiagnosticDump(std::string const& filename);
-    Ogre::Vector3     GetCameraDir()                    { return (ar_nodes[ar_main_camera_node_pos].RelPosition - ar_nodes[ar_main_camera_node_dir].RelPosition).normalisedCopy(); }
-    Ogre::Vector3     GetCameraRoll()                   { return (ar_nodes[ar_main_camera_node_pos].RelPosition - ar_nodes[ar_main_camera_node_roll].RelPosition).normalisedCopy(); }
-    Ogre::Vector3     GetFFbBodyForces() const          { return m_force_sensors.out_body_forces; }
+    SimVec3     GetCameraDir()                    { return (ar_nodes[ar_main_camera_node_pos].RelPosition - ar_nodes[ar_main_camera_node_dir].RelPosition).normalisedCopy(); }
+    SimVec3     GetCameraRoll()                   { return (ar_nodes[ar_main_camera_node_pos].RelPosition - ar_nodes[ar_main_camera_node_roll].RelPosition).normalisedCopy(); }
+    SimVec3     GetFFbBodyForces() const          { return m_force_sensors.out_body_forces; }
     GfxActor*         GetGfxActor()                     { return m_gfx_actor.get(); }
     void              RequestUpdateHudFeatures()        { m_hud_features_ok = false; }
-    Ogre::Real        getMinimalCameraRadius();
+    SimReal           getMinimalCameraRadius();
     float             GetFFbHydroForces() const         { return m_force_sensors.out_hydros_forces; }
     bool              isBeingReset() const              { return m_ongoing_reset; };
     void              UpdatePropAnimInputEvents();
@@ -367,12 +381,12 @@ public:
     std::string*         ar_nodes_name = nullptr;                //!< Name in truck file, only if defined with 'nodes2'
     std::vector<float>   ar_nodes_default_loadweights;           //!< 'set_node_defaults': load weight.
     std::vector<float>   ar_nodes_override_loadweights;          //!< 'nodes': 'l' flag and number.
-    Ogre::Vector3*       ar_nodes_spawn_offsets = nullptr;       //!< Relative positions (incl. Tuning system tweaks) from the definition file, for spawn-like resetting (i.e. with terrain editor on preloaded actor).
+    SimVec3*       ar_nodes_spawn_offsets = nullptr;       //!< Relative positions (incl. Tuning system tweaks) from the definition file, for spawn-like resetting (i.e. with terrain editor on preloaded actor).
     std::vector<BitMask_t> ar_nodes_options;                     //!< merged options from 'nodes' and 'set_node_defaults'
     std::vector<float>   ar_minimass;                            //!< minimum node mass in Kg - can be scaled in-game via NBUtil
     std::vector<float>   ar_orig_minimass;                       //!< minimum node mass in Kg - original unscaled values
     std::vector<float>   ar_initial_node_masses;
-    std::vector<Ogre::Vector3> ar_initial_node_positions;        //!< Absolute world positions, for resetting to pristine state.
+    std::vector<SimVec3> ar_initial_node_positions;        //!< Absolute world positions, for resetting to pristine state.
 
     // Node additional info
     bool                 ar_minimass_skip_loaded_nodes = false;
@@ -402,15 +416,15 @@ public:
     std::vector<flare_t>      ar_flares;
     std::vector<Airbrake*>    ar_airbrakes;
     CmdKeyArray               ar_command_key; //!< BEWARE: commandkeys are indexed 1-MAX_COMMANDS!
-    Ogre::AxisAlignedBox      ar_bounding_box;     //!< standard bounding box (surrounds all nodes of an actor)
-    Ogre::AxisAlignedBox      ar_evboxes_bounding_box; //!< bounding box around nodes eligible for eventbox triggering
-    Ogre::AxisAlignedBox      ar_predicted_bounding_box;
-    
+    RoR::SimAxisAlignedBox    ar_bounding_box;     //!< standard bounding box (surrounds all nodes of an actor)
+    RoR::SimAxisAlignedBox    ar_evboxes_bounding_box; //!< bounding box around nodes eligible for eventbox triggering
+    RoR::SimAxisAlignedBox    ar_predicted_bounding_box;
+
     std::vector<wheeldetacher_t>   ar_wheeldetachers;
     std::vector<std::vector<int>>  ar_node_to_node_connections;
     std::vector<std::vector<int>>  ar_node_to_beam_connections;
-    std::vector<Ogre::AxisAlignedBox>  ar_collision_bounding_boxes; //!< smart bounding boxes, used for determining the state of an actor (every box surrounds only a subset of nodes)
-    std::vector<Ogre::AxisAlignedBox>  ar_predicted_coll_bounding_boxes;
+    std::vector<RoR::SimAxisAlignedBox>  ar_collision_bounding_boxes; //!< smart bounding boxes, used for determining the state of an actor (every box surrounds only a subset of nodes)
+    std::vector<RoR::SimAxisAlignedBox>  ar_predicted_coll_bounding_boxes;
     std::map<std::string, Ogre::MaterialPtr>  ar_managed_materials;
     std::vector<UniqueCommandKeyPair> ar_unique_commandkey_pairs; //!< UI helper for displaying command control keys to user (must be built at spawn).
 
@@ -420,9 +434,9 @@ public:
     int               ar_num_wheels = 0;
     soundsource_t     ar_soundsources[MAX_SOUNDSCRIPTS_PER_TRUCK] = {};
     int               ar_num_soundsources = 0;
-    AeroEnginePtr     ar_aeroengines[MAX_AEROENGINES] = {};
+    AeroEnginePtr     ar_aeroengines[MAX_AEROENGINES];  // class-type array: elements default-construct; no `= {}`, it would instantiate the dtor where AeroEngine is incomplete
     int               ar_num_aeroengines = 0;
-    ScrewpropPtr      ar_screwprops[MAX_SCREWPROPS] = {};
+    ScrewpropPtr      ar_screwprops[MAX_SCREWPROPS];    // ditto
     int               ar_num_screwprops = 0;
     int               ar_cabs[MAX_CABS * 3] = {};
     BuoyCachedNodeID_t ar_cabs_buoy_cache_ids[MAX_CABS] = {};
@@ -438,7 +452,7 @@ public:
     NodeNum_t         ar_camera_rail[MAX_CAMERARAIL] = {}; //!< Nodes defining camera-movement spline
     int               ar_num_camera_rails = 0;
     bool              ar_hide_in_actor_list = false;      //!< Hide in list of spawned actors (available in top menubar). Useful for fixed-place machinery, i.e. cranes.
-    Ogre::String      ar_design_name;             //!< Name of the vehicle/machine/object this actor represents
+    std::string       ar_design_name;             //!< Name of the vehicle/machine/object this actor represents
     float             ar_anim_previous_crank = 0.f;     //!< For 'animator' with flag 'torque'
     float             alb_ratio = 0.f;          //!< Anti-lock brake attribute: Regulating force
     float             alb_minspeed = 0.f;       //!< Anti-lock brake attribute;
@@ -469,10 +483,10 @@ public:
     int               ar_num_cinecams = 0;             //!< Sim attr;
     AutopilotPtr      ar_autopilot;
     float             ar_brake_force = 0.f;              //!< Physics attr; filled at spawn
-    
-    Ogre::Vector3     ar_origin = Ogre::Vector3::ZERO;                   //!< Physics state; base position for softbody nodes
+
+    SimVec3     ar_origin = SimVec3(0.0f, 0.0f, 0.0f);                   //!< Physics state; base position for softbody nodes
     int               ar_num_cameras = 0;
-    Ogre::Quaternion  ar_main_camera_dir_corr = Ogre::Quaternion::IDENTITY;              //!< Sim attr;
+    SimQuat           ar_main_camera_dir_corr = SimQuat(1.0f, 0.0f, 0.0f, 0.0f);              //!< Sim attr;
     NodeNum_t         ar_main_camera_node_pos            = 0;    //!< Sim attr; ar_camera_node_pos[0]  >= 0 ? ar_camera_node_pos[0]  : 0
     NodeNum_t         ar_main_camera_node_dir            = 0;    //!< Sim attr; ar_camera_node_dir[0]  >= 0 ? ar_camera_node_dir[0]  : 0
     NodeNum_t         ar_main_camera_node_roll           = 0;    //!< Sim attr; ar_camera_node_roll[0] >= 0 ? ar_camera_node_roll[0] : 0
@@ -480,7 +494,7 @@ public:
     NodeNum_t         ar_camera_node_dir[MAX_CAMERAS]    = {NODENUM_INVALID};  //!< Physics attr; 'camera' = frame of reference; back node
     NodeNum_t         ar_camera_node_roll[MAX_CAMERAS]   = {NODENUM_INVALID};  //!< Physics attr; 'camera' = frame of reference; left node
     bool              ar_camera_node_roll_inv[MAX_CAMERAS] = {false};              //!< Physics attr; 'camera' = frame of reference; indicates roll node is right instead of left
-    
+
     float             ar_posnode_spawn_height = 0.f;
     VehicleAIPtr      ar_vehicle_ai;
 
@@ -491,13 +505,13 @@ public:
     std::map<int, float> ar_actor_event_simulated_values;
 
     float             ar_scale = 1.f;               //!< Physics state; scale of the actor (nominal = 1.0)
-    Ogre::Real        ar_brake = 0.f;               //!< Physics state; braking intensity
+    SimReal           ar_brake = 0.f;               //!< Physics state; braking intensity
     float             ar_wheel_speed = 0.f;         //!< Physics state; wheel speed in m/s
     float             ar_wheel_spin = 0.f;          //!< Physics state; wheel speed in radians/s
     float             ar_avg_wheel_speed = 0.f;     //!< Physics state; avg wheel speed in m/s
     float             ar_hydro_dir_command = 0.f;
     float             ar_hydro_dir_state = 0.f;
-    Ogre::Real        ar_hydro_dir_wheel_display = 0.f;
+    SimReal           ar_hydro_dir_wheel_display = 0.f;
     float             ar_hydro_aileron_command = 0.f;
     float             ar_hydro_aileron_state = 0.f;
     float             ar_hydro_rudder_command = 0.f;
@@ -514,14 +528,14 @@ public:
     float             ar_rudder = 0.f;                      //!< Sim state; aircraft rudder (boat rudders are controlled in RoR::Screwprop)
     float             ar_aileron = 0.f;                     //!< Sim state; aircraft aileron
     int               ar_aerial_flap = 0;                 //!< Sim state; state of aircraft flaps (values: 0-5)
-    Ogre::Vector3     ar_fusedrag = Ogre::Vector3::ZERO;                    //!< Physics state
+    SimVec3     ar_fusedrag = SimVec3(0.0f, 0.0f, 0.0f);                    //!< Physics state
     std::string       ar_filename;                    //!< Attribute; filled at spawn
     std::string       ar_filehash;                    //!< Attribute; filled at spawn
     int               ar_airbrake_intensity = 0;          //!< Physics state; values 0-5
     int               ar_net_source_id = 0;               //!< Unique ID of remote player who spawned this actor
     int               ar_net_stream_id = 0;
     std::map<int,int> ar_net_stream_results;
-    Ogre::Timer       ar_net_timer;
+    SimTimer          ar_net_timer;
     unsigned long     ar_net_last_update_time = 0;
     float             ar_collision_range = DEFAULT_COLLISION_RANGE;             //!< Physics attr
     float             ar_top_speed = 0.f;                   //!< Sim state
@@ -563,6 +577,9 @@ public:
     DashBoardManagerPtr ar_dashboard;                   //!< Gfx state; Dashboard manager (HUD element manager)
 
 
+    // Ownership
+    ActorManager*     m_actor_manager = nullptr;         //!< The manager that owns this actor; set at construction, replaces the former `App::` singleton lookups.
+
     // Gameplay state
     ActorState        ar_state = ActorState::LOCAL_SIMULATED;
     ActorPtrVec       ar_linked_actors;                 //!< BEWARE: Includes indirect links, see `DetermineLinkedActors()`; Other actors linked using 'hooks/ties/ropes/slidenodes'; use `MSG_SIM_ACTOR_LINKING_REQUESTED`
@@ -571,10 +588,10 @@ public:
     bool              ar_muted_by_peeropt = false;      //!< Muted by user in multiplayer (see `RoRnet::PEEROPT_MUTE_ACTORS`).
 
     // Repair state
-    Ogre::Vector3     m_rotation_request_center = Ogre::Vector3::ZERO;
+    SimVec3     m_rotation_request_center = SimVec3(0.0f, 0.0f, 0.0f);
     float             m_rotation_request = 0.f;         //!< Accumulator
     int               m_anglesnap_request = 0;        //!< Accumulator
-    Ogre::Vector3     m_translation_request = Ogre::Vector3::ZERO;      //!< Accumulator
+    SimVec3     m_translation_request = SimVec3(0.0f, 0.0f, 0.0f);      //!< Accumulator
 
     // Realtime node/beam structure editing helpers
     bool                    ar_nb_initialized = false;
@@ -611,32 +628,33 @@ public:
 
 private:
 
-    bool              CalcForcesEulerPrepare(bool doUpdate); 
-    void              CalcAircraftForces(bool doUpdate);   
-    void              CalcForcesEulerCompute(bool doUpdate, int num_steps); 
+    bool              CalcForcesEulerPrepare(bool doUpdate);
+    void              CalcAircraftForces(bool doUpdate);
+    void              CalcForcesEulerCompute(bool doUpdate, int num_steps);
     void              CalcAnimators(hydrobeam_t const& hydrobeam, float &cstate, int &div);
-    void              CalcBeams(bool trigger_hooks);       
-    void              CalcBeamsInterActor();               
-    void              CalcBuoyance(bool doUpdate);         
-    void              CalcCommands(bool doUpdate);         
-    void              CalcCabCollisions();                 
-    void              CalcDifferentials();                 
-    void              CalcForceFeedback(bool doUpdate);    
-    void              CalcFuseDrag();                      
-    void              CalcHooks();                         
-    void              CalcHydros();                        
-    void              CalcMouse();                         
+    void              CalcBeams(bool trigger_hooks);
+    void              CalcBeamsInterActor();
+    void              CalcBuoyance(bool doUpdate);
+    void              CalcCommands(bool doUpdate);
+    void              CalcCabCollisions();
+    void              CalcDifferentials();
+    void              CalcForceFeedback(bool doUpdate);
+    void              CalcFuseDrag();
+    void              CalcHooks();
+    void              CalcHydros();
+    void              CalcMouse();
     void              CalcNodes();
     void              CalcEventBoxes();
-    void              CalcReplay();                        
-    void              CalcRopes();                         
-    void              CalcShocks(bool doUpdate, int num_steps); 
-    void              CalcShocks2(int i, Ogre::Real difftoBeamL, Ogre::Real &k, Ogre::Real &d, Ogre::Real v);
-    void              CalcShocks3(int i, Ogre::Real difftoBeamL, Ogre::Real &k, Ogre::Real &d, Ogre::Real v);
-    void              CalcTriggers(int i, Ogre::Real difftoBeamL, bool update_hooks);
-    void              CalcTies();                          
-    void              CalcTruckEngine(bool doUpdate);      
-    void              CalcWheels(bool doUpdate, int num_steps); 
+    void              CalcReplay();
+    void              CalcRopes();
+    void              CalcShocks(bool doUpdate, int num_steps);
+    void              CalcShocks2(int i, SimReal difftoBeamL, SimReal &k, SimReal &d, SimReal v);
+    void              CalcShocks3(int i, SimReal difftoBeamL, SimReal &k, SimReal &d, SimReal v);
+    void              CalcTriggers(int i, SimReal difftoBeamL, bool update_hooks);
+    void              CalcTies();
+    void              CalcTruckEngine(bool doUpdate);
+    void              CalcWheels(bool doUpdate, int num_steps);
+    void              DisposePhysicsResources(); //!< Physics-owned tail of dispose(); caller must first stop/join simulation work.
 
     void              DetermineLinkedActors();
     void              calcNodeConnectivityGraph();
@@ -649,11 +667,11 @@ private:
     /// Virtually moves the actor at most 'direction.length()' meters towards 'direction' trying to resolve any collisions
     /// Returns a minimal offset by which the actor needs to be moved to resolve any collisions
     //  Both PointColDetectors need to be updated accordingly before calling this
-    Ogre::Vector3     calculateCollisionOffset(Ogre::Vector3 direction);
+    SimVec3     calculateCollisionOffset(SimVec3 direction);
     /// @param actor which actor to retrieve the closest Rail from
     /// @param node which SlideNode is being checked against
     /// @return a pair containing the rail, and the distant to the SlideNode
-    std::pair<RailGroup*, Ogre::Real> GetClosestRailOnActor( ActorPtr actor, const SlideNode& node);
+    std::pair<RailGroup*, SimReal> GetClosestRailOnActor( ActorPtr actor, const SlideNode& node);
 
     // -------------------- data -------------------- //
 
@@ -669,22 +687,22 @@ private:
     float             m_avionic_chatter_timer = 11.f;      //!< Sound fx state (some pseudo random number,  doesn't matter)
     PointColDetector* m_inter_point_col_detector = nullptr;   //!< Physics
     PointColDetector* m_intra_point_col_detector = nullptr;   //!< Physics
-    
-    Ogre::Vector3     m_avg_node_position = Ogre::Vector3::ZERO;          //!< average node position
-    Ogre::Real        m_min_camera_radius = 0.f;
-    Ogre::Vector3     m_avg_node_position_prev = Ogre::Vector3::ZERO;
-    Ogre::Vector3     m_avg_node_velocity = Ogre::Vector3::ZERO;          //!< average node velocity (compared to the previous frame step)
+
+    SimVec3     m_avg_node_position = SimVec3(0.0f, 0.0f, 0.0f);          //!< average node position
+    SimReal           m_min_camera_radius = 0.f;
+    SimVec3     m_avg_node_position_prev = SimVec3(0.0f, 0.0f, 0.0f);
+    SimVec3     m_avg_node_velocity = SimVec3(0.0f, 0.0f, 0.0f);          //!< average node velocity (compared to the previous frame step)
     float             m_stabilizer_shock_sleep = 0.f;     //!< Sim state
     Replay*           m_replay_handler = nullptr;
     NodeNum_t         m_mouse_grab_node = NODENUM_INVALID;  //!< Sim state; node currently being dragged by user
-    Ogre::Vector3     m_mouse_grab_pos = Ogre::Vector3::ZERO;
+    SimVec3     m_mouse_grab_pos = SimVec3(0.0f, 0.0f, 0.0f);
     float             m_mouse_grab_move_force = 0.f;
     float             m_spawn_rotation = 0.f;
-    Ogre::Timer       m_reset_timer;
-    Ogre::Vector3     m_camera_gforces_accu = Ogre::Vector3::ZERO;      //!< Accumulator for 'camera' G-forces
-    Ogre::Vector3     m_camera_gforces = Ogre::Vector3::ZERO;           //!< Physics state (global)
-    Ogre::Vector3     m_camera_local_gforces_cur = Ogre::Vector3::ZERO; //!< Physics state (camera local)
-    Ogre::Vector3     m_camera_local_gforces_max = Ogre::Vector3::ZERO; //!< Physics state (camera local)
+    SimTimer          m_reset_timer;
+    SimVec3     m_camera_gforces_accu = SimVec3(0.0f, 0.0f, 0.0f);      //!< Accumulator for 'camera' G-forces
+    SimVec3     m_camera_gforces = SimVec3(0.0f, 0.0f, 0.0f);           //!< Physics state (global)
+    SimVec3     m_camera_local_gforces_cur = SimVec3(0.0f, 0.0f, 0.0f); //!< Physics state (camera local)
+    SimVec3     m_camera_local_gforces_max = SimVec3(0.0f, 0.0f, 0.0f); //!< Physics state (camera local)
     float             m_stabilizer_shock_ratio = 0.f;   //!< Physics state
     int               m_stabilizer_shock_request = 0; //!< Physics state; values: { -1, 0, 1 }
     Differential*     m_axle_diffs[1+MAX_WHEELS/2] = {};//!< Physics
@@ -737,7 +755,7 @@ private:
 
     /// @name Light states
     /// @{
-    GfxFlaresMode     m_flares_mode = GfxFlaresMode::NONE;       //!< Snapshot of cvar 'gfx_flares_mode' on spawn.
+    GfxFlaresMode     m_flares_mode{};                            //!< Snapshot of cvar 'gfx_flares_mode' on spawn; zero is NONE.
     BitMask_t         m_lightmask = 0;                           //!< RoRnet::Lightmask
     BitMask_t         m_flaregroups_no_import = 0;               //!< RoRnet::Lightmask
     bool              m_blinker_autoreset = false;               //!< When true, we're steering and blinker will turn off automatically.
@@ -745,7 +763,7 @@ private:
     bool              m_blinker_right_lit = false;               //!< Blinking state of right turn signal
     /// @}
 
-    
+
     bool m_slidenodes_locked:1;    //!< Physics state; Are SlideNodes locked?
     bool m_net_initialized:1;
     bool m_water_contact:1;        //!< Scripting state
@@ -762,15 +780,15 @@ private:
     {
         inline void Reset()
         {
-            accu_body_forces    = Ogre::Vector3::ZERO;
+            accu_body_forces    = SimVec3(0.0f, 0.0f, 0.0f);
             accu_hydros_forces  = 0;
-            out_body_forces     = Ogre::Vector3::ZERO;
+            out_body_forces     = SimVec3(0.0f, 0.0f, 0.0f);
             out_hydros_forces   = 0;
         };
 
-        Ogre::Vector3 accu_body_forces;
+        SimVec3 accu_body_forces;
         float         accu_hydros_forces;
-        Ogre::Vector3 out_body_forces;
+        SimVec3 out_body_forces;
         float         out_hydros_forces;
     } m_force_sensors; //!< Data for ForceFeedback devices
 

@@ -29,16 +29,35 @@
 
 #pragma once
 
-#include "Application.h"
 #include "ForwardDeclarations.h"
 #include "SimConstants.h"
 #include "BitFlags.h"
 #include "CmdKeyInertia.h"
-#include "InputEngine.h"
+#include "SimReal.h"
+#include "Vec3.h"
+#include "VehicleTypes.h"
 
+#include <array>
+#include <cstring> // memset() in the POD constructors
 #include <memory>
-#include <Ogre.h>
-#include <rapidjson/document.h>
+#include <string>
+#include <type_traits>
+#include <unordered_map>
+#include <vector>
+
+#ifndef TL_SOLVER_STANDALONE
+    // The specific OGRE headers this file's value types actually need - not
+    // the <Ogre.h> umbrella. OgrePrerequisites forward-declares the renderer
+    // classes held here by pointer (SceneNode, BillboardSet, Light).
+#   include <OgrePrerequisites.h>
+#   include <OgreVector.h>
+#   include <OgreQuaternion.h>
+#   include <OgreColourValue.h>
+#   include <rapidjson/document.h>
+#else
+    // Renderer objects are held by pointer only; declarations suffice.
+#   include "OgreFwd.h"
+#endif
 
 namespace RoR {
 
@@ -57,6 +76,50 @@ enum CollisionEventFilter: short
 
 /// @addtogroup Physics
 /// @{
+
+/// The vector type stored in solver node/beam state. In the full application
+/// this IS `Ogre::Vector3`, so no behavior, arithmetic, or layout can change;
+/// a standalone solver build substitutes the OGRE-free `RoR::Vec3` instead
+/// (ROADMAP 1.2 Step 5). The asserts below are the contract both sides rely
+/// on: three contiguous floats, nothing else. The V-2 audit established this
+/// makes the swap a compile-time-only change with zero binary impact.
+#if defined(TL_SOLVER_STANDALONE)
+typedef Vec3 SimVec3;
+/// Storage stand-ins whose layout, defaults and constructor argument order
+/// match the OGRE originals (identity quaternion; white colour). Math on them
+/// stays application-side.
+struct SimQuat
+{
+    float w, x, y, z;
+    SimQuat() : w(1.f), x(0.f), y(0.f), z(0.f) {}
+    SimQuat(float w_, float x_, float y_, float z_) : w(w_), x(x_), y(y_), z(z_) {}
+};
+struct SimColour
+{
+    float r, g, b, a;
+    SimColour() : r(1.f), g(1.f), b(1.f), a(1.f) {}
+    SimColour(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
+};
+#else
+typedef Ogre::Vector3 SimVec3;
+typedef Ogre::Quaternion SimQuat;
+typedef Ogre::ColourValue SimColour;
+#endif
+static_assert(sizeof(SimVec3) == 3 * sizeof(float), "SimVec3 must be exactly three floats");
+static_assert(std::is_standard_layout<SimVec3>::value, "SimVec3 must be standard-layout");
+static_assert(sizeof(Vec3) == sizeof(SimVec3), "Vec3 and SimVec3 must be layout-interchangeable");
+static_assert(sizeof(SimQuat) == 4 * sizeof(float), "SimQuat must be exactly four floats");
+static_assert(sizeof(SimColour) == 4 * sizeof(float), "SimColour must be exactly four floats");
+
+struct eventsource_t //!< Scripting; here rather than in Collisions.h so the physics loop's event-box code needs no collision-world header
+{
+    std::string       es_instance_name;  //!< Specified by user when calling "GameScript::spawnObject()"
+    std::string       es_box_name;       //!< Specified in ODEF file as "event"
+    SimQuat           es_direction;
+    int               es_script_handler; //!< AngelScript function ID
+    int               es_cbox;           //!< Collision box ID
+    bool              es_enabled;
+};
 
 enum BeamType: short
 {
@@ -215,7 +278,7 @@ enum EngineTriggerType
     TRG_ENGINE_ACC       = 2,
     TRG_ENGINE_RPM       = 3,
     TRG_ENGINE_SHIFTUP   = 4,
-    TRG_ENGINE_SHIFTDOWN = 5 
+    TRG_ENGINE_SHIFTDOWN = 5
 };
 
 /// @addtogroup Aerial
@@ -263,16 +326,16 @@ struct node_t
     node_t()               { memset(this, 0, sizeof(node_t)); nd_coll_bbox_id = INVALID_BBOX; }
     node_t(size_t _pos)    { memset(this, 0, sizeof(node_t)); nd_coll_bbox_id = INVALID_BBOX; pos = static_cast<short>(_pos); }
 
-    Ogre::Vector3   RelPosition;             //!< relative to the local physics origin (one origin per actor) (shaky)
-    Ogre::Vector3   AbsPosition;             //!< absolute position in the world (shaky)
-    Ogre::Vector3   Velocity;
-    Ogre::Vector3   Forces;
+    SimVec3         RelPosition;             //!< relative to the local physics origin (one origin per actor) (shaky)
+    SimVec3         AbsPosition;             //!< absolute position in the world (shaky)
+    SimVec3         Velocity;
+    SimVec3         Forces;
 
-    Ogre::Real      mass;
-    Ogre::Real      buoyancy;
-    Ogre::Real      friction_coef;
-    Ogre::Real      surface_coef;
-    Ogre::Real      volume_coef;
+    SimReal         mass;
+    SimReal         buoyancy;
+    SimReal         friction_coef;
+    SimReal         surface_coef;
+    SimReal         volume_coef;
 
     NodeNum_t       pos;                     //!< This node's index in Actor::ar_nodes array.
     int16_t         nd_coll_bbox_id;         //!< Optional attribute (-1 = none) - multiple collision bounding boxes defined in truckfile
@@ -294,9 +357,9 @@ struct node_t
     bool            nd_no_mouse_grab:1;      //!< Attr; User-defined
     bool            nd_cinecam_node:1;       //!< Attr; User-defined
 
-    Ogre::Real      nd_avg_collision_slip;   //!< Physics state; average slip velocity across the last few physics frames
-    Ogre::Vector3   nd_last_collision_slip;  //!< Physics state; last collision slip vector
-    Ogre::Vector3   nd_last_collision_force; //!< Physics state; last collision force
+    SimReal         nd_avg_collision_slip;   //!< Physics state; average slip velocity across the last few physics frames
+    SimVec3         nd_last_collision_slip;  //!< Physics state; last collision slip vector
+    SimVec3         nd_last_collision_force; //!< Physics state; last collision force
     ground_model_t* nd_last_collision_gm;    //!< Physics state; last collision 'ground model' (surface definition)
 };
 
@@ -396,6 +459,15 @@ struct soundsource_t
     int type;
 };
 
+enum class WheelDefinitionSource
+{
+    WHEELS,
+    WHEELS2,
+    MESHWHEELS,
+    MESHWHEELS2,
+    FLEXBODYWHEELS
+};
+
 struct wheel_t
 {
     int         wh_num_nodes;
@@ -408,22 +480,22 @@ struct wheel_t
     node_t*     wh_axis_node_0;
     node_t*     wh_axis_node_1;
     WheelPropulsion wh_propulsed;
-    Ogre::Real  wh_radius;
-    Ogre::Real  wh_rim_radius;
-    Ogre::Real  wh_speed;             //!< Current wheel speed in m/s
-    Ogre::Real  wh_avg_speed;         //!< Internal physics state; Do not read from this
-    Ogre::Real  wh_alb_coef;          //!< Sim state; Current anti-lock  brake modulation ratio
-    Ogre::Real  wh_tc_coef;           //!< Sim state; Current traction control modulation ratio
-    Ogre::Real  wh_mass;              //!< Total rotational mass of the wheel
-    Ogre::Real  wh_torque;            //!< Internal physics state; Do not read from this
-    Ogre::Real  wh_last_torque;       //!< Last internal forces (engine / brakes / diffs)
-    Ogre::Real  wh_last_retorque;     //!< Last external forces (friction, ...)
+    SimReal     wh_radius;
+    SimReal     wh_rim_radius;
+    SimReal     wh_speed;             //!< Current wheel speed in m/s
+    SimReal     wh_avg_speed;         //!< Internal physics state; Do not read from this
+    SimReal     wh_alb_coef;          //!< Sim state; Current anti-lock  brake modulation ratio
+    SimReal     wh_tc_coef;           //!< Sim state; Current traction control modulation ratio
+    SimReal     wh_mass;              //!< Total rotational mass of the wheel
+    SimReal     wh_torque;            //!< Internal physics state; Do not read from this
+    SimReal     wh_last_torque;       //!< Last internal forces (engine / brakes / diffs)
+    SimReal     wh_last_retorque;     //!< Last external forces (friction, ...)
     float       wh_net_rp;
     float       wh_width;
     bool        wh_is_detached;
 
     // Editing & Export (not used in simulation)
-    RigDef::Keyword wh_arg_keyword;
+    WheelDefinitionSource wh_arg_keyword;
     int             wh_arg_num_rays;
     NodeNum_t       wh_arg_rigidity_node;
     float           wh_arg_rim_spring;      //!< Not used by 'wheels' (1) and 'meshwheels' (1).
@@ -438,10 +510,10 @@ struct wheel_t
     // Debug
     float debug_rpm;
     float debug_torque;
-    Ogre::Vector3 debug_vel;
-    Ogre::Vector3 debug_slip;
-    Ogre::Vector3 debug_force;
-    Ogre::Vector3 debug_scaled_cforce;
+    SimVec3 debug_vel;
+    SimVec3 debug_slip;
+    SimVec3 debug_force;
+    SimVec3 debug_scaled_cforce;
 };
 
 struct wheeldetacher_t
@@ -562,7 +634,7 @@ struct command_t
     bool trigger_cmdkeyblock_state = false;  //!< identifies blocked F-commands for triggers
     std::vector<commandbeam_t> beams;
     std::vector<int> rotators;
-    Ogre::String description;
+    std::string description;
     RoR::CmdKeyInertia rotator_inertia;
     RoR::CmdKeyInertia command_inertia;
 };
@@ -573,7 +645,7 @@ struct hydrobeam_t //!< beams updating length based on simulation variables, gen
     float     hb_ref_length{0}; //!< Idle length in meters
     float     hb_speed{0};      //!< Rate of change
     BitMask_t hb_flags{0};      //!< Only for 'hydros'
-    BitMask_t hb_anim_flags{0}; //!< Only for 'animators' 
+    BitMask_t hb_anim_flags{0}; //!< Only for 'animators'
     float     hb_anim_param{0}; //!< Only for 'animators'
     RoR::CmdKeyInertia  hb_inertia;
 };
@@ -623,7 +695,7 @@ struct PropAnimKeyState
     bool eventlock_present = false;
     bool event_active_prev = false;
     bool anim_active = false;
-    events event_id = EV_MODE_LAST; // invalid
+    int event_id = -1; // InputEngine event ID; negative means invalid.
 };
 
 /// For backwards compatibility of the 'triggers' feature, the commandkey array must support negative indices of any size without breaking memory.
@@ -683,18 +755,18 @@ struct collision_box_t
     bool enabled;
     CollisionEventFilter event_filter;
     short eventsourcenum;
-    Ogre::Vector3 lo;           //!< absolute collision box
-    Ogre::Vector3 hi;           //!< absolute collision box
-    Ogre::Vector3 center;       //!< center of rotation
-    Ogre::Quaternion rot;       //!< rotation
-    Ogre::Quaternion unrot;     //!< rotation
-    Ogre::Vector3 selfcenter;   //!< center of self rotation
-    Ogre::Quaternion selfrot;   //!< self rotation
-    Ogre::Quaternion selfunrot; //!< self rotation
-    Ogre::Vector3 relo;         //!< relative collision box
-    Ogre::Vector3 rehi;         //!< relative collision box
-    Ogre::Vector3 campos;       //!< camera position
-    Ogre::Vector3 debug_verts[8];//!< box corners in absolute world position
+    SimVec3 lo;           //!< absolute collision box
+    SimVec3 hi;           //!< absolute collision box
+    SimVec3 center;       //!< center of rotation
+    SimQuat rot;          //!< rotation
+    SimQuat unrot;        //!< rotation
+    SimVec3 selfcenter;   //!< center of self rotation
+    SimQuat selfrot;      //!< self rotation
+    SimQuat selfunrot;    //!< self rotation
+    SimVec3 relo;         //!< relative collision box
+    SimVec3 rehi;         //!< relative collision box
+    SimVec3 campos;       //!< camera position
+    SimVec3 debug_verts[8];//!< box corners in absolute world position
     std::string reverb_preset_name; //!< name of the reverb preset that applies to the inside of the collision box
 };
 typedef std::vector<collision_box_t*> CollisionBoxPtrVec;
@@ -718,12 +790,12 @@ struct ground_model_t
     //! if >1 then liquid is Dilatant fluid (less common)
     float flow_behavior_index;
 
-    
+
     float solid_ground_level;       //!< how deep the solid ground is
     float drag_anisotropy;          //!< Upwards/Downwards drag anisotropy
 
     int fx_type;
-    Ogre::ColourValue fx_colour;
+    SimColour fx_colour;
     char name[256];
     char basename[256];
     char particle_name[256];
@@ -760,8 +832,8 @@ struct FreeForce
     ActorPtr             ffc_base_actor;
     NodeNum_t            ffc_base_node = NODENUM_INVALID;
     // Direction-specific params:
-    Ogre::Vector3        ffc_force_const_direction = Ogre::Vector3::ZERO; //!< Expected to be normalized; only effective with `FreeForceType::CONSTANT`
-    Ogre::Vector3        ffc_target_coords = Ogre::Vector3::ZERO;
+    SimVec3              ffc_force_const_direction = SimVec3(0.0f, 0.0f, 0.0f); //!< Expected to be normalized; only effective with `FreeForceType::CONSTANT`
+    SimVec3              ffc_target_coords = SimVec3(0.0f, 0.0f, 0.0f);
     ActorPtr             ffc_target_actor;
     NodeNum_t            ffc_target_node = NODENUM_INVALID;
     // Half-beam specific params:
@@ -779,11 +851,17 @@ struct FreeForce
     float                ffc_halfb_maxnegstress = 0.f;
 };
 
+#ifndef TL_SOLVER_STANDALONE
+// Message-layer structs: game-loop requests carrying OGRE spawn transforms and
+// rapidjson savegame state. The standalone solver has no message loop, and
+// keeping these out of that build is what lets this header compile without
+// OGRE. Nothing below participates in the physics substep itself.
+
 /// Common for ADD and MODIFY requests; tailored for use with AngelScript thru `GameScript::pushMessage()`.
 struct FreeForceRequest
 {
     // AngelScript `dictionary` converts all primitives to `double` or `int64`, see 'scriptdictionary.cpp', function `Set()`
-    
+
     // common params:
     int64_t ffr_id = FREEFORCEID_INVALID;
     int64_t ffr_type = (int64_t)FreeForceType::DUMMY;
@@ -806,14 +884,25 @@ struct FreeForceRequest
 
 /// @} // addtogroup Physics
 
+#else // TL_SOLVER_STANDALONE
+// The spawn-request structs above are absent; declarations keep by-value
+// parameters in application API declarations (never defined standalone) legal.
+struct FreeForceRequest;
+#endif // TL_SOLVER_STANDALONE (spawn-request structs)
+
+/// Plain metadata (pure std types); `Actor::authors` requires it complete in
+/// both builds since the constructor moved standalone (V-71).
 struct authorinfo_t
 {
     int id;
-    Ogre::String type;
-    Ogre::String name;
-    Ogre::String email;
+    std::string type;
+    std::string name;
+    std::string email;
 };
 
+/// Consumed by `Actor::Actor` (relocated to the standalone force-loop TU in
+/// V-71), so the struct stays visible standalone; only its rapidjson savegame
+/// payload is application-only.
 struct ActorSpawnRequest
 {
     ActorSpawnRequest();
@@ -833,9 +922,9 @@ struct ActorSpawnRequest
     ActorInstanceID_t   asr_instance_id = ACTORINSTANCEID_INVALID; //!< Optional; see `ActorManager::GetActorNextInstanceID()`;
     CacheEntryPtr       asr_cache_entry; //!< Optional, overrides 'asr_filename' and 'asr_cache_entry_num'
     std::string         asr_filename;    //!< Can be in "Bundle-qualified" format, i.e. "mybundle.zip:myactor.truck"
-    Ogre::String        asr_config;
-    Ogre::Vector3       asr_position = Ogre::Vector3::ZERO;
-    Ogre::Quaternion    asr_rotation = Ogre::Quaternion::ZERO;
+    std::string         asr_config;
+    SimVec3             asr_position = SimVec3(0.0f, 0.0f, 0.0f);
+    SimQuat             asr_rotation = SimQuat(0.0f, 0.0f, 0.0f, 0.0f); //!< OGRE's `Quaternion::ZERO`, not identity (preserved verbatim)
     collision_box_t*    asr_spawnbox = nullptr;
     CacheEntryPtr       asr_skin_entry;
     CacheEntryPtr       asr_tuneup_entry; //!< Only filled when user selected a saved/downloaded .tuneup mod in SelectorUI.
@@ -850,10 +939,14 @@ struct ActorSpawnRequest
     bool                asr_free_position = false;   //!< Disables the automatic spawn position adjustment
     bool                asr_enter = true;
     bool                asr_terrn_machine = false;   //!< This is a fixed machinery
+#ifndef TL_SOLVER_STANDALONE
     std::shared_ptr<rapidjson::Document>
                         asr_saved_state;             //!< Pushes msg MODIFY_ACTOR (type RESTORE_SAVED) after spawn.
+#endif
 };
 
+/// Emitted by the physics loop itself (anti-explosion reset), so it stays
+/// visible standalone; only its rapidjson payload is application-only.
 struct ActorModifyRequest
 {
     ActorModifyRequest();
@@ -874,12 +967,14 @@ struct ActorModifyRequest
 
     ActorInstanceID_t   amr_actor = ACTORINSTANCEID_INVALID;// not ActorPtr because it's not thread-safe
     Type                amr_type;
+#ifndef TL_SOLVER_STANDALONE
     std::shared_ptr<rapidjson::Document>
-                        amr_saved_state;
+                        amr_saved_state; //!< Application-only payload; the physics loop's reset request never carries one
+#endif
     CacheEntryPtr       amr_addonpart; //!< Primary method of specifying cache entry.
     std::string         amr_addonpart_fname; //!< Fallback method in case CacheEntry doesn't exist anymore - that means mod was uninstalled in the meantime. Used by REMOVE_ADDONPART_AND_RELOAD.
-    Ogre::Vector3       amr_softrespawn_position; //!< Position to use with `SOFT_RESPAWN`.
-    Ogre::Quaternion    amr_softrespawn_rotation; //!< Rotation to use with `SOFT_RESPAWN`; use `TObjParser::CalcRotation()` to calculate quaternion from XYZ like in TOBJ file.
+    SimVec3             amr_softrespawn_position; //!< Position to use with `SOFT_RESPAWN`.
+    SimQuat             amr_softrespawn_rotation; //!< Rotation to use with `SOFT_RESPAWN`; use `TObjParser::CalcRotation()` to calculate quaternion from XYZ like in TOBJ file.
 };
 
 enum class ActorLinkingRequestType

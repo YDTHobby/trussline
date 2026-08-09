@@ -26,9 +26,11 @@
 
 #include "SlideNode.h"
 
-#include "Actor.h"
-#include "Application.h"
 #include "SimData.h"
+#include "SlideNodeMath.h"
+#include "Vec3Ogre.h"
+
+#include <cassert>
 
 using namespace RoR;
 
@@ -48,17 +50,6 @@ using namespace RoR;
  * @param tp end point of beam being projected
  * @return point is space from origin
  */
-Ogre::Vector3 NearestPointOnLine(const Ogre::Vector3& pt1, const Ogre::Vector3& pt2, const Ogre::Vector3& tp)
-{
-    Ogre::Vector3 a = tp - pt1;
-    Ogre::Vector3 b = pt2 - pt1;
-    Ogre::Real len = b.normalise();
-
-    len = std::max(0.0f, std::min(a.dotProduct(b), len));
-
-    return pt1 + b * len;
-}
-
 // SLIDE NODES IMPLEMENTATION //////////////////////////////////////////////////
 SlideNode::SlideNode(node_t* slidingNode, RailGroup* slidingRail):
 
@@ -72,7 +63,7 @@ SlideNode::SlideNode(node_t* slidingNode, RailGroup* slidingRail):
     m_initial_threshold(0.0f),
     m_cur_threshold(0.0f),
     m_spring_rate(9000000),
-    m_break_force(std::numeric_limits<Ogre::Real>::infinity()), // beam won't break
+    m_break_force(std::numeric_limits<SimReal>::infinity()), // beam won't break
 
     m_attach_rate(1.0f),
     m_attach_distance(0.1f),
@@ -81,7 +72,7 @@ SlideNode::SlideNode(node_t* slidingNode, RailGroup* slidingRail):
     sn_slide_broken(false)
 {
     // make sure they exist
-    ROR_ASSERT( m_sliding_node );
+    assert( m_sliding_node );
 }
 
 void SlideNode::UpdateForces(float dt)
@@ -99,19 +90,19 @@ void SlideNode::UpdateForces(float dt)
         m_cur_threshold -= (m_attach_rate * dt);
     }
 
-    Ogre::Vector3 perpForces = this->CalcCorrectiveForces();
+    Vec3 perpForces = this->CalcCorrectiveForces();
     // perpendicular Forces are distributed according to the position along the Beam
     if (perpForces.length() > m_break_force)
     {
         sn_slide_broken = true;
     }
 
-    m_sliding_node->Forces += -perpForces;
-    m_sliding_beam->p1->Forces += perpForces * (1 - m_node_forces_ratio);
-    m_sliding_beam->p2->Forces += perpForces * m_node_forces_ratio;
+    m_sliding_node->Forces += ToOgreVector3(-perpForces);
+    m_sliding_beam->p1->Forces += ToOgreVector3(perpForces * (1 - m_node_forces_ratio));
+    m_sliding_beam->p2->Forces += ToOgreVector3(perpForces * m_node_forces_ratio);
 }
 
-RailSegment* RailGroup::FindClosestSegment(const Ogre::Vector3& point)
+RailSegment* RailGroup::FindClosestSegment(const Vec3& point)
 {
     float closest_dist_sq = SlideNode::getLenTo(&this->rg_segments[0], point);
     size_t closest_seg = 0;
@@ -129,7 +120,7 @@ RailSegment* RailGroup::FindClosestSegment(const Ogre::Vector3& point)
     return &this->rg_segments[closest_seg];
 }
 
-RailSegment* RailSegment::CheckCurSlideSegment(const Ogre::Vector3& point)
+RailSegment* RailSegment::CheckCurSlideSegment(const Vec3& point)
 {
     float closest_dist_sq = SlideNode::getLenTo(this, point);
     RailSegment* closest_seg = this;
@@ -166,90 +157,90 @@ void SlideNode::UpdatePosition()
     // only do calcs if we have a beam to slide on
     if (!m_sliding_beam || m_sliding_beam->bm_broken)
     {
-        m_ideal_position = m_sliding_node->AbsPosition;
+        m_ideal_position = ToVec3(m_sliding_node->AbsPosition);
         return;
     }
 
     // find which beam to use
-    m_cur_rail_seg = m_cur_rail_seg->CheckCurSlideSegment(m_sliding_node->AbsPosition);
+    m_cur_rail_seg = m_cur_rail_seg->CheckCurSlideSegment(ToVec3(m_sliding_node->AbsPosition));
     m_sliding_beam = m_cur_rail_seg->rs_beam;
 
     // Get vector for beam
-    Ogre::Vector3 b = m_sliding_beam->p2->AbsPosition - m_sliding_beam->p1->AbsPosition;
+    Vec3 b = ToVec3(m_sliding_beam->p2->AbsPosition) - ToVec3(m_sliding_beam->p1->AbsPosition);
 
     // pre-compute normal
-    const Ogre::Real bLen = b.normalise();
+    const SimReal bLen = b.normalise();
 
     // Get dot product along the b beam
-    const Ogre::Real aDotBUnit = (m_sliding_node->AbsPosition - m_sliding_beam->p1->AbsPosition).dotProduct(b);
+    const SimReal aDotBUnit = (ToVec3(m_sliding_node->AbsPosition) - ToVec3(m_sliding_beam->p1->AbsPosition)).dotProduct(b);
 
     // constrain Value between the two end points
-    const Ogre::Real len = std::max(0.0f, std::min(aDotBUnit, bLen));
-    m_ideal_position = m_sliding_beam->p1->AbsPosition + b * len;
+    const SimReal len = std::max(0.0f, std::min(aDotBUnit, bLen));
+    m_ideal_position = ToVec3(m_sliding_beam->p1->AbsPosition) + b * len;
 
     // calculate(cache) the ratio between the the two end points,
     // if bLen = 0.0f it means the beam is zero length so pick an end point
     m_node_forces_ratio = (bLen > 0.0f) ? len / bLen : 0.0f;
 }
 
-const Ogre::Vector3& SlideNode::GetSlideNodePosition() const
+Vec3 SlideNode::GetSlideNodePosition() const
 {
-    return m_sliding_node->AbsPosition;
+    return ToVec3(m_sliding_node->AbsPosition);
 }
 
 void SlideNode::ResetPositions()
 {
     if (m_cur_railgroup != nullptr)
     {
-        m_cur_rail_seg = m_cur_railgroup->FindClosestSegment(m_sliding_node->AbsPosition);
+        m_cur_rail_seg = m_cur_railgroup->FindClosestSegment(ToVec3(m_sliding_node->AbsPosition));
         m_sliding_beam = (m_cur_rail_seg ? m_cur_rail_seg->rs_beam : nullptr);
         this->UpdatePosition();
     }
 }
 
-Ogre::Real SlideNode::getLenTo(const RailGroup* group, const Ogre::Vector3& point)
+SimReal SlideNode::getLenTo(const RailGroup* group, const Vec3& point)
 {
     if (!group)
-        return std::numeric_limits<Ogre::Real>::infinity();
+        return std::numeric_limits<SimReal>::infinity();
 
     return getLenTo(&group->rg_segments[0], point);
 }
 
-Ogre::Real SlideNode::getLenTo(const RailSegment* rail, const Ogre::Vector3& point)
+SimReal SlideNode::getLenTo(const RailSegment* rail, const Vec3& point)
 {
     if (!rail)
-        return std::numeric_limits<Ogre::Real>::infinity();
+        return std::numeric_limits<SimReal>::infinity();
 
     return getLenTo(rail->rs_beam, point);
 }
 
-Ogre::Real SlideNode::getLenTo(const beam_t* beam, const Ogre::Vector3& point)
+SimReal SlideNode::getLenTo(const beam_t* beam, const Vec3& point)
 {
     if (!beam)
-        return std::numeric_limits<Ogre::Real>::infinity();
+        return std::numeric_limits<SimReal>::infinity();
 
-    return (NearestPointOnLine(beam->p1->AbsPosition, beam->p2->AbsPosition, point) - point).length();
+    return (NearestPointOnLine(ToVec3(beam->p1->AbsPosition), ToVec3(beam->p2->AbsPosition), point) - point).length();
 }
 
-Ogre::Real SlideNode::getLenTo(const RailGroup* group) const
+SimReal SlideNode::getLenTo(const RailGroup* group) const
 {
-    return getLenTo(group, m_sliding_node->AbsPosition);
+    return getLenTo(group, ToVec3(m_sliding_node->AbsPosition));
 }
 
-Ogre::Real SlideNode::getLenTo(const RailSegment* rail) const
+SimReal SlideNode::getLenTo(const RailSegment* rail) const
 {
-    return getLenTo(rail, m_sliding_node->AbsPosition);
+    return getLenTo(rail, ToVec3(m_sliding_node->AbsPosition));
 }
 
-Ogre::Real SlideNode::getLenTo(const beam_t* beam) const
+SimReal SlideNode::getLenTo(const beam_t* beam) const
 {
-    return getLenTo(beam, m_sliding_node->AbsPosition);
+    return getLenTo(beam, ToVec3(m_sliding_node->AbsPosition));
 }
 
-Ogre::Vector3 SlideNode::CalcCorrectiveForces()
+Vec3 SlideNode::CalcCorrectiveForces()
 {
-    Ogre::Vector3 force = (m_ideal_position - m_sliding_node->AbsPosition);
-    const Ogre::Real beamLen = std::max(0.0f, force.normalise() - m_cur_threshold);
-    const Ogre::Real forceLen = -m_spring_rate * beamLen;
+    Vec3 force = (m_ideal_position - ToVec3(m_sliding_node->AbsPosition));
+    const SimReal beamLen = std::max(0.0f, force.normalise() - m_cur_threshold);
+    const SimReal forceLen = -m_spring_rate * beamLen;
     return (force * forceLen);
 }

@@ -55,7 +55,7 @@ using namespace Ogre;
 int ErrorUtils::ShowError(const std::string& title, const std::string& err)
 {
     LOG(fmt::format("[RoR|ErrorPopupDialog] {}: {}", title, err));
-    std::string infoText = _L("An internal error occured in Rigs of Rods.\n\nTechnical details below: \n\n");
+    std::string infoText = _L("An internal error occurred in Trussline.\n\nTechnical details below: \n\n");
     return ErrorUtils::ShowMsgBox(_L("FATAL ERROR"), infoText + err, 0);
 }
 

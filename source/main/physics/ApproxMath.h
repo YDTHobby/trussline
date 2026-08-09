@@ -23,8 +23,6 @@
 
 #pragma once
 
-#include "Application.h"
-
 #include <cstdint>
 #include <cstring>
 
@@ -173,26 +171,5 @@ inline float fast_sqrt(const float x)
 inline float sign(const float x)
 {
     return (x > 0.0f) ? 1.0f : (x < 0.0f) ? -1.0f : 0.0f;
-}
-
-// Ogre3 specific helpers
-inline Ogre::Vector3 approx_normalise(Ogre::Vector3 v)
-{
-    return v*approx_invSqrt(v.squaredLength());
-}
-
-inline Ogre::Vector3 fast_normalise(Ogre::Vector3 v)
-{
-    return v*fast_invSqrt(v.squaredLength());
-}
-
-inline float approx_length(Ogre::Vector3 v)
-{
-    return approx_sqrt(v.squaredLength());
-}
-
-inline float fast_length(Ogre::Vector3 v)
-{
-    return fast_sqrt(v.squaredLength());
 }
 

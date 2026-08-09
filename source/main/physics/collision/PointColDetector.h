@@ -19,11 +19,12 @@
 
 #pragma once
 
-// Explicit since the OGRE 14 upgrade - OGRE 1.11's headers pulled this in
-// transitively and 14's no longer do.
-#include <unordered_set>
+#include "ForwardDeclarations.h"
+#include "Vec3.h"
 
-#include "Application.h"
+#include <array>
+#include <unordered_set>
+#include <vector>
 
 namespace RoR {
 
@@ -47,11 +48,11 @@ public:
     std::unordered_set<ActorInstanceID_t> hit_list_actorset;
     std::vector<pointid_t> hit_pointid_list;
 
-    PointColDetector(ActorPtr actor): m_actor(actor), m_object_list_size(-1) {};
+    PointColDetector(ActorPtr actor);
 
-    void UpdateIntraPoint(bool contactables = false);
-    void UpdateInterPoint(bool ignorestate = false);
-    void query(const Ogre::Vector3& vec1, const Ogre::Vector3& vec2, const Ogre::Vector3& vec3, const float enlargeBB);
+    void UpdateIntraPoint(ActorManager& actor_manager, bool contactables = false);
+    void UpdateInterPoint(ActorManager& actor_manager, bool ignorestate = false);
+    void query(const Vec3& vec1, const Vec3& vec2, const Vec3& vec3, const float enlargeBB);
 
 private:
 
@@ -59,7 +60,7 @@ private:
     {
         PointidID_t pidrefid = POINTIDID_INVALID;
         std::array<float, 3> point; // cached node AbsPosition
-        void setPoint(const Ogre::Vector3 pos) { point[0] = pos.x; point[1] = pos.y; point[2] = pos.z; }
+        void setPoint(const Vec3& pos) { point[0] = pos.x; point[1] = pos.y; point[2] = pos.z; }
     };
 
     struct kdnode_t
@@ -77,15 +78,15 @@ private:
     std::vector<refelem_t> m_ref_list;
     
     std::vector<kdnode_t>  m_kdtree;
-    Ogre::Vector3          m_bbmin = Ogre::Vector3::ZERO;
-    Ogre::Vector3          m_bbmax = Ogre::Vector3::ZERO;
+    Vec3                   m_bbmin;
+    Vec3                   m_bbmax;
     int                    m_object_list_size = 0;
 
     void queryrec(int kdindex, int axis);
     void build_kdtree_incr(int axis, int index);
     void partintwo(const int start, const int median, const int end, const int axis, float& minex, float& maxex);
-    void update_structures_for_contacters(bool ignoreinternal);
-    void refresh_node_positions();
+    void update_structures_for_contacters(ActorManager& actor_manager, bool ignoreinternal);
+    void refresh_node_positions(ActorManager& actor_manager);
 };
 
 /// @} // addtogroup Collisions
