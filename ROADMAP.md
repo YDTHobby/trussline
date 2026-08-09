@@ -18,8 +18,8 @@
 | 5 Touch input & UI | 13/14 | 1 open, `[HUMAN]` playtesting |
 | 5.5 Mobile UI sweep | 9/13 | Settings captures complete; long-tail screenshots and human QA open |
 | 6 Visual modernization | 21/25 | LOW/MEDIUM/HIGH ship; open items are hardware breadth and deferred DRS |
-| 7 Mobile multiplayer | 0/13 | **Gated** — blocked entirely by the V-180 two-GPU-family policy |
-| 8 Mod support | 0/15 | **In progress.** TLS decided (D-110); 8.0 transport is the first task and blocks 8.3 |
+| 7 Mobile multiplayer | 0/16 | **Gated** by the V-180 two-GPU-family policy. Now also owns 7.0, the JNI HTTP transport (D-110) |
+| 8 Mod support | 0/13 | **In progress.** Delivery decided (D-111): install-from-file only. Needs no network; 8.2's sandbox is mandatory |
 | 9 Distribution | 0/9 | Not started |
 
 **Two things are genuinely open in Phases 1–6; everything else is stale
@@ -676,6 +676,16 @@ V-125 automates and hardware-verifies the touch route through launch, terrain/ve
 
 **Prerequisites:** Phase 6 complete (stable physics, actor lifecycle, finalized content). Multiplayer is deliberately late — do not pull it earlier.
 
+### 7.0 Android HTTP transport (D-110) — inherited from Phase 2, lands here
+
+Moved from Phase 8 on 2026-08-09: D-111 cut the in-app repository, leaving the
+multiplayer server list as Android's only HTTPS consumer. Android has no HTTPS
+until this lands, and no shippable build without it.
+
+- [ ] `[AI]` Replace `CURLcode` in the shared API with a backend-neutral status type. It leaks through `CurlHelpers.h:46`, `Network.h:49` and two `ScriptEvents.h` enumerators. **Keep the numeric values of `ASTHREADSTATUS_CURLSTRING_*` stable** — AngelScript mods receive the code as arg#3 and comparisons against it are existing behaviour.
+- [ ] `[AI]` Java transport plus JNI bridge. The surface is three operations — GET→string, GET→file with progress, POST JSON→string. Blocking calls are correct: the existing code already blocks on `curl_easy_perform` from worker threads.
+- [ ] `[HUMAN]` Behavioural parity against desktop curl: redirects, timeouts, TLS versions, gzip. Divergence surfaces as "works on desktop, fails on phone", which is D-110's stated cost.
+
 ### 7.1 Transport replacement
 
 Keep the RoRnet *message model*; replace the *transport*. The 2026-07-31 protocol audit (DECISIONS.md V-3) makes this phase far better understood than the original plan assumed — **the message model is already datagram-shaped**: fixed 16-byte header with a self-describing size, per-message cap under 8 KB, explicit `MSG2_STREAM_DATA_DISCARDABLE` marking, and receiver-side snapshot interpolation (`Actor.cpp:548`). RoRnet has effectively hand-rolled unreliable latest-value-wins semantics on top of TCP; a real UDP transport lets you *delete* that code rather than port it.
@@ -709,27 +719,28 @@ Keep the RoRnet *message model*; replace the *transport*. The 2026-07-31 protoco
 
 **Prerequisites:** Phase 6 complete (can interleave with Phase 7).
 
-> **✅ TLS decided 2026-08-09 — D-110: Java-side HTTP over JNI, no native TLS in
-> the APK.** Costing the three options against the actual call sites made it
-> one-sided rather than close. The whole surface is three operations — GET→string,
-> GET→file with progress, POST JSON→string — with no `curl_multi`, no
-> `CURLOPT_RESUME_FROM`, no cookies, proxy or auth anywhere in the tree. And the
-> call sites already set `CURLSSLOPT_NATIVE_CA`: they want the OS trust store,
-> which the JNI transport *is* on Android, while OpenSSL would mean shipping a CA
-> bundle in the APK and owning its freshness forever.
+> **✅ Delivery decided 2026-08-09 — D-111: install-from-file only.** No in-app
+> repository browser, no configurable repo URL. The user picks a `.zip` through
+> the system document picker and the app installs it; zips are never extracted,
+> OGRE mounts them as archives in place.
 >
-> **What remains is implementation, and 8.0 below is now the phase's first task.**
-> Android still has no HTTPS until it lands, so 8.3's mod browser/downloader is
-> still blocked — by work now, not by a question.
-
-### 8.0 Android HTTP transport (D-110) — do this first
-
-- [ ] `[AI]` Replace `CURLcode` in the shared API with a backend-neutral status type. It leaks through `CurlHelpers.h:46`, `Network.h:49` and two `ScriptEvents.h` enumerators. **Keep the numeric values of `ASTHREADSTATUS_CURLSTRING_*` stable** — AngelScript mods receive the code as arg#3 and comparisons against it are existing behaviour.
-- [ ] `[AI]` Java transport implementing exactly the three operations, plus the JNI bridge. Blocking calls are correct here: downloads already run on a detached `std::thread` with a blocking `perform`, so the existing threading model accepts them unchanged.
-- [ ] `[AI]` Wire the progress callback through to `MSG_NET_DOWNLOAD_REPOFILE_PROGRESS` so the download UI behaves as it does on desktop.
-- [ ] `[AI]` Make the download host configurable. `DownloadResourceFile` hardcodes `https://forum.rigsofrods.org/resources/...` independently of `remote_query_url`, so re-pointing the API at our own endpoint would still pull *files* from upstream's servers. The in-code comment already flags this as Phase 8's job; it is a legal/hosting issue (R-21) as much as a technical one.
-- [ ] `[HUMAN]` Behavioural parity check against desktop curl: redirects, timeouts, TLS versions, gzip. Divergence here surfaces as "works on desktop, fails on phone", which is D-110's stated cost and the thing to watch.
-
+> Cutting the browser removed this phase's only network dependency. **Phase 8
+> now makes no HTTPS request at all**, so D-110's JNI transport moved to
+> **Phase 7**, whose server list is its first and only consumer. The TLS decision
+> itself is unchanged and still correct — only its timing moved, for the second
+> time, because Phase 7 turned out to be hardware-blocked and Phase 8 turned out
+> not to need it.
+>
+> **Accepted content:** terrains, the vehicle family, skins, addonparts, tuneups,
+> and asset packs as an implicit dependency (a terrain names them in
+> `assetpack_files`, so excluding them would break accepted terrains). Dashboards
+> and gadgets are out.
+>
+> **Mod AngelScript is accepted, so 8.2 is mandatory.** Terrains carry their
+> gates, events and missions in a `[Scripts]` section; a terrain stripped of them
+> is a landscape, not a map. The price is that a `.zip` from anywhere may contain
+> code that runs on a user's phone — 8.2 is load-bearing, and this phase cannot
+> exit without it.
 
 ### 8.1 Format compatibility
 
@@ -750,15 +761,20 @@ AngelScript itself is portable (interpreted bytecode, ARM-fine, no x86 JIT depen
 - [ ] `[HUMAN]` Play-policy review: interpreted game-logic scripts that can't call arbitrary native code and can't modify the app are generally acceptable — verify the final design against current policy text, and document the compliance argument.
 - [ ] `[HUMAN]` Adversarial review of the sandbox (try to escape it).
 
-### 8.3 Mod delivery under scoped storage
+### 8.3 Mod delivery — install from file (D-111)
 
-- [ ] `[AI]` Mods install into app-specific storage; Storage Access Framework for user-picked local files.
-- [ ] `[AI]` In-app mod browser/downloader (pattern: RoR's in-game repository browser since 2022.04) — with the licensing track's constraints wired in (only serve content with redistribution rights).
-- [ ] `[AI]` Clear separation between shipped base content and user-installed mods (paths, UI, uninstall).
+- [ ] `[AI]` SAF install flow: system document picker → copy the `.zip` into app-specific storage → `ParseSingleZip`. Zips stay zipped; OGRE mounts them as archives. This replaces V-150's failure message, which currently tells Android players to "place the .zip in your 'mods' folder" — a directory they cannot reach.
+- [ ] `[AI]` Accept and resolve the D-111 content classes: terrains, the vehicle family, skins, addonparts, tuneups, plus asset packs as an implicit dependency. Reject dashboards and gadgets with a clear message rather than a silent failure.
+- [ ] `[AI]` Validate on install rather than on first use. The bundle is a user-supplied file: check the ZIP magic (already done for downloads — V-150), confirm it contains a recognised definition, and reject with a reason. A mod that fails at spawn time reports the problem far from its cause.
+- [ ] `[AI]` Clear separation between shipped base content and user-installed mods (paths, UI, uninstall). Uninstall matters more here than on desktop — app-private storage means the user cannot delete a bad mod with a file manager.
+- [ ] `[AI]` Retire `GUI_RepositorySelector` on Android (hide, do not delete — desktop keeps it, and D-111's revisit trigger allows it back if a licensed library ever exists).
+- [ ] `[HUMAN]` Install a real mod on the device from a browser download, end to end.
 
 **Exit criteria:**
-- A user can install a converted, license-appropriate mod entirely in-app and use it.
-- Sandbox passes the adversarial review; Play-policy argument documented.
+- A user can install a mod **from a file they chose**, on the device, and use it — no adb, no file manager, no hand-placed paths. (Revised by D-111: "entirely in-app" previously implied the repository browser, which is cut.)
+- The accepted content classes install and resolve, including a terrain that pulls in an asset pack.
+- **Sandbox passes the adversarial review.** Non-negotiable, because D-111 accepts mod AngelScript: a user-supplied `.zip` may carry code. If the review cannot produce a sandbox worth trusting, revisit D-111 and refuse mod scripts rather than shipping a weak one.
+- Play-policy argument documented.
 
 ---
 

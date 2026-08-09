@@ -284,6 +284,47 @@ Option 3 is also the easiest Play-policy sign-off: no bundled crypto, no native 
 
 - Rationale summary: the call-site surface is three operations; `CURLSSLOPT_NATIVE_CA` shows the code already wants the platform trust store; the existing threading model accepts a blocking call; and not shipping a TLS stack removes a permanent maintenance obligation.
 - Revisit trigger: if curl's streaming or resume behaviour on large mod downloads proves impractical over JNI — specifically if 8.3 needs resumable transfers that `HttpURLConnection`/OkHttp cannot express cleanly — fall back to **option 1, OpenSSL for Android**, and accept the CA-bundle obligation. mbedTLS stays rejected either way: it diverges from the desktop reference on a security-relevant component while solving nothing option 1 does not.
+- **Timing amended by D-111 (same day):** with the in-app repository cut from Android, **nothing in Phase 8 makes an HTTPS request**. The decision below stands unchanged — when Android needs HTTP, this is how it gets it — but the implementation moves to **Phase 7**, whose server list becomes the first and only consumer. Building a transport in Phase 8 that Phase 8 does not use would be speculative work.
+
+## D-111: Mod delivery is install-from-file only; accepted content classes
+- Status: LOCKED (owner direction, 2026-08-09)
+- Phase: 8
+- Decision: Android installs mods **only** from a user-picked file via the Storage Access Framework. There is **no in-app repository browser** and **no configurable repository URL**. Accepted content classes are terrains, the vehicle family, skins, addonparts and tuneups; asset packs install as an implicit dependency. Dashboards and gadgets are not supported. Mod-supplied AngelScript **is** supported, which makes the 8.2 sandbox mandatory rather than optional.
+
+### Delivery: SAF only
+
+The user taps Install, picks a `.zip` through the system document picker, and the app copies it into app-specific storage and parses it. Zips are never extracted — OGRE mounts them as archives in place, which is already how `ParseSingleZip` works and is verified on device (V-145 §6, §8).
+
+Three things follow from cutting the in-app browser, and they are the reason it was cut:
+
+1. **No hosting, no bandwidth, no redistribution question.** A repository the project operates could only serve content with redistribution rights, which routes straight back into R-21 — the content-funding bet. Install-from-file works with content the *user* already has the right to obtain, and needs no answer to R-21 at all.
+2. **The upstream host was never viable anyway.** `GUI_RepositorySelector` hardcodes `forum.rigsofrods.org`, which sits behind Anubis bot protection that answers non-browser clients with a proof-of-work challenge **at HTTP 200**. V-150 found the downloader writing 7 KB of challenge HTML into `<mod>.zip` and reporting success. Solving that challenge in-game was deliberately never attempted: it is an intentional anti-automation control on someone else's server.
+3. **It closes a live contradiction.** V-150's failure message tells the player to "place the .zip in your 'mods' folder" — correct on desktop, *impossible* on Android, where that directory is app-private and not reachable even by `adb push` without `run-as`. SAF is what makes that instruction true.
+
+`GUI_RepositorySelector` is retired on Android rather than deleted; desktop keeps it.
+
+### Accepted content classes
+
+| Class | Status | Note |
+|---|---|---|
+| `LT_Terrain` | **accepted** | The point of the exercise |
+| `LT_Vehicle` family (`Truck`/`Car`/`Boat`/`Airplane`/`Trailer`/`Train`/`Load`/`Extension`) | **accepted** | Formats parse unchanged |
+| `LT_Skin` | **accepted** | Pure data; a large share of why people mod |
+| `LT_AddonPart`, `LT_Tuneup` | **accepted** | Data only, existing rig-def parsing |
+| `LT_AssetPack` | **accepted as a dependency** | Not user-facing — see below |
+| `LT_DashBoard` | not supported | PC-era instrument UI; poor fit for a phone |
+| `LT_Gadget` | not supported | Script-based tools; a separate feature surface, not content |
+
+**Why asset packs are in despite not being chosen.** They are not a category anyone browses for — they are shared mesh/texture libraries that *other* content depends on. `GameContext.cpp:153` loads the packs named in a terrain's `assetpack_files` at terrain-load time, and actors carry `getUsedAssetpackEntries()`. Excluding them would mean an accepted terrain mod failing to find its assets — breaking precisely the class this decision most wants to support. They are therefore installable and resolvable, but never presented as a browsable type.
+
+### Scripts, and what that costs
+
+Mod AngelScript is accepted, so **8.2's sandbox is mandatory**. This is a deliberate trade: refusing scripts would have deleted the entire sandbox workstream, but terrains carry their scripted gates, events and missions in a `[Scripts]` section (`Terrn2FileFormat.cpp:111`), and a terrain stripped of them is a landscape rather than a map.
+
+The consequence is stated plainly because it is the most security-sensitive work in the project: a `.zip` a user obtained from anywhere may contain code that runs on their phone. 8.2's API restriction, execution limits and adversarial review are load-bearing, not box-ticking, and Phase 8 cannot exit without them.
+
+- Rationale summary: install-from-file needs no server, no bandwidth and no redistribution rights, so it works on day one and is independent of R-21; the in-app browser was blocked by bot protection and by content licensing simultaneously; scripts are kept because they are what makes a terrain a map, and the sandbox is accepted as the price.
+- Revisit trigger: if the adversarial review in 8.2 cannot produce a sandbox worth trusting, revisit *this* decision rather than shipping a weak one — refusing mod scripts and accepting degraded terrains is strictly better than an escapable sandbox. If a licensed content library ever exists, the in-app browser can return as an additive change, since the UI is retired rather than deleted.
 
 ---
 
