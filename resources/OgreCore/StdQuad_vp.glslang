@@ -1,0 +1,16 @@
+// OgreCoreRG is initialized before OgreMediaRG, so this foundational shader
+// cannot include OgreUnifiedShader.h even though later resource groups can.
+// These are the exact Vulkan-side expansions used by that header.
+layout(binding = 0, row_major) uniform OgreUniforms {
+    uniform mat4 worldViewProj;
+};
+
+layout(location = 0) in vec4 vertex;
+layout(location = 8) out vec2 uv;
+
+void main()
+{
+    gl_Position = worldViewProj * vertex;
+    vec2 inPos = sign(vertex.xy);
+    uv = (vec2(inPos.x, -inPos.y) + 1.0) * 0.5;
+}

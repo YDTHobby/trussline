@@ -1,8 +1,9 @@
-vertex_program NiceMetal_VS_mm cg
+// One source set, compiled by each maintained desktop/Android shader backend.
+// GLES is intentionally absent: Trussline ships Vulkan-only on Android.
+
+vertex_program NiceMetal_VS_mm_glslang glslang
 {
-    source nicemetal_mm.cg
-    entry_point main_nicemetal_vp
-    profiles vs_1_1 arbvp1
+    source nicemetal_vp.shader
     default_params
     {
         param_named_auto worldviewproj worldviewproj_matrix
@@ -10,12 +11,38 @@ vertex_program NiceMetal_VS_mm cg
         param_named_auto eyePosition camera_position_object_space
     }
 }
-
-fragment_program NiceMetal_PS_mm cg
+vertex_program NiceMetal_VS_mm_glsl glsl
 {
-    source nicemetal_mm.cg
-    entry_point main_nicemetal_fp
-    profiles ps_2_0 arbfp1
+    source nicemetal_vp.shader
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+        param_named_auto lightPosition light_position_object_space 0
+        param_named_auto eyePosition camera_position_object_space
+    }
+}
+vertex_program NiceMetal_VS_mm_hlsl hlsl
+{
+    source nicemetal_vp.shader
+    target vs_2_0
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+        param_named_auto lightPosition light_position_object_space 0
+        param_named_auto eyePosition camera_position_object_space
+    }
+}
+vertex_program NiceMetal_VS_mm unified
+{
+    delegate NiceMetal_VS_mm_glslang
+    delegate NiceMetal_VS_mm_glsl
+    delegate NiceMetal_VS_mm_hlsl
+}
+
+fragment_program NiceMetal_PS_mm_glslang glslang
+{
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_DAMAGE
     default_params
     {
         param_named_auto lightDiffuse light_diffuse_colour 0
@@ -24,12 +51,10 @@ fragment_program NiceMetal_PS_mm cg
         param_named_auto ambient ambient_light_colour
     }
 }
-
-fragment_program NiceMetal_transp_PS_mm cg
+fragment_program NiceMetal_PS_mm_glsl glsl
 {
-    source nicemetal_mm.cg
-    entry_point main_nicemetal_transp_fp
-    profiles ps_2_0 arbfp1
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_DAMAGE
     default_params
     {
         param_named_auto lightDiffuse light_diffuse_colour 0
@@ -38,12 +63,11 @@ fragment_program NiceMetal_transp_PS_mm cg
         param_named_auto ambient ambient_light_colour
     }
 }
-
-fragment_program NiceMetal_PS_nodmg_mm cg
+fragment_program NiceMetal_PS_mm_hlsl hlsl
 {
-    source nicemetal_mm.cg
-    entry_point main_nicemetal_fp_nodmg
-    profiles ps_2_0 arbfp1
+    source nicemetal_fp.shader
+    target ps_2_0
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_DAMAGE
     default_params
     {
         param_named_auto lightDiffuse light_diffuse_colour 0
@@ -52,12 +76,17 @@ fragment_program NiceMetal_PS_nodmg_mm cg
         param_named_auto ambient ambient_light_colour
     }
 }
-
-fragment_program NiceMetal_transp_PS_nodmg_mm cg
+fragment_program NiceMetal_PS_mm unified
 {
-    source nicemetal_mm.cg
-    entry_point main_nicemetal_fp_nodmg
-    profiles ps_2_0 arbfp1
+    delegate NiceMetal_PS_mm_glslang
+    delegate NiceMetal_PS_mm_glsl
+    delegate NiceMetal_PS_mm_hlsl
+}
+
+fragment_program NiceMetal_transp_PS_mm_glslang glslang
+{
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_DAMAGE,NICEMETAL_TRANSPARENT
     default_params
     {
         param_named_auto lightDiffuse light_diffuse_colour 0
@@ -66,48 +95,10 @@ fragment_program NiceMetal_transp_PS_nodmg_mm cg
         param_named_auto ambient ambient_light_colour
     }
 }
-
-vertex_program NiceMetal_Reflect_VS_mm cg
+fragment_program NiceMetal_transp_PS_mm_glsl glsl
 {
-    source nicemetal_mm.cg
-    entry_point reflect_nicemetal_vp
-    profiles vs_1_1 arbvp1
-    default_params
-    {
-	  param_named_auto camPosition camera_position_object_space
-      param_named_auto world world_matrix
-      param_named_auto worldViewProj worldviewproj_matrix
-        //param_named_auto worldviewproj worldviewproj_matrix
-        //param_named_auto eyePositionW camera_position
-        //param_named_auto modelToWorld inverse_transpose_world_matrix
-    }
-}
-
-fragment_program NiceMetal_Reflect_PS_mm cg
-{
-    source nicemetal_mm.cg
-    entry_point reflect_nicemetal_fp
-    profiles ps_2_0 arbfp1
-    default_params
-    {
-    }
-}
-
-fragment_program NiceMetal_Reflect_nocolor_PS_mm cg
-{
-    source nicemetal_mm.cg
-    entry_point reflect_nicemetal_nocolor_fp
-    profiles ps_2_0 arbfp1
-    default_params
-    {
-    }
-}
-
-fragment_program SimpleMetal_PS_mm cg
-{
-    source nicemetal_mm.cg
-    entry_point main_simplemetal_fp
-    profiles ps_2_0 arbfp1
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_DAMAGE,NICEMETAL_TRANSPARENT
     default_params
     {
         param_named_auto lightDiffuse light_diffuse_colour 0
@@ -116,12 +107,11 @@ fragment_program SimpleMetal_PS_mm cg
         param_named_auto ambient ambient_light_colour
     }
 }
-
-fragment_program SimpleMetal_transp_PS_mm cg
+fragment_program NiceMetal_transp_PS_mm_hlsl hlsl
 {
-    source nicemetal_mm.cg
-    entry_point main_simplemetal_transp_fp
-    profiles ps_2_0 arbfp1
+    source nicemetal_fp.shader
+    target ps_2_0
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_DAMAGE,NICEMETAL_TRANSPARENT
     default_params
     {
         param_named_auto lightDiffuse light_diffuse_colour 0
@@ -129,4 +119,264 @@ fragment_program SimpleMetal_transp_PS_mm cg
         param_named exponent float 127
         param_named_auto ambient ambient_light_colour
     }
+}
+fragment_program NiceMetal_transp_PS_mm unified
+{
+    delegate NiceMetal_transp_PS_mm_glslang
+    delegate NiceMetal_transp_PS_mm_glsl
+    delegate NiceMetal_transp_PS_mm_hlsl
+}
+
+fragment_program NiceMetal_PS_nodmg_mm_glslang glslang
+{
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_FLEX
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program NiceMetal_PS_nodmg_mm_glsl glsl
+{
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_FLEX
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program NiceMetal_PS_nodmg_mm_hlsl hlsl
+{
+    source nicemetal_fp.shader
+    target ps_2_0
+    preprocessor_defines NICEMETAL_FLEX
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program NiceMetal_PS_nodmg_mm unified
+{
+    delegate NiceMetal_PS_nodmg_mm_glslang
+    delegate NiceMetal_PS_nodmg_mm_glsl
+    delegate NiceMetal_PS_nodmg_mm_hlsl
+}
+
+fragment_program NiceMetal_transp_PS_nodmg_mm_glslang glslang
+{
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_TRANSPARENT
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program NiceMetal_transp_PS_nodmg_mm_glsl glsl
+{
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_TRANSPARENT
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program NiceMetal_transp_PS_nodmg_mm_hlsl hlsl
+{
+    source nicemetal_fp.shader
+    target ps_2_0
+    preprocessor_defines NICEMETAL_FLEX,NICEMETAL_TRANSPARENT
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program NiceMetal_transp_PS_nodmg_mm unified
+{
+    delegate NiceMetal_transp_PS_nodmg_mm_glslang
+    delegate NiceMetal_transp_PS_nodmg_mm_glsl
+    delegate NiceMetal_transp_PS_nodmg_mm_hlsl
+}
+
+fragment_program SimpleMetal_PS_mm_glslang glslang
+{
+    source nicemetal_fp.shader
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program SimpleMetal_PS_mm_glsl glsl
+{
+    source nicemetal_fp.shader
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program SimpleMetal_PS_mm_hlsl hlsl
+{
+    source nicemetal_fp.shader
+    target ps_2_0
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program SimpleMetal_PS_mm unified
+{
+    delegate SimpleMetal_PS_mm_glslang
+    delegate SimpleMetal_PS_mm_glsl
+    delegate SimpleMetal_PS_mm_hlsl
+}
+
+fragment_program SimpleMetal_transp_PS_mm_glslang glslang
+{
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_TRANSPARENT
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program SimpleMetal_transp_PS_mm_glsl glsl
+{
+    source nicemetal_fp.shader
+    preprocessor_defines NICEMETAL_TRANSPARENT
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program SimpleMetal_transp_PS_mm_hlsl hlsl
+{
+    source nicemetal_fp.shader
+    target ps_2_0
+    preprocessor_defines NICEMETAL_TRANSPARENT
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto lightSpecular light_specular_colour 0
+        param_named exponent float 127
+        param_named_auto ambient ambient_light_colour
+    }
+}
+fragment_program SimpleMetal_transp_PS_mm unified
+{
+    delegate SimpleMetal_transp_PS_mm_glslang
+    delegate SimpleMetal_transp_PS_mm_glsl
+    delegate SimpleMetal_transp_PS_mm_hlsl
+}
+
+vertex_program NiceMetal_Reflect_VS_mm_glslang glslang
+{
+    source nicemetal_reflect_vp.shader
+    default_params
+    {
+        param_named_auto camPosition camera_position_object_space
+        param_named_auto world world_matrix
+        param_named_auto worldViewProj worldviewproj_matrix
+    }
+}
+vertex_program NiceMetal_Reflect_VS_mm_glsl glsl
+{
+    source nicemetal_reflect_vp.shader
+    default_params
+    {
+        param_named_auto camPosition camera_position_object_space
+        param_named_auto world world_matrix
+        param_named_auto worldViewProj worldviewproj_matrix
+    }
+}
+vertex_program NiceMetal_Reflect_VS_mm_hlsl hlsl
+{
+    source nicemetal_reflect_vp.shader
+    target vs_2_0
+    default_params
+    {
+        param_named_auto camPosition camera_position_object_space
+        param_named_auto world world_matrix
+        param_named_auto worldViewProj worldviewproj_matrix
+    }
+}
+vertex_program NiceMetal_Reflect_VS_mm unified
+{
+    delegate NiceMetal_Reflect_VS_mm_glslang
+    delegate NiceMetal_Reflect_VS_mm_glsl
+    delegate NiceMetal_Reflect_VS_mm_hlsl
+}
+
+fragment_program NiceMetal_Reflect_PS_mm_glslang glslang
+{
+    source nicemetal_reflect_fp.shader
+    preprocessor_defines NICEMETAL_VERTEX_COLOUR
+}
+fragment_program NiceMetal_Reflect_PS_mm_glsl glsl
+{
+    source nicemetal_reflect_fp.shader
+    preprocessor_defines NICEMETAL_VERTEX_COLOUR
+}
+fragment_program NiceMetal_Reflect_PS_mm_hlsl hlsl
+{
+    source nicemetal_reflect_fp.shader
+    target ps_2_0
+    preprocessor_defines NICEMETAL_VERTEX_COLOUR
+}
+fragment_program NiceMetal_Reflect_PS_mm unified
+{
+    delegate NiceMetal_Reflect_PS_mm_glslang
+    delegate NiceMetal_Reflect_PS_mm_glsl
+    delegate NiceMetal_Reflect_PS_mm_hlsl
+}
+
+fragment_program NiceMetal_Reflect_nocolor_PS_mm_glslang glslang
+{
+    source nicemetal_reflect_fp.shader
+}
+fragment_program NiceMetal_Reflect_nocolor_PS_mm_glsl glsl
+{
+    source nicemetal_reflect_fp.shader
+}
+fragment_program NiceMetal_Reflect_nocolor_PS_mm_hlsl hlsl
+{
+    source nicemetal_reflect_fp.shader
+    target ps_2_0
+}
+fragment_program NiceMetal_Reflect_nocolor_PS_mm unified
+{
+    delegate NiceMetal_Reflect_nocolor_PS_mm_glslang
+    delegate NiceMetal_Reflect_nocolor_PS_mm_glsl
+    delegate NiceMetal_Reflect_nocolor_PS_mm_hlsl
 }

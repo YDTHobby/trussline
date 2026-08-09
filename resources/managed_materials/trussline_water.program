@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Trussline water program declarations (ROADMAP 6.3). One source set per
+// stage, compiled by each maintained desktop/Android backend - the same
+// convention as nicemetal_mm.program and trussline_pbr.program. This replaces
+// the Examples/Fresnel* family (fresnel.material + Example_Fresnel.cg, the
+// last Cg program in the repository) and the vendored Hydrax library.
+//
+// Like every standalone program it bypasses RTSS: no PSSM shadow term, no fog
+// (see the note in trussline_pbr.program). Water is the one surface where that
+// trade is easy - translucent, always in motion, and no shipped terrain pairs
+// fog with water.
+
+vertex_program Trussline/WaterVS_glslang glslang
+{
+    source trussline_water_vp.shader
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+        param_named_auto world world_matrix
+        param_named_auto eyePosition camera_position
+        param_named_auto lightPosition light_position 0
+    }
+}
+vertex_program Trussline/WaterVS_glsl glsl
+{
+    source trussline_water_vp.shader
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+        param_named_auto world world_matrix
+        param_named_auto eyePosition camera_position
+        param_named_auto lightPosition light_position 0
+    }
+}
+vertex_program Trussline/WaterVS_hlsl hlsl
+{
+    source trussline_water_vp.shader
+    target vs_3_0
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+        param_named_auto world world_matrix
+        param_named_auto eyePosition camera_position
+        param_named_auto lightPosition light_position 0
+    }
+}
+vertex_program Trussline/WaterVS unified
+{
+    delegate Trussline/WaterVS_glslang
+    delegate Trussline/WaterVS_glsl
+    delegate Trussline/WaterVS_hlsl
+}
+
+fragment_program Trussline/WaterFS_glslang glslang
+{
+    source trussline_water_fp.shader
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto ambient ambient_light_colour
+        param_named_auto simTime time
+        param_named deepColour float4 0.055 0.155 0.195 1.0
+        param_named waterParams float4 0.35 0.22 0.62 240.0
+    }
+}
+fragment_program Trussline/WaterFS_glsl glsl
+{
+    source trussline_water_fp.shader
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto ambient ambient_light_colour
+        param_named_auto simTime time
+        param_named deepColour float4 0.055 0.155 0.195 1.0
+        param_named waterParams float4 0.35 0.22 0.62 240.0
+    }
+}
+fragment_program Trussline/WaterFS_hlsl hlsl
+{
+    source trussline_water_fp.shader
+    target ps_3_0
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto ambient ambient_light_colour
+        param_named_auto simTime time
+        param_named deepColour float4 0.055 0.155 0.195 1.0
+        param_named waterParams float4 0.35 0.22 0.62 240.0
+    }
+}
+fragment_program Trussline/WaterFS unified
+{
+    delegate Trussline/WaterFS_glslang
+    delegate Trussline/WaterFS_glsl
+    delegate Trussline/WaterFS_hlsl
+}
+
+// The one water material. GfxWater assigns it to the CPU-waved plane; the
+// bottom plane keeps the fixed-function tracks/seabottom.
+material Trussline/Water
+{
+    receive_shadows off
+    technique
+    {
+        pass
+        {
+            scene_blend alpha_blend
+            depth_write off
+            cull_hardware none
+            cull_software none
+
+            vertex_program_ref Trussline/WaterVS {}
+            fragment_program_ref Trussline/WaterFS {}
+
+            texture_unit Water_Map
+            {
+                texture water.dds
+                tex_address_mode wrap
+            }
+        }
+    }
+}

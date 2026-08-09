@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Trussline procedural sky. One source set per stage, compiled by every
+// maintained backend. GLES is intentionally absent: Trussline ships Vulkan-only
+// on Android, matching the managed-material convention.
+
+vertex_program Trussline/SkyVS_glslang glslang
+{
+    source trussline_sky_vp.shader
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+    }
+}
+vertex_program Trussline/SkyVS_glsl glsl
+{
+    source trussline_sky_vp.shader
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+    }
+}
+vertex_program Trussline/SkyVS_hlsl hlsl
+{
+    source trussline_sky_vp.shader
+    target vs_2_0
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+    }
+}
+vertex_program Trussline/SkyVS unified
+{
+    delegate Trussline/SkyVS_glslang
+    delegate Trussline/SkyVS_glsl
+    delegate Trussline/SkyVS_hlsl
+}
+
+fragment_program Trussline/SkyFS_glslang glslang
+{
+    source trussline_sky_fp.shader
+    default_params
+    {
+        param_named skyZenithColour float4 0.18 0.36 0.72 1.0
+        param_named skyHorizonColour float4 0.72 0.80 0.90 1.0
+        param_named sunDirection float4 0.0 1.0 0.0 0.0
+        param_named sunColour float4 1.0 0.95 0.85 6.0
+        param_named skyParams float4 0.35 1.0 0.0 0.6
+        param_named tl_tonemap_params float4 0.70 0.5 1.08 0.0
+    }
+}
+fragment_program Trussline/SkyFS_glsl glsl
+{
+    source trussline_sky_fp.shader
+    default_params
+    {
+        param_named skyZenithColour float4 0.18 0.36 0.72 1.0
+        param_named skyHorizonColour float4 0.72 0.80 0.90 1.0
+        param_named sunDirection float4 0.0 1.0 0.0 0.0
+        param_named sunColour float4 1.0 0.95 0.85 6.0
+        param_named skyParams float4 0.35 1.0 0.0 0.6
+        param_named tl_tonemap_params float4 0.70 0.5 1.08 0.0
+    }
+}
+fragment_program Trussline/SkyFS_hlsl hlsl
+{
+    source trussline_sky_fp.shader
+    target ps_3_0
+    default_params
+    {
+        param_named skyZenithColour float4 0.18 0.36 0.72 1.0
+        param_named skyHorizonColour float4 0.72 0.80 0.90 1.0
+        param_named sunDirection float4 0.0 1.0 0.0 0.0
+        param_named sunColour float4 1.0 0.95 0.85 6.0
+        param_named skyParams float4 0.35 1.0 0.0 0.6
+        param_named tl_tonemap_params float4 0.70 0.5 1.08 0.0
+    }
+}
+fragment_program Trussline/SkyFS unified
+{
+    delegate Trussline/SkyFS_glslang
+    delegate Trussline/SkyFS_glsl
+    delegate Trussline/SkyFS_hlsl
+}
+
+material Trussline/Sky
+{
+    technique
+    {
+        pass
+        {
+            // Background geometry: never writes depth, never lit, never fogged.
+            // The vertex stage already pins it to the far plane.
+            //
+            // `depth_check` here is only the initial state - SkyManager sets it
+            // at runtime from `gfx_sky_late`, which also decides whether the
+            // dome is drawn before or after the opaque pass. Culling stays off:
+            // the dome is centred on the camera, so what is visible is the
+            // sphere's inside.
+            lighting off
+            depth_write off
+            depth_check off
+            cull_hardware none
+            fog_override true
+
+            vertex_program_ref Trussline/SkyVS {}
+            fragment_program_ref Trussline/SkyFS {}
+        }
+    }
+}

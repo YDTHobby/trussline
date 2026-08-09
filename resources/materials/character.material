@@ -17,7 +17,9 @@ material tracks/character: RoR/Managed_Mats/Base
 			scene_blend alpha_blend
 			texture_unit
 			{
-				texture character-alpha.png
+				// PNG has no authored mip chain. Declaring zero keeps the repeated
+				// terrain-group parse consistent after OGRE has loaded the texture.
+				texture character-alpha.png 0
 			}
 			texture_unit
 			{

@@ -3,7 +3,7 @@
 This source file is part of SkyX.
 Visit http://www.paradise-studios.net/products/skyx/
 
-Copyright (C) 2009-2012 Xavier Verguín González <xavyiy@gmail.com>
+Copyright (C) 2009-2012 Xavier Verguin Gonzalez <xavyiy@gmail.com>
 
 This program is free software; you can redistribute it and/or modify it under
 the terms of the GNU Lesser General Public License as published by the Free Software
@@ -21,29 +21,30 @@ http://www.gnu.org/copyleft/lesser.txt.
 --------------------------------------------------------------------------------
 */
 
-// --------------------- SkyX moon material ------------------------
-// ------------------------ GLSL Vertex ----------------------------
+// SkyX moon vertex stage, ported from `SkyX_Moon.vertex`.
+#include <OgreUnifiedShader.h>
 
-// IN
-attribute vec4 vertex; // iPosition
-attribute vec2 uv0;    // iUV
-// OUT
-varying vec4 vUVYLength;
-// UNIFORM
-uniform mat4 uWorld;
-uniform vec3 uSkydomeCenter;
+OGRE_UNIFORMS(
+    uniform mat4 uWorldViewProj;
+    uniform mat4 uWorld;
+    uniform vec3 uSkydomeCenter;
+)
 
-void main(void)
+MAIN_PARAMETERS
+IN(vec4 vertex, POSITION)
+IN(vec2 uv0, TEXCOORD0)
+OUT(vec4 vUVYLength, TEXCOORD0)
+MAIN_DECLARATION
 {
-	// Clip space position
-    gl_Position = gl_ModelViewProjectionMatrix * vertex;
-	// World position
-    vec3 ObjectSpacePosition = (uWorld * vertex).xyz - uSkydomeCenter;
+    // Clip space position
+    gl_Position = mul(uWorldViewProj, vertex);
+    // World position
+    vec3 ObjectSpacePosition = mul(uWorld, vertex).xyz - uSkydomeCenter;
 
     // UV
     vUVYLength.xy = uv0;
     // Y
-    vUVYLength.z  = ObjectSpacePosition.y;
+    vUVYLength.z = ObjectSpacePosition.y;
     // Length
-    vUVYLength.w  = length(ObjectSpacePosition);
+    vUVYLength.w = length(ObjectSpacePosition);
 }

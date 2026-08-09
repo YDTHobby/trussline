@@ -21,7 +21,11 @@ SkyXVersion=0.4.0
 <vector3>_WaveLength=0.57fx0.54fx0.44
 
 #Layered clouds
-<bool>layeredclouds=false
+#Trussline: the layered plane replaces SkyX's volumetric clouds. A raymarched
+#volume is a large transparent layer, which the Phase 6.1 TBDR rules rule out on
+#a tiler; one alpha-blended layer gives most of the look at a fraction of the
+#bandwidth. Re-enable volClouds below only for a desktop-class target.
+<bool>layeredclouds=true
 <float>lHeight=100
 <float>Scale=0.001
 <float>TimeMultiplier=0.125
@@ -32,7 +36,7 @@ SkyXVersion=0.4.0
 <vector2>WindDirection=1x1
 
 #Volumetric clouds
-<bool>volClouds=true 
+<bool>volClouds=false
 <vector2>vHeight=825x3500
 <float>WindSpeed=80.0
 <bool>AutoUpdate=false

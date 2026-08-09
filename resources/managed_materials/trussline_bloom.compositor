@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Trussline bloom chain (ROADMAP 6.4).
+//
+// The blur targets are quarter-resolution, which is where mobile bloom is
+// affordable. The unavoidable cost is `rt_scene`: a full-resolution offscreen
+// colour target that the scene renders into and the composite reads back. On a
+// tiled renderer that is a resolve plus a re-read of the whole framebuffer -
+// exactly the bandwidth ROADMAP 6.1 rules out. This chain exists so that cost
+// can be *measured* on the reference device rather than argued about; see
+// `gfx_bloom` and `diag_overdraw_stats`.
+
+compositor Trussline/Bloom
+{
+    technique
+    {
+        texture rt_scene target_width target_height PF_BYTE_RGB
+        texture rt_bright target_width_scaled 0.25 target_height_scaled 0.25 PF_BYTE_RGB
+        texture rt_blur   target_width_scaled 0.25 target_height_scaled 0.25 PF_BYTE_RGB
+
+        target rt_scene
+        {
+            input previous
+        }
+
+        target rt_bright
+        {
+            input none
+            pass render_quad
+            {
+                material Trussline/Bloom/Bright
+                input 0 rt_scene
+            }
+        }
+
+        target rt_blur
+        {
+            input none
+            pass render_quad
+            {
+                material Trussline/Bloom/BlurH
+                input 0 rt_bright
+            }
+        }
+
+        target rt_bright
+        {
+            input none
+            pass render_quad
+            {
+                material Trussline/Bloom/BlurV
+                input 0 rt_blur
+            }
+        }
+
+        target_output
+        {
+            input none
+            pass render_quad
+            {
+                material Trussline/Bloom/Composite
+                input 0 rt_scene
+                input 1 rt_bright
+            }
+        }
+    }
+}

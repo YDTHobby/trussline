@@ -1,18 +1,14 @@
 
 material Ogre/shadow/depth/caster
 {
+	receive_shadows false
 	technique
 	{
 		pass
 		{
-			fog_override true
+			fog_override true none
 			cull_hardware none
-			vertex_program_ref PSSM/shadow_caster_vs
-			{
-			}
-			fragment_program_ref PSSM/shadow_caster_alpha_ps
-			{
-			}
+			depth_bias -1 -1
 		}
 	}
 }

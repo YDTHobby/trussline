@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Trussline PBR program declarations (ROADMAP 6.2). One source set per stage,
+// compiled by each maintained desktop/Android backend. GLES is intentionally
+// absent: Trussline ships Vulkan-only on Android, matching nicemetal_mm.program.
+//
+// NOT used by shipped base content, and that is deliberate (V-141). A
+// hand-written fragment program bypasses RTSS, which means it does not receive
+// `lShadowFactor` and so cannot take part in PSSM shadowing, and it does not get
+// `FFPAlphaTest` - and `VulkanRenderSystem::_setAlphaRejectSettings` only sets
+// alpha-to-coverage, so `alpha_rejection` in the material would silently become
+// a no-op. Base content therefore uses OGRE's RTSS Cook-Torrance stage
+// (`rtshader_system { lighting_stage metal_roughness }`), which is the same
+// model and composes with shadows, alpha test and fog.
+//
+// This path is kept for cases that genuinely need a standalone program - a
+// bespoke bodywork effect outside the RTSS pipeline - and as the home of the
+// PBR_ENVMAP probe-reflection variant, which the RTSS stage has no equivalent
+// for. Anything adopting it inherits the two caveats above.
+
+vertex_program Trussline/PbrVS_glslang glslang
+{
+    source trussline_pbr_vp.shader
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+        param_named_auto world world_matrix
+        param_named_auto eyePosition camera_position
+        param_named_auto lightPosition light_position 0
+    }
+}
+vertex_program Trussline/PbrVS_glsl glsl
+{
+    source trussline_pbr_vp.shader
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+        param_named_auto world world_matrix
+        param_named_auto eyePosition camera_position
+        param_named_auto lightPosition light_position 0
+    }
+}
+vertex_program Trussline/PbrVS_hlsl hlsl
+{
+    source trussline_pbr_vp.shader
+    target vs_3_0
+    default_params
+    {
+        param_named_auto worldviewproj worldviewproj_matrix
+        param_named_auto world world_matrix
+        param_named_auto eyePosition camera_position
+        param_named_auto lightPosition light_position 0
+    }
+}
+vertex_program Trussline/PbrVS unified
+{
+    delegate Trussline/PbrVS_glslang
+    delegate Trussline/PbrVS_glsl
+    delegate Trussline/PbrVS_hlsl
+}
+
+fragment_program Trussline/PbrFS_glslang glslang
+{
+    source trussline_pbr_fp.shader
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto ambient ambient_light_colour
+        param_named pbrParams float4 0.0 0.55 1.0 0.0
+    }
+}
+fragment_program Trussline/PbrFS_glsl glsl
+{
+    source trussline_pbr_fp.shader
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto ambient ambient_light_colour
+        param_named pbrParams float4 0.0 0.55 1.0 0.0
+    }
+}
+fragment_program Trussline/PbrFS_hlsl hlsl
+{
+    source trussline_pbr_fp.shader
+    target ps_3_0
+    default_params
+    {
+        param_named_auto lightDiffuse light_diffuse_colour 0
+        param_named_auto ambient ambient_light_colour
+        param_named pbrParams float4 0.0 0.55 1.0 0.0
+    }
+}
+fragment_program Trussline/PbrFS unified
+{
+    delegate Trussline/PbrFS_glslang
+    delegate Trussline/PbrFS_glsl
+    delegate Trussline/PbrFS_hlsl
+}
+
+// Reference material. Base-content vehicle materials adopt this by setting
+// their own albedo texture and pbrParams; the defaults describe a mid-roughness
+// dielectric, which is the right starting point for painted bodywork.
+material Trussline/PbrBase
+{
+    technique
+    {
+        pass
+        {
+            vertex_program_ref Trussline/PbrVS {}
+            fragment_program_ref Trussline/PbrFS {}
+
+            texture_unit Albedo_Map
+            {
+                texture white.png
+                tex_address_mode wrap
+            }
+        }
+    }
+}

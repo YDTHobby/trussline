@@ -1,0 +1,18 @@
+// MyGUI fragment program for OGRE's "glslang" language - i.e. the Vulkan path.
+// See MyGUI_Ogre_VP.glslang for why this file exists.
+//
+// The sampler register must stay 0: MyGUI binds its one texture to texture unit
+// 0, and under Vulkan OgreUnifiedShader.h turns that register into an explicit
+// descriptor binding rather than leaving it to name lookup.
+
+#include <OgreUnifiedShader.h>
+
+SAMPLER2D(sampleTexture, 0);
+
+MAIN_PARAMETERS
+IN(vec4 outColor, COLOR)
+IN(vec4 outUV0, TEXCOORD0)
+MAIN_DECLARATION
+{
+    gl_FragColor = outColor * texture(sampleTexture, outUV0.xy);
+}

@@ -37,15 +37,27 @@ vertex_program SkyX_Clouds_VP_HLSL hlsl
 
 vertex_program SkyX_Clouds_VP_GLSL glsl
 {
-    source SkyX_Clouds.vertex
+    source SkyX_Clouds_vp.shader
 
     default_params
     {
+        param_named_auto uWorldViewProj worldviewproj_matrix
+    }
+}
+
+vertex_program SkyX_Clouds_VP_GLSLANG glslang
+{
+    source SkyX_Clouds_vp.shader
+
+    default_params
+    {
+        param_named_auto uWorldViewProj worldviewproj_matrix
     }
 }
 	
 vertex_program SkyX_Clouds_VP unified
 {
+    delegate SkyX_Clouds_VP_GLSLANG
     delegate SkyX_Clouds_VP_GLSL
     delegate SkyX_Clouds_VP_HLSL
 }
@@ -64,16 +76,33 @@ fragment_program SkyX_Clouds_LDR_FP_HLSL hlsl
 
 fragment_program SkyX_Clouds_LDR_FP_GLSL glsl
 {
-    source SkyX_Clouds.fragment
+    source SkyX_Clouds_fp.shader
 	preprocessor_defines LDR
 
     default_params
     {
+        param_named uClouds int 0
+        param_named uCloudsNormal int 1
+        param_named uCloudsTile int 2
+    }
+}
+
+fragment_program SkyX_Clouds_LDR_FP_GLSLANG glslang
+{
+    source SkyX_Clouds_fp.shader
+	preprocessor_defines LDR
+
+    default_params
+    {
+        param_named uClouds int 0
+        param_named uCloudsNormal int 1
+        param_named uCloudsTile int 2
     }
 }
 	
 fragment_program SkyX_Clouds_LDR_FP unified
 {
+    delegate SkyX_Clouds_LDR_FP_GLSLANG
     delegate SkyX_Clouds_LDR_FP_GLSL
     delegate SkyX_Clouds_LDR_FP_HLSL
 }
@@ -91,15 +120,31 @@ fragment_program SkyX_Clouds_HDR_FP_HLSL hlsl
 
 fragment_program SkyX_Clouds_HDR_FP_GLSL glsl
 {
-    source SkyX_Clouds.fragment
+    source SkyX_Clouds_fp.shader
 
     default_params
     {
+        param_named uClouds int 0
+        param_named uCloudsNormal int 1
+        param_named uCloudsTile int 2
+    }
+}
+
+fragment_program SkyX_Clouds_HDR_FP_GLSLANG glslang
+{
+    source SkyX_Clouds_fp.shader
+
+    default_params
+    {
+        param_named uClouds int 0
+        param_named uCloudsNormal int 1
+        param_named uCloudsTile int 2
     }
 }
 	
 fragment_program SkyX_Clouds_HDR_FP unified
 {
+    delegate SkyX_Clouds_HDR_FP_GLSLANG
     delegate SkyX_Clouds_HDR_FP_GLSL
     delegate SkyX_Clouds_HDR_FP_HLSL
 }
@@ -356,15 +401,27 @@ vertex_program SkyX_Skydome_VP_HLSL hlsl
 
 vertex_program SkyX_Skydome_VP_GLSL glsl
 {
-    source SkyX_Skydome.vertex
+    source SkyX_Skydome_vp.shader
 
     default_params
     {
+        param_named_auto uWorldViewProj worldviewproj_matrix
+    }
+}
+
+vertex_program SkyX_Skydome_VP_GLSLANG glslang
+{
+    source SkyX_Skydome_vp.shader
+
+    default_params
+    {
+        param_named_auto uWorldViewProj worldviewproj_matrix
     }
 }
 	
 vertex_program SkyX_Skydome_VP unified
 {
+    delegate SkyX_Skydome_VP_GLSLANG
     delegate SkyX_Skydome_VP_HLSL
     delegate SkyX_Skydome_VP_GLSL
 }
@@ -383,16 +440,29 @@ fragment_program SkyX_Skydome_STARFIELD_LDR_FP_HLSL hlsl
 
 fragment_program SkyX_Skydome_STARFIELD_LDR_FP_GLSL glsl
 {
-    source SkyX_Skydome.fragment
+    source SkyX_Skydome_fp.shader
 	preprocessor_defines LDR=1;STARFIELD=1
 
     default_params
     {
+        param_named uStarfield int 0
+    }
+}
+
+fragment_program SkyX_Skydome_STARFIELD_LDR_FP_GLSLANG glslang
+{
+    source SkyX_Skydome_fp.shader
+	preprocessor_defines LDR=1;STARFIELD=1
+
+    default_params
+    {
+        param_named uStarfield int 0
     }
 }
 	
 fragment_program SkyX_Skydome_STARFIELD_LDR_FP unified
 {
+    delegate SkyX_Skydome_STARFIELD_LDR_FP_GLSLANG
     delegate SkyX_Skydome_STARFIELD_LDR_FP_HLSL
     delegate SkyX_Skydome_STARFIELD_LDR_FP_GLSL
 }
@@ -411,16 +481,29 @@ fragment_program SkyX_Skydome_STARFIELD_HDR_FP_HLSL hlsl
 
 fragment_program SkyX_Skydome_STARFIELD_HDR_FP_GLSL glsl
 {
-    source SkyX_Skydome.fragment
+    source SkyX_Skydome_fp.shader
 	preprocessor_defines STARFIELD=1
 
     default_params
     {
+        param_named uStarfield int 0
+    }
+}
+
+fragment_program SkyX_Skydome_STARFIELD_HDR_FP_GLSLANG glslang
+{
+    source SkyX_Skydome_fp.shader
+	preprocessor_defines STARFIELD=1
+
+    default_params
+    {
+        param_named uStarfield int 0
     }
 }
 	
 fragment_program SkyX_Skydome_STARFIELD_HDR_FP unified
 {
+    delegate SkyX_Skydome_STARFIELD_HDR_FP_GLSLANG
     delegate SkyX_Skydome_STARFIELD_HDR_FP_HLSL
     delegate SkyX_Skydome_STARFIELD_HDR_FP_GLSL
 }
@@ -439,7 +522,17 @@ fragment_program SkyX_Skydome_LDR_FP_HLSL hlsl
 
 fragment_program SkyX_Skydome_LDR_FP_GLSL glsl
 {
-    source SkyX_Skydome.fragment
+    source SkyX_Skydome_fp.shader
+	preprocessor_defines LDR=1
+
+    default_params
+    {
+    }
+}
+
+fragment_program SkyX_Skydome_LDR_FP_GLSLANG glslang
+{
+    source SkyX_Skydome_fp.shader
 	preprocessor_defines LDR=1
 
     default_params
@@ -449,6 +542,7 @@ fragment_program SkyX_Skydome_LDR_FP_GLSL glsl
 	
 fragment_program SkyX_Skydome_LDR_FP unified
 {
+    delegate SkyX_Skydome_LDR_FP_GLSLANG
     delegate SkyX_Skydome_LDR_FP_HLSL
     delegate SkyX_Skydome_LDR_FP_GLSL
 }
@@ -466,7 +560,16 @@ fragment_program SkyX_Skydome_HDR_FP_HLSL hlsl
 
 fragment_program SkyX_Skydome_HDR_FP_GLSL glsl
 {
-    source SkyX_Skydome.fragment
+    source SkyX_Skydome_fp.shader
+
+    default_params
+    {
+    }
+}
+
+fragment_program SkyX_Skydome_HDR_FP_GLSLANG glslang
+{
+    source SkyX_Skydome_fp.shader
 
     default_params
     {
@@ -475,6 +578,7 @@ fragment_program SkyX_Skydome_HDR_FP_GLSL glsl
 	
 fragment_program SkyX_Skydome_HDR_FP unified
 {
+    delegate SkyX_Skydome_HDR_FP_GLSLANG
     delegate SkyX_Skydome_HDR_FP_HLSL
     delegate SkyX_Skydome_HDR_FP_GLSL
 }
@@ -737,15 +841,29 @@ vertex_program SkyX_Moon_VP_HLSL hlsl
 
 vertex_program SkyX_Moon_VP_GLSL glsl
 {
-    source SkyX_Moon.vertex
+    source SkyX_Moon_vp.shader
 
     default_params
     {
+        param_named_auto uWorldViewProj worldviewproj_matrix
+        param_named_auto uWorld world_matrix
+    }
+}
+
+vertex_program SkyX_Moon_VP_GLSLANG glslang
+{
+    source SkyX_Moon_vp.shader
+
+    default_params
+    {
+        param_named_auto uWorldViewProj worldviewproj_matrix
+        param_named_auto uWorld world_matrix
     }
 }
 	
 vertex_program SkyX_Moon_VP unified
 {
+    delegate SkyX_Moon_VP_GLSLANG
     delegate SkyX_Moon_VP_GLSL
     delegate SkyX_Moon_VP_HLSL
 }
@@ -763,7 +881,18 @@ fragment_program SkyX_Moon_FP_HLSL hlsl
 
 fragment_program SkyX_Moon_FP_GLSL glsl
 {
-    source SkyX_Moon.fragment
+    source SkyX_Moon_fp.shader
+
+    default_params
+    {
+		param_named uMoon int 0
+		param_named uMoonHalo int 1
+    }
+}
+
+fragment_program SkyX_Moon_FP_GLSLANG glslang
+{
+    source SkyX_Moon_fp.shader
 
     default_params
     {
@@ -774,6 +903,7 @@ fragment_program SkyX_Moon_FP_GLSL glsl
 	
 fragment_program SkyX_Moon_FP unified
 {
+    delegate SkyX_Moon_FP_GLSLANG
     delegate SkyX_Moon_FP_GLSL
     delegate SkyX_Moon_FP_HLSL
 }

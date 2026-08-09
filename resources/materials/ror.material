@@ -263,16 +263,28 @@ material tracks/chrome
 	}
 }
 
+// Wheel materials ported to the RTSS metallic/roughness PBR lighting stage
+// (ROADMAP 6.2). `specular` carries (perceptualRoughness, metallic) when no
+// metal/roughness map is given - see content/dafsemi/b6b0UID-semi.material for
+// the full reasoning, including why metallic stays 0 without authored maps.
+// Rubber and hubs differ enough in roughness to be worth separating: a tyre
+// that reflects like a painted hub is the most obvious PBR tell there is.
+
 material tracks/wheelface
 {
 	technique
 	{
 		pass
 		{
-
+			// Painted hub face: semi-gloss.
+			specular 0.55 0 0 0
 			texture_unit
 			{
 				texture wheelface.dds
+			}
+			rtshader_system
+			{
+				lighting_stage metal_roughness
 			}
 		}
 	}
@@ -284,10 +296,14 @@ material tracks/wheelfaceb
 	{
 		pass
 		{
-
+			specular 0.55 0 0 0
 			texture_unit
 			{
 				texture wheelfaceb.dds
+			}
+			rtshader_system
+			{
+				lighting_stage metal_roughness
 			}
 		}
 	}
@@ -299,10 +315,15 @@ material tracks/wheelband1
 	{
 		pass
 		{
-
+			// Tyre rubber: near-fully rough, almost no specular lobe.
+			specular 0.9 0 0 0
 			texture_unit
 			{
 				texture wheelband1.dds
+			}
+			rtshader_system
+			{
+				lighting_stage metal_roughness
 			}
 		}
 	}
@@ -314,10 +335,14 @@ material tracks/wheelband2
 	{
 		pass
 		{
-
+			specular 0.9 0 0 0
 			texture_unit
 			{
 				texture wheelband2.dds
+			}
+			rtshader_system
+			{
+				lighting_stage metal_roughness
 			}
 		}
 	}
@@ -1739,10 +1764,15 @@ material tracks/ttwinwheelface
 	{
 		pass
 		{
-
+			// Painted hub face - matches tracks/wheelface (ROADMAP 6.2).
+			specular 0.55 0 0 0
 			texture_unit
 			{
 				texture ttwinwheelface.dds
+			}
+			rtshader_system
+			{
+				lighting_stage metal_roughness
 			}
 		}
 	}
