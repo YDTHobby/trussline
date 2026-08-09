@@ -60,3 +60,11 @@ android/app/**/.cxx/
 # Host-side asset encoder cache (downloaded/built by tools/assets/bootstrap-texture-tools.ps1)
 tools/.cache/
 __pycache__/
+
+# Raw Perfetto captures. 793 MB across 32 files and growing by ~64 MB per HIGH
+# run - permanent weight in every future clone, for machine data almost nobody
+# reopens. The evidence chain does not depend on the blobs: each capture's
+# metadata.json records `trace_sha256` and `trace_file`, so a trace produced
+# later can still be verified against the one that was measured. Keep them on
+# the capture host; commit the summaries, gate reports and device screenshots.
+*.perfetto-trace

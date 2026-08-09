@@ -1,0 +1,16 @@
+﻿{
+    "captured_at_local":  "2026-08-03T08:14:28.3824743-06:00",
+    "serial":  "XSPJKJYX9DR4MBYD",
+    "package":  "org.trussline.game",
+    "pid_at_start":  9096,
+    "pid_at_end":  "9096",
+    "same_pid_survived":  true,
+    "surfaceflinger_pid_at_start":  991,
+    "surfaceflinger_pid_at_end":  "991",
+    "same_surfaceflinger_pid_survived":  true,
+    "duration_seconds":  1800,
+    "trace_file":  "trussline-20260803-074421.perfetto-trace",
+    "trace_sha256":  "504eed29321220a6bf5092c96889b0ac97d885b0458081e1af053234595ecbc4",
+    "overlay_requested":  false,
+    "interpretation":  "V-122 mixed-control endurance: 120 s human access plus 1680 s scripted powered driving. Thermal endurance passed for this preset; controller/camera usability failed and remains open. Perfetto retained only the final 41.322 s ring-buffer tail."
+}

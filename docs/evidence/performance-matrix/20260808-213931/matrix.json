@@ -1,0 +1,13 @@
+﻿{
+    "started_at_local":  "2026-08-08T21:39:31.8295994-06:00",
+    "last_resumed_at_local":  "2026-08-08T21:39:31.8305959-06:00",
+    "serial":  "XSPJKJYX9DR4MBYD",
+    "duration_seconds":  8,
+    "settle_seconds":  20,
+    "last_duration_seconds":  8,
+    "last_settle_seconds":  20,
+    "scenarios":  [
+                      "high-daf"
+                  ],
+    "interpretation":  "Short comparative rebaseline only; this is not thermal-soak evidence."
+}

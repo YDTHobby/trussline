@@ -1,0 +1,2 @@
+﻿--------- beginning of main
+08-02 01:53:01.067  8576  8600 I Trussline/SwappyStats: total=295 late=[272,3,4,4,3,9] offset=[8,188,80,5,5,8] latency=[0,0,3,24,249,19]

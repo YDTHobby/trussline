@@ -1,0 +1,25 @@
+﻿{
+    "started_at_local":  "2026-08-08T20:36:00.4600027-06:00",
+    "last_resumed_at_local":  "2026-08-08T21:00:12.8327017-06:00",
+    "serial":  "XSPJKJYX9DR4MBYD",
+    "duration_seconds":  8,
+    "settle_seconds":  10,
+    "last_duration_seconds":  8,
+    "last_settle_seconds":  20,
+    "scenarios":  [
+                      "low-terrain",
+                      "low-daf",
+                      "low-agora",
+                      "low-water",
+                      "low-daf-2",
+                      "low-daf-4",
+                      "medium-daf",
+                      "high-daf",
+                      "high-envmap-2",
+                      "high-envmap-3",
+                      "high-videocam-20",
+                      "high-balanced",
+                      "low-relief"
+                  ],
+    "interpretation":  "Short comparative rebaseline only; this is not thermal-soak evidence."
+}

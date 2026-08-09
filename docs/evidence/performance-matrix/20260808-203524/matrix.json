@@ -1,0 +1,17 @@
+﻿{
+    "started_at_local":  "2026-08-08T20:35:24.3014937-06:00",
+    "serial":  "XSPJKJYX9DR4MBYD",
+    "duration_seconds":  8,
+    "settle_seconds":  10,
+    "scenarios":  [
+                      "low-terrain",
+                      "low-daf",
+                      "low-agora",
+                      "low-water",
+                      "low-daf-2",
+                      "low-daf-4",
+                      "medium-daf",
+                      "high-daf"
+                  ],
+    "interpretation":  "Short comparative rebaseline only; this is not thermal-soak evidence."
+}

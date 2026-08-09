@@ -1,0 +1,9 @@
+﻿{
+    "scenario":  "low-heavy-relief",
+    "prepared_at_local":  "2026-08-08T22:16:28.1939219-06:00",
+    "duration_seconds":  8,
+    "settle_seconds":  20,
+    "base_config":  "quality-low-RoR.cfg",
+    "config_sha256":  "a3bd75fed2c40c6801b2fb9df5ca9a00817a9f7c20a8bd3dc0f40b09d1bb6780",
+    "description":  "LOW, 16-bit heavy relief with three blended layers, one Daf semi"
+}

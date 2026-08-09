@@ -1,0 +1,3 @@
+﻿--------- beginning of main
+08-08 20:42:33.643 10668 10708 I Trussline/stdio: [RoR|Diag] Bounded route sample 10.02s: pos=(504.970, 0.758, 507.373), displacement=8.069 m, max_displacement=8.069 m, steering=0.514, wheel_speed=3.142
+08-08 20:42:38.326 10668 10708 I Trussline/stdio: [RoR|Gfx] envmap: 'tracks/Chrome' on entity 'beam#732 (b6b0UID-semi.truck [Instance ID 1])' samples the cubemap - rendering it

@@ -1,0 +1,13 @@
+﻿--------- beginning of main
+08-08 18:57:42.374 29346 29384 I Trussline/stdio: [RoR|Diag] Bounded route sample 60.03s: pos=(507.472, 0.758, 510.362), displacement=4.628 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.422
+08-08 18:57:52.371 29346 29384 I Trussline/stdio: [RoR|Diag] Bounded route sample 70.03s: pos=(526.252, 0.758, 500.155), displacement=18.124 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.408
+08-08 18:57:56.320 29346 29368 I Trussline: render scale 1.00 -> buffer 1600x720 (panel 1600x720)
+08-08 18:57:56.337 29346 29384 I Trussline/stdio: [RoR|GUI] Mobile font atlas re-baked at canvas scale 0.95 (1024x1024 atlas).
+08-08 18:57:56.350 29346 29384 I Trussline/stdio: [RoR|Android] Surface is 1600x720, swapchain is 1520x684 - resizing.
+08-08 18:57:56.397 29346 29384 I Trussline/stdio: [RoR|GUI] Mobile font atlas re-baked at canvas scale 1 (1024x1024 atlas).
+08-08 18:58:01.358 29346 29368 I Trussline: render scale 0.95 -> buffer 1520x684 (panel 1600x720)
+08-08 18:58:01.390 29346 29384 I Trussline/stdio: [RoR|Android] Surface is 1520x684, swapchain is 1600x720 - resizing.
+08-08 18:58:02.353 29346 29384 I Trussline/stdio: [RoR|Diag] Bounded route sample 80.01s: pos=(507.865, 0.758, 489.095), displacement=22.630 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.396
+08-08 18:58:12.358 29346 29384 I Trussline/stdio: [RoR|Diag] Bounded route sample 90.02s: pos=(507.646, 0.758, 510.481), displacement=4.433 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.404
+08-08 18:58:22.358 29346 29384 I Trussline/stdio: [RoR|Diag] Bounded route sample 100.02s: pos=(526.254, 0.758, 499.879), displacement=18.297 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.402
+08-08 18:58:32.357 29346 29384 I Trussline/stdio: [RoR|Diag] Bounded route sample 110.01s: pos=(507.716, 0.758, 489.208), displacement=22.546 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.387

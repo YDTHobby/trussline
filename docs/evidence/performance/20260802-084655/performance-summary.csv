@@ -1,0 +1,19 @@
+section,name,samples,p50_ms,p95_ms,p99_ms,max_ms,value,unit
+atrace_marker,Trussline.Frame,877,36.805,44.855,49.807,82.842,,
+atrace_marker,Trussline.PhysicsLaunch,877,0.463,0.665,0.833,4.583,,
+atrace_marker,Trussline.PhysicsSync,876,0.011,0.018,0.145,0.244,,
+atrace_marker,Trussline.RenderOneFrame,877,29.607,36.467,42.165,76.521,,
+atrace_marker,Trussline.SceneAndGui,877,4.469,6.197,6.749,11.34,,
+atrace_marker,Trussline.SimSnapshot,877,0.403,0.547,0.726,0.969,,
+physics_cpu_residency,CPU6,,,,,,3608.416,ms
+physics_cpu_residency,CPU7,,,,,,10256.12,ms
+surface_frame_timeline,effective rate,918,,,,,28.415,fps
+surface_frame_timeline,frames,919,,,,,,
+surface_frame_timeline,mean interval,918,,,,,35.193,ms
+surface_jank_type,Display HAL,6,,,,,,
+surface_jank_type,None,850,,,,,,
+surface_jank_type,Prediction Error,38,,,,,,
+surface_jank_type,Unknown Jank,25,,,,,,
+surface_layer_inventory,pid 991 (surfaceflinger) | <null>,919,,,,,,
+surface_layer_inventory,pid 14013 (com.android.systemui) | TX - MiuiVolumeDialogImpl#2013,53,,,,,,
+surface_layer_inventory,pid 14013 (com.android.systemui) | TX - StatusBar#249,4,,,,,,

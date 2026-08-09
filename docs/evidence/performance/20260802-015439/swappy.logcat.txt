@@ -1,0 +1,5 @@
+﻿--------- beginning of main
+08-02 01:54:46.442  8873  8905 I Trussline/SwappyStats: total=295 late=[276,3,2,5,0,9] offset=[2,196,83,3,2,8] latency=[0,0,5,13,261,16]
+08-02 01:54:46.465  8873  8905 I Trussline/SwappyTiming: samples=300 cpu_avg=22.610ms cpu_max=1735.810ms gpu_avg=18.268ms gpu_max=50.232ms
+08-02 01:54:56.498  8873  8905 I Trussline/SwappyStats: total=595 late=[574,3,2,7,0,9] offset=[2,390,187,3,4,8] latency=[0,0,5,27,545,18]
+08-02 01:54:56.519  8873  8905 I Trussline/SwappyTiming: samples=300 cpu_avg=10.590ms cpu_max=88.281ms gpu_avg=19.363ms gpu_max=34.545ms

@@ -1,0 +1,45 @@
+// Shaped like a typical forum vehicle mod: a Cg-shaded body pass over ordinary
+// texture state, plus an additive emissive pass. Trussline does not load Cg, so
+// without the V-145 salvage this whole material has zero supported techniques
+// and the truck renders as a blank white shell.
+vertex_program TLTest/BodyVS cg
+{
+    source TLTest.cg
+    entry_point main_vp
+    profiles vs_2_0 arbvp1
+}
+fragment_program TLTest/BodyFS cg
+{
+    source TLTest.cg
+    entry_point main_fp
+    profiles ps_2_0 arbfp1
+}
+
+material TLTest/bodywork
+{
+    technique
+    {
+        pass
+        {
+            vertex_program_ref TLTest/BodyVS {}
+            fragment_program_ref TLTest/BodyFS {}
+
+            scene_blend alpha_blend
+            alpha_rejection greater 128
+            texture_unit
+            {
+                texture TL-testmod.dds
+            }
+        }
+        pass
+        {
+            scene_blend add
+            depth_write off
+            lighting off
+            texture_unit
+            {
+                texture TL-testmod_emissive.dds
+            }
+        }
+    }
+}

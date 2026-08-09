@@ -1,0 +1,9 @@
+﻿{
+    "scenario":  "low-prop-grid",
+    "prepared_at_local":  "2026-08-08T22:33:50.4737740-06:00",
+    "duration_seconds":  8,
+    "settle_seconds":  20,
+    "base_config":  "quality-low-RoR.cfg",
+    "config_sha256":  "b25757ef8f8fb1216b0cbfeecef609594f2e23ea993cb97dbb8a07c6ac3ecbf8",
+    "description":  "LOW, flat deterministic render-only prop grid, one Daf semi and batch probe"
+}

@@ -1,0 +1,361 @@
+﻿--------- beginning of main
+08-03 07:44:26.758  9096  9126 I Trussline/SwappyStats: total=295 late=[275,4,1,3,1,11] offset=[5,137,134,6,2,10] latency=[0,0,1,10,263,21]
+08-03 07:44:26.777  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=25.423ms cpu_max=1746.179ms gpu_avg=11.377ms gpu_max=50.231ms
+08-03 07:44:36.751  9096  9126 I Trussline/SwappyStats: total=595 late=[574,5,1,3,1,11] offset=[6,289,280,7,2,10] latency=[0,0,1,11,561,22]
+08-03 07:44:36.775  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=8.355ms cpu_max=14.997ms gpu_avg=17.814ms gpu_max=19.410ms
+08-03 07:44:46.799  9096  9126 I Trussline/SwappyStats: total=895 late=[872,7,1,3,1,11] offset=[7,442,423,10,2,10] latency=[0,0,2,37,832,24]
+08-03 07:44:46.799  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=10.360ms cpu_max=35.338ms gpu_avg=17.995ms gpu_max=20.016ms
+08-03 07:44:56.920  9096  9126 I Trussline/SwappyStats: total=1195 late=[1168,11,1,3,1,11] offset=[8,590,567,17,2,10] latency=[0,0,14,262,895,24]
+08-03 07:44:56.925  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=27.546ms cpu_max=37.626ms gpu_avg=18.418ms gpu_max=20.983ms
+08-03 07:45:07.119  9096  9126 I Trussline/SwappyStats: total=1495 late=[1467,12,1,3,1,11] offset=[9,733,715,25,2,10] latency=[0,0,19,519,933,24]
+08-03 07:45:07.120  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=28.737ms cpu_max=38.892ms gpu_avg=18.401ms gpu_max=31.085ms
+08-03 07:45:17.210  9096  9126 I Trussline/SwappyStats: total=1795 late=[1766,13,1,3,1,11] offset=[10,876,867,29,2,10] latency=[0,0,22,706,1043,24]
+08-03 07:45:17.210  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=24.530ms cpu_max=37.031ms gpu_avg=18.178ms gpu_max=24.441ms
+08-03 07:45:27.285  9096  9126 I Trussline/SwappyStats: total=2095 late=[2063,16,1,3,1,11] offset=[12,1029,1006,35,2,10] latency=[0,0,29,928,1113,25]
+08-03 07:45:27.286  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=27.149ms cpu_max=36.167ms gpu_avg=18.387ms gpu_max=21.100ms
+08-03 07:45:37.534  9096  9126 I Trussline/SwappyStats: total=2395 late=[2360,19,1,3,1,11] offset=[15,1164,1159,44,2,10] latency=[0,1,37,1172,1160,25]
+08-03 07:45:37.546  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=28.811ms cpu_max=37.430ms gpu_avg=18.410ms gpu_max=20.682ms
+08-03 07:45:47.672  9096  9126 I Trussline/SwappyStats: total=2695 late=[2660,19,1,3,1,11] offset=[16,1311,1308,47,2,10] latency=[0,1,52,1417,1200,25]
+08-03 07:45:47.677  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=28.487ms cpu_max=34.141ms gpu_avg=18.436ms gpu_max=19.724ms
+08-03 07:45:57.766  9096  9126 I Trussline/SwappyStats: total=2995 late=[2959,20,1,3,1,11] offset=[17,1457,1457,51,2,10] latency=[0,1,59,1615,1295,25]
+08-03 07:45:57.777  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=24.936ms cpu_max=33.178ms gpu_avg=18.449ms gpu_max=20.845ms
+08-03 07:46:07.902  9096  9126 I Trussline/SwappyStats: total=3295 late=[3258,21,1,3,1,11] offset=[21,1607,1594,60,2,10] latency=[0,1,70,1826,1372,26]
+08-03 07:46:07.902  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=27.009ms cpu_max=32.647ms gpu_avg=18.458ms gpu_max=20.313ms
+08-03 07:46:18.002  9096  9126 I Trussline/SwappyStats: total=3595 late=[3555,24,1,3,1,11] offset=[23,1749,1745,65,2,10] latency=[0,1,72,2003,1493,26]
+08-03 07:46:18.003  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=24.680ms cpu_max=38.035ms gpu_avg=18.334ms gpu_max=21.137ms
+08-03 07:46:28.364  9096  9126 I Trussline/SwappyStats: total=3895 late=[3845,32,1,4,1,12] offset=[26,1896,1880,78,2,12] latency=[0,1,85,2253,1528,28]
+08-03 07:46:28.365  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=29.643ms cpu_max=111.429ms gpu_avg=18.438ms gpu_max=34.916ms
+08-03 07:46:38.878  9096  9126 I Trussline/SwappyStats: total=4195 late=[4135,42,1,4,1,12] offset=[29,2032,2025,94,2,12] latency=[0,1,106,2485,1575,28]
+08-03 07:46:38.879  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=29.617ms cpu_max=41.146ms gpu_avg=18.731ms gpu_max=29.864ms
+08-03 07:46:49.607  9096  9126 I Trussline/SwappyStats: total=4495 late=[4430,47,1,4,1,12] offset=[32,2164,2165,119,2,12] latency=[0,1,139,2723,1604,28]
+08-03 07:46:49.608  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=30.623ms cpu_max=38.454ms gpu_avg=19.298ms gpu_max=25.882ms
+08-03 07:47:00.883  9096  9126 I Trussline/SwappyStats: total=4795 late=[4708,67,1,5,2,12] offset=[33,2282,2301,163,2,13] latency=[0,1,154,2996,1615,29]
+08-03 07:47:00.884  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=33.458ms cpu_max=70.955ms gpu_avg=19.271ms gpu_max=50.225ms
+08-03 07:47:11.080  9096  9126 I Trussline/SwappyStats: total=5095 late=[5001,74,1,5,2,12] offset=[36,2428,2443,172,2,13] latency=[0,1,171,3150,1744,29]
+08-03 07:47:11.088  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=23.338ms cpu_max=54.757ms gpu_avg=19.137ms gpu_max=50.226ms
+08-03 07:47:22.229  9096  9126 I Trussline/SwappyStats: total=5395 late=[5265,101,5,8,2,14] offset=[41,2540,2594,199,3,17] latency=[0,1,213,3318,1828,35]
+08-03 07:47:22.233  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=30.112ms cpu_max=94.331ms gpu_avg=22.519ms gpu_max=50.761ms
+08-03 07:47:32.381  9096  9126 I Trussline/SwappyStats: total=5695 late=[5551,112,7,9,2,14] offset=[44,2685,2737,206,5,17] latency=[0,1,220,3376,2059,39]
+08-03 07:47:32.409  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.990ms cpu_max=65.446ms gpu_avg=19.296ms gpu_max=50.256ms
+08-03 07:47:42.388  9096  9126 I Trussline/SwappyStats: total=5995 late=[5850,113,7,9,2,14] offset=[46,2837,2881,208,5,17] latency=[0,1,220,3378,2355,41]
+08-03 07:47:42.409  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=9.246ms cpu_max=21.604ms gpu_avg=15.710ms gpu_max=32.034ms
+08-03 07:47:52.384  9096  9126 I Trussline/SwappyStats: total=6295 late=[6149,114,7,9,2,14] offset=[47,2986,3030,209,5,17] latency=[0,1,220,3381,2649,44]
+08-03 07:47:52.408  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=9.226ms cpu_max=14.031ms gpu_avg=9.318ms gpu_max=17.370ms
+08-03 07:48:02.389  9096  9126 I Trussline/SwappyStats: total=6595 late=[6445,118,7,9,2,14] offset=[48,3133,3180,211,5,17] latency=[0,1,220,3384,2942,48]
+08-03 07:48:02.408  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=8.806ms cpu_max=13.977ms gpu_avg=6.180ms gpu_max=9.927ms
+08-03 07:48:12.381  9096  9126 I Trussline/SwappyStats: total=6895 late=[6744,119,7,9,2,14] offset=[50,3287,3322,213,5,17] latency=[0,1,220,3387,3238,49]
+08-03 07:48:12.410  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=9.924ms cpu_max=14.629ms gpu_avg=6.754ms gpu_max=10.334ms
+08-03 07:48:22.387  9096  9126 I Trussline/SwappyStats: total=7195 late=[7044,119,7,9,2,14] offset=[51,3434,3474,213,5,17] latency=[0,1,220,3388,3536,50]
+08-03 07:48:22.409  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=7.990ms cpu_max=10.722ms gpu_avg=6.117ms gpu_max=8.156ms
+08-03 07:48:32.386  9096  9126 I Trussline/SwappyStats: total=7495 late=[7342,121,7,9,2,14] offset=[53,3590,3615,214,5,17] latency=[0,1,220,3391,3831,52]
+08-03 07:48:32.411  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=9.626ms cpu_max=14.339ms gpu_avg=6.435ms gpu_max=8.896ms
+08-03 07:48:42.388  9096  9126 I Trussline/SwappyStats: total=7795 late=[7640,123,7,9,2,14] offset=[55,3741,3760,216,5,17] latency=[0,1,220,3393,4127,54]
+08-03 07:48:42.414  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=8.195ms cpu_max=14.582ms gpu_avg=6.134ms gpu_max=8.427ms
+08-03 07:48:52.389  9096  9126 I Trussline/SwappyStats: total=8095 late=[7940,123,7,9,2,14] offset=[58,3885,3911,218,5,17] latency=[0,1,220,3396,4422,56]
+08-03 07:48:52.409  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=8.616ms cpu_max=13.282ms gpu_avg=6.208ms gpu_max=7.247ms
+08-03 07:49:02.394  9096  9126 I Trussline/SwappyStats: total=8395 late=[8236,126,8,9,2,14] offset=[62,4029,4058,223,5,17] latency=[0,1,220,3398,4716,60]
+08-03 07:49:02.409  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=12.449ms cpu_max=23.124ms gpu_avg=6.733ms gpu_max=9.070ms
+08-03 07:49:12.399  9096  9126 I Trussline/SwappyStats: total=8695 late=[8536,126,8,9,2,14] offset=[64,4177,4206,225,5,17] latency=[0,1,220,3400,5013,61]
+08-03 07:49:12.409  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=10.612ms cpu_max=24.612ms gpu_avg=6.571ms gpu_max=8.223ms
+08-03 07:49:22.390  9096  9126 I Trussline/SwappyStats: total=8995 late=[8834,128,8,9,2,14] offset=[67,4322,4357,226,5,17] latency=[0,1,220,3402,5309,63]
+08-03 07:49:22.410  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.736ms cpu_max=26.419ms gpu_avg=7.305ms gpu_max=8.817ms
+08-03 07:49:32.386  9096  9126 I Trussline/SwappyStats: total=9295 late=[9132,130,8,9,2,14] offset=[71,4467,4505,229,5,17] latency=[0,1,220,3410,5600,64]
+08-03 07:49:32.409  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=9.734ms cpu_max=25.075ms gpu_avg=6.553ms gpu_max=10.234ms
+08-03 07:49:42.371  9096  9126 I Trussline/SwappyStats: total=9595 late=[9430,131,9,9,2,14] offset=[74,4620,4647,231,5,17] latency=[0,1,220,3412,5896,66]
+08-03 07:49:42.391  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.744ms cpu_max=27.027ms gpu_avg=6.997ms gpu_max=9.304ms
+08-03 07:49:52.381  9096  9126 I Trussline/SwappyStats: total=9895 late=[9729,132,9,9,2,14] offset=[76,4769,4794,233,5,17] latency=[0,1,220,3418,6189,67]
+08-03 07:49:52.392  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=11.696ms cpu_max=27.882ms gpu_avg=6.682ms gpu_max=10.680ms
+08-03 07:50:02.369  9096  9126 I Trussline/SwappyStats: total=10195 late=[10028,133,9,9,2,14] offset=[77,4919,4942,234,5,17] latency=[0,1,220,3423,6483,68]
+08-03 07:50:02.391  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.465ms cpu_max=23.635ms gpu_avg=6.863ms gpu_max=10.211ms
+08-03 07:50:12.420  9096  9126 I Trussline/SwappyStats: total=10495 late=[10327,134,9,9,2,14] offset=[77,5067,5094,234,5,17] latency=[0,1,220,3427,6776,71]
+08-03 07:50:12.448  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=10.255ms cpu_max=16.692ms gpu_avg=6.548ms gpu_max=14.372ms
+08-03 07:50:22.403  9096  9126 I Trussline/SwappyStats: total=10795 late=[10625,136,9,9,2,14] offset=[79,5211,5245,237,5,17] latency=[0,1,220,3430,7070,74]
+08-03 07:50:22.426  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=7.654ms cpu_max=11.381ms gpu_avg=6.193ms gpu_max=10.887ms
+08-03 07:50:32.415  9096  9126 I Trussline/SwappyStats: total=11095 late=[10923,138,9,9,2,14] offset=[80,5358,5397,237,5,17] latency=[0,1,220,3432,7366,76]
+08-03 07:50:32.427  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=10.372ms cpu_max=20.790ms gpu_avg=6.367ms gpu_max=10.675ms
+08-03 07:50:42.428  9096  9126 I Trussline/SwappyStats: total=11395 late=[11220,141,9,9,2,14] offset=[83,5506,5545,238,5,17] latency=[0,1,220,3436,7658,80]
+08-03 07:50:42.461  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=11.731ms cpu_max=38.956ms gpu_avg=6.397ms gpu_max=11.420ms
+08-03 07:50:52.290  9096  9126 I Trussline/SwappyStats: total=11695 late=[11520,141,9,9,2,14] offset=[87,5658,5687,240,5,17] latency=[0,1,220,3439,7954,81]
+08-03 07:50:52.310  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=12.741ms cpu_max=28.608ms gpu_avg=6.921ms gpu_max=16.146ms
+08-03 07:51:02.284  9096  9126 I Trussline/SwappyStats: total=11995 late=[11818,143,9,9,2,14] offset=[88,5806,5837,241,5,17] latency=[0,1,220,3440,8250,84]
+08-03 07:51:02.310  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.868ms cpu_max=25.651ms gpu_avg=7.123ms gpu_max=15.937ms
+08-03 07:51:12.302  9096  9126 I Trussline/SwappyStats: total=12295 late=[12117,143,10,9,2,14] offset=[91,5960,5978,243,5,17] latency=[0,1,220,3442,8547,85]
+08-03 07:51:12.312  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=12.811ms cpu_max=22.266ms gpu_avg=6.998ms gpu_max=9.016ms
+08-03 07:51:22.300  9096  9126 I Trussline/SwappyStats: total=12595 late=[12417,143,10,9,2,14] offset=[91,6126,6112,243,5,17] latency=[0,1,220,3444,8845,85]
+08-03 07:51:22.310  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.082ms cpu_max=23.876ms gpu_avg=7.298ms gpu_max=8.877ms
+08-03 07:51:32.287  9096  9126 I Trussline/SwappyStats: total=12895 late=[12715,145,10,9,2,14] offset=[92,6267,6268,245,5,17] latency=[0,1,220,3445,9142,87]
+08-03 07:51:32.311  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.106ms cpu_max=22.161ms gpu_avg=7.087ms gpu_max=9.166ms
+08-03 07:51:42.299  9096  9126 I Trussline/SwappyStats: total=13195 late=[13015,145,10,9,2,14] offset=[93,6417,6417,245,5,17] latency=[0,1,220,3448,9438,88]
+08-03 07:51:42.311  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.671ms cpu_max=24.103ms gpu_avg=7.231ms gpu_max=9.659ms
+08-03 07:51:52.292  9096  9126 I Trussline/SwappyStats: total=13495 late=[13315,145,10,9,2,14] offset=[95,6561,6570,246,5,17] latency=[0,1,220,3450,9735,89]
+08-03 07:51:52.306  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.209ms cpu_max=23.542ms gpu_avg=7.098ms gpu_max=8.667ms
+08-03 07:52:02.290  9096  9126 I Trussline/SwappyStats: total=13795 late=[13615,145,10,9,2,14] offset=[96,6718,6712,246,5,17] latency=[0,1,220,3452,10033,89]
+08-03 07:52:02.311  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.478ms cpu_max=24.734ms gpu_avg=7.057ms gpu_max=9.674ms
+08-03 07:52:12.295  9096  9126 I Trussline/SwappyStats: total=14095 late=[13913,147,10,9,2,14] offset=[97,6868,6859,248,5,17] latency=[0,1,220,3454,10328,92]
+08-03 07:52:12.309  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.887ms cpu_max=23.665ms gpu_avg=7.269ms gpu_max=9.521ms
+08-03 07:52:22.295  9096  9126 I Trussline/SwappyStats: total=14395 late=[14212,148,10,9,2,14] offset=[98,7007,7018,249,5,17] latency=[0,1,220,3456,10624,94]
+08-03 07:52:22.310  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.994ms cpu_max=19.716ms gpu_avg=7.046ms gpu_max=9.276ms
+08-03 07:52:32.299  9096  9126 I Trussline/SwappyStats: total=14695 late=[14511,149,10,9,2,14] offset=[100,7161,7161,250,5,17] latency=[0,1,220,3461,10919,94]
+08-03 07:52:32.311  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.569ms cpu_max=24.657ms gpu_avg=7.290ms gpu_max=9.653ms
+08-03 07:52:42.340  9096  9126 I Trussline/SwappyStats: total=14995 late=[14811,149,10,9,2,14] offset=[103,7309,7306,254,5,17] latency=[0,1,220,3466,11214,94]
+08-03 07:52:42.352  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.576ms cpu_max=22.661ms gpu_avg=7.082ms gpu_max=9.068ms
+08-03 07:52:52.324  9096  9126 I Trussline/SwappyStats: total=15295 late=[15110,150,10,9,2,14] offset=[105,7460,7449,258,5,17] latency=[0,1,220,3470,11508,96]
+08-03 07:52:52.328  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.080ms cpu_max=25.387ms gpu_avg=7.048ms gpu_max=9.463ms
+08-03 07:53:02.314  9096  9126 I Trussline/SwappyStats: total=15595 late=[15408,152,10,9,2,14] offset=[108,7600,7605,259,5,17] latency=[0,1,220,3475,11800,99]
+08-03 07:53:02.328  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.587ms cpu_max=23.701ms gpu_avg=7.221ms gpu_max=8.828ms
+08-03 07:53:12.305  9096  9126 I Trussline/SwappyStats: total=15895 late=[15707,153,10,9,2,14] offset=[108,7758,7747,259,5,17] latency=[0,1,220,3476,12098,100]
+08-03 07:53:12.327  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.416ms cpu_max=22.425ms gpu_avg=7.081ms gpu_max=8.947ms
+08-03 07:53:22.306  9096  9126 I Trussline/SwappyStats: total=16195 late=[16007,153,10,9,2,14] offset=[110,7914,7888,260,5,17] latency=[0,1,220,3481,12392,101]
+08-03 07:53:22.328  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.494ms cpu_max=23.817ms gpu_avg=7.341ms gpu_max=8.926ms
+08-03 07:53:32.303  9096  9126 I Trussline/SwappyStats: total=16495 late=[16306,154,10,9,2,14] offset=[112,8060,8039,261,5,17] latency=[0,1,220,3484,12688,102]
+08-03 07:53:32.328  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.298ms cpu_max=21.585ms gpu_avg=7.099ms gpu_max=8.828ms
+08-03 07:53:42.320  9096  9126 I Trussline/SwappyStats: total=16795 late=[16605,155,10,9,2,14] offset=[112,8213,8185,262,5,17] latency=[0,1,220,3485,12986,103]
+08-03 07:53:42.327  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.302ms cpu_max=25.359ms gpu_avg=7.241ms gpu_max=9.631ms
+08-03 07:53:52.314  9096  9126 I Trussline/SwappyStats: total=17095 late=[16905,155,10,9,2,14] offset=[114,8358,8338,262,5,17] latency=[0,1,220,3487,13284,103]
+08-03 07:53:52.326  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.226ms cpu_max=23.198ms gpu_avg=7.105ms gpu_max=8.755ms
+08-03 07:54:02.317  9096  9126 I Trussline/SwappyStats: total=17395 late=[17204,156,10,9,2,14] offset=[114,8509,8485,264,5,17] latency=[0,1,220,3489,13580,105]
+08-03 07:54:02.328  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.750ms cpu_max=21.624ms gpu_avg=7.131ms gpu_max=9.511ms
+08-03 07:54:12.312  9096  9126 I Trussline/SwappyStats: total=17695 late=[17504,156,10,9,2,14] offset=[114,8661,8631,266,5,17] latency=[0,1,220,3491,13878,105]
+08-03 07:54:12.326  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.007ms cpu_max=24.248ms gpu_avg=7.309ms gpu_max=8.836ms
+08-03 07:54:22.302  9096  9126 I Trussline/SwappyStats: total=17995 late=[17803,157,10,9,2,14] offset=[117,8807,8781,267,5,17] latency=[0,1,220,3493,14175,106]
+08-03 07:54:22.326  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.305ms cpu_max=19.803ms gpu_avg=7.074ms gpu_max=8.864ms
+08-03 07:54:32.315  9096  9126 I Trussline/SwappyStats: total=18295 late=[18103,157,10,9,2,14] offset=[118,8952,8933,269,5,17] latency=[0,1,220,3496,14471,107]
+08-03 07:54:32.325  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.202ms cpu_max=23.594ms gpu_avg=7.295ms gpu_max=9.490ms
+08-03 07:54:42.314  9096  9126 I Trussline/SwappyStats: total=18595 late=[18402,158,10,9,2,14] offset=[120,9104,9077,271,5,17] latency=[0,1,220,3498,14767,109]
+08-03 07:54:42.328  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.520ms cpu_max=23.250ms gpu_avg=7.105ms gpu_max=8.788ms
+08-03 07:54:52.307  9096  9126 I Trussline/SwappyStats: total=18895 late=[18702,158,10,9,2,14] offset=[121,9251,9229,271,5,17] latency=[0,1,220,3499,15066,109]
+08-03 07:54:52.327  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.999ms cpu_max=25.973ms gpu_avg=7.178ms gpu_max=9.440ms
+08-03 07:55:02.312  9096  9126 I Trussline/SwappyStats: total=19195 late=[19000,160,10,9,2,14] offset=[122,9396,9383,271,5,17] latency=[0,1,220,3503,15360,111]
+08-03 07:55:02.326  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.125ms cpu_max=25.607ms gpu_avg=7.228ms gpu_max=10.923ms
+08-03 07:55:12.318  9096  9126 I Trussline/SwappyStats: total=19495 late=[19300,160,10,9,2,14] offset=[124,9544,9532,272,5,17] latency=[0,1,220,3506,15657,111]
+08-03 07:55:12.328  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.677ms cpu_max=22.071ms gpu_avg=7.103ms gpu_max=8.273ms
+08-03 07:55:22.317  9096  9126 I Trussline/SwappyStats: total=19795 late=[19600,160,10,9,2,14] offset=[125,9694,9681,272,5,17] latency=[0,1,220,3508,15955,111]
+08-03 07:55:22.326  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.061ms cpu_max=24.750ms gpu_avg=7.342ms gpu_max=9.495ms
+08-03 07:55:32.311  9096  9126 I Trussline/SwappyStats: total=20095 late=[19899,161,10,9,2,14] offset=[126,9835,9838,273,5,17] latency=[0,1,220,3510,16252,112]
+08-03 07:55:32.326  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.038ms cpu_max=22.111ms gpu_avg=7.079ms gpu_max=8.851ms
+08-03 07:55:42.306  9096  9126 I Trussline/SwappyStats: total=20395 late=[20196,162,11,10,2,14] offset=[128,9989,9981,273,5,18] latency=[0,1,220,3512,16547,115]
+08-03 07:55:42.327  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.288ms cpu_max=23.989ms gpu_avg=7.252ms gpu_max=9.377ms
+08-03 07:55:52.304  9096  9126 I Trussline/SwappyStats: total=20695 late=[20494,164,11,10,2,14] offset=[131,10133,10134,273,5,18] latency=[0,1,220,3513,16843,118]
+08-03 07:55:52.326  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.073ms cpu_max=22.911ms gpu_avg=7.195ms gpu_max=11.207ms
+08-03 07:56:02.318  9096  9126 I Trussline/SwappyStats: total=20995 late=[20793,165,11,10,2,14] offset=[133,10281,10284,273,5,18] latency=[0,1,220,3516,17140,118]
+08-03 07:56:02.328  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.324ms cpu_max=21.870ms gpu_avg=7.184ms gpu_max=9.334ms
+08-03 07:56:12.302  9096  9126 I Trussline/SwappyStats: total=21295 late=[21092,166,11,10,2,14] offset=[135,10435,10426,275,5,18] latency=[0,1,220,3518,17437,119]
+08-03 07:56:12.327  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.986ms cpu_max=23.766ms gpu_avg=7.364ms gpu_max=9.423ms
+08-03 07:56:22.313  9096  9126 I Trussline/SwappyStats: total=21595 late=[21391,167,11,10,2,14] offset=[135,10585,10576,275,5,18] latency=[0,1,220,3520,17735,119]
+08-03 07:56:22.327  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.162ms cpu_max=19.817ms gpu_avg=7.112ms gpu_max=8.363ms
+08-03 07:56:32.315  9096  9126 I Trussline/SwappyStats: total=21895 late=[21690,168,11,10,2,14] offset=[135,10732,10728,276,5,18] latency=[0,1,220,3522,18030,122]
+08-03 07:56:32.326  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.390ms cpu_max=24.200ms gpu_avg=7.371ms gpu_max=9.208ms
+08-03 07:56:42.312  9096  9126 I Trussline/SwappyStats: total=22195 late=[21989,169,11,10,2,14] offset=[137,10880,10878,276,5,18] latency=[0,1,220,3525,18326,123]
+08-03 07:56:42.327  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.161ms cpu_max=22.882ms gpu_avg=7.094ms gpu_max=9.448ms
+08-03 07:56:52.317  9096  9126 I Trussline/SwappyStats: total=22495 late=[22288,170,11,10,2,14] offset=[138,11038,11017,278,5,18] latency=[0,1,220,3527,18623,124]
+08-03 07:56:52.325  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.615ms cpu_max=24.215ms gpu_avg=7.241ms gpu_max=9.120ms
+08-03 07:57:02.344  9096  9126 I Trussline/SwappyStats: total=22795 late=[22588,170,11,10,2,14] offset=[140,11184,11168,279,5,18] latency=[0,1,220,3533,18917,124]
+08-03 07:57:02.358  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.638ms cpu_max=25.767ms gpu_avg=7.293ms gpu_max=12.866ms
+08-03 07:57:12.352  9096  9126 I Trussline/SwappyStats: total=23095 late=[22887,171,11,10,2,14] offset=[141,11336,11314,280,5,18] latency=[0,1,220,3535,19214,125]
+08-03 07:57:12.360  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.348ms cpu_max=22.890ms gpu_avg=7.137ms gpu_max=8.959ms
+08-03 07:57:22.344  9096  9126 I Trussline/SwappyStats: total=23395 late=[23186,172,11,10,2,14] offset=[143,11485,11463,280,5,18] latency=[0,1,220,3538,19509,127]
+08-03 07:57:22.356  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.312ms cpu_max=24.567ms gpu_avg=7.415ms gpu_max=11.509ms
+08-03 07:57:32.336  9096  9126 I Trussline/SwappyStats: total=23695 late=[23485,173,11,10,2,14] offset=[143,11639,11608,281,5,18] latency=[0,1,220,3540,19806,128]
+08-03 07:57:32.360  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.283ms cpu_max=21.450ms gpu_avg=7.161ms gpu_max=10.389ms
+08-03 07:57:42.353  9096  9126 I Trussline/SwappyStats: total=23995 late=[23784,174,11,10,2,14] offset=[145,11782,11762,282,5,18] latency=[0,1,220,3543,20102,129]
+08-03 07:57:42.361  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.348ms cpu_max=23.117ms gpu_avg=7.293ms gpu_max=8.684ms
+08-03 07:57:52.347  9096  9126 I Trussline/SwappyStats: total=24295 late=[24083,175,11,10,2,14] offset=[146,11933,11909,283,5,18] latency=[0,1,220,3545,20398,131]
+08-03 07:57:52.361  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.406ms cpu_max=24.690ms gpu_avg=7.279ms gpu_max=10.595ms
+08-03 07:58:02.570  9096  9126 I Trussline/SwappyStats: total=24595 late=[24379,178,11,10,2,15] offset=[147,12079,12060,284,5,19] latency=[0,1,220,3547,20692,135]
+08-03 07:58:02.578  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.380ms cpu_max=241.399ms gpu_avg=7.084ms gpu_max=14.883ms
+08-03 07:58:12.561  9096  9126 I Trussline/SwappyStats: total=24895 late=[24677,180,11,10,2,15] offset=[148,12226,12210,286,5,19] latency=[0,1,220,3549,20987,138]
+08-03 07:58:12.576  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.081ms cpu_max=53.435ms gpu_avg=7.397ms gpu_max=9.460ms
+08-03 07:58:22.561  9096  9126 I Trussline/SwappyStats: total=25195 late=[24975,182,11,10,2,15] offset=[150,12367,12366,287,5,19] latency=[0,1,220,3550,21283,141]
+08-03 07:58:22.576  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.517ms cpu_max=17.896ms gpu_avg=7.101ms gpu_max=9.009ms
+08-03 07:58:32.567  9096  9126 I Trussline/SwappyStats: total=25495 late=[25274,183,11,10,2,15] offset=[151,12516,12514,289,5,19] latency=[0,1,220,3552,21579,143]
+08-03 07:58:32.576  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.097ms cpu_max=24.398ms gpu_avg=7.440ms gpu_max=9.682ms
+08-03 07:58:42.551  9096  9126 I Trussline/SwappyStats: total=25795 late=[25573,184,11,10,2,15] offset=[154,12664,12662,290,5,19] latency=[0,1,220,3555,21875,144]
+08-03 07:58:42.576  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.437ms cpu_max=21.811ms gpu_avg=7.156ms gpu_max=9.457ms
+08-03 07:58:52.567  9096  9126 I Trussline/SwappyStats: total=26095 late=[25871,185,12,10,2,15] offset=[155,12812,12811,292,5,19] latency=[0,1,220,3556,22172,146]
+08-03 07:58:52.576  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.109ms cpu_max=23.727ms gpu_avg=7.285ms gpu_max=9.999ms
+08-03 07:59:02.562  9096  9126 I Trussline/SwappyStats: total=26395 late=[26170,186,12,10,2,15] offset=[156,12961,12961,292,5,19] latency=[0,1,220,3558,22468,148]
+08-03 07:59:02.576  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.581ms cpu_max=24.003ms gpu_avg=7.320ms gpu_max=9.216ms
+08-03 07:59:12.566  9096  9126 I Trussline/SwappyStats: total=26695 late=[26469,187,12,10,2,15] offset=[157,13117,13103,293,5,19] latency=[0,1,220,3560,22764,150]
+08-03 07:59:12.577  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.510ms cpu_max=21.839ms gpu_avg=7.174ms gpu_max=9.127ms
+08-03 07:59:22.569  9096  9126 I Trussline/SwappyStats: total=26995 late=[26769,187,12,10,2,15] offset=[158,13268,13250,294,5,19] latency=[0,1,220,3562,23061,151]
+08-03 07:59:22.578  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.453ms cpu_max=23.656ms gpu_avg=7.461ms gpu_max=9.790ms
+08-03 07:59:32.558  9096  9126 I Trussline/SwappyStats: total=27295 late=[27069,187,12,10,2,15] offset=[158,13418,13399,295,5,19] latency=[0,1,220,3564,23359,151]
+08-03 07:59:32.575  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.085ms cpu_max=19.835ms gpu_avg=7.162ms gpu_max=9.279ms
+08-03 07:59:42.568  9096  9126 I Trussline/SwappyStats: total=27595 late=[27368,188,12,10,2,15] offset=[159,13564,13551,296,5,19] latency=[0,1,220,3565,23657,152]
+08-03 07:59:42.577  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.727ms cpu_max=23.382ms gpu_avg=7.299ms gpu_max=8.997ms
+08-03 07:59:52.579  9096  9126 I Trussline/SwappyStats: total=27895 late=[27666,190,12,10,2,15] offset=[161,13716,13696,297,5,19] latency=[0,1,220,3566,23954,154]
+08-03 07:59:52.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.035ms cpu_max=52.336ms gpu_avg=7.242ms gpu_max=10.133ms
+08-03 08:00:02.571  9096  9126 I Trussline/SwappyStats: total=28195 late=[27963,193,12,10,2,15] offset=[163,13862,13846,299,5,19] latency=[0,1,220,3567,24250,157]
+08-03 08:00:02.592  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.801ms cpu_max=25.893ms gpu_avg=7.212ms gpu_max=13.784ms
+08-03 08:00:12.578  9096  9126 I Trussline/SwappyStats: total=28495 late=[28262,194,12,10,2,15] offset=[163,14016,13990,301,5,19] latency=[0,1,220,3569,24547,158]
+08-03 08:00:12.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.334ms cpu_max=24.301ms gpu_avg=7.245ms gpu_max=9.925ms
+08-03 08:00:22.578  9096  9126 I Trussline/SwappyStats: total=28795 late=[28561,195,12,10,2,15] offset=[163,14167,14138,302,5,19] latency=[0,1,220,3571,24844,159]
+08-03 08:00:22.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.024ms cpu_max=18.599ms gpu_avg=7.194ms gpu_max=8.929ms
+08-03 08:00:32.581  9096  9126 I Trussline/SwappyStats: total=29095 late=[28861,195,12,10,2,15] offset=[163,14324,14281,302,5,19] latency=[0,1,220,3573,25142,159]
+08-03 08:00:32.591  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=17.079ms cpu_max=23.677ms gpu_avg=7.388ms gpu_max=9.300ms
+08-03 08:00:42.582  9096  9126 I Trussline/SwappyStats: total=29395 late=[29160,196,12,10,2,15] offset=[166,14465,14436,303,5,19] latency=[0,1,220,3575,25439,160]
+08-03 08:00:42.596  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.760ms cpu_max=22.414ms gpu_avg=7.195ms gpu_max=8.767ms
+08-03 08:00:52.582  9096  9126 I Trussline/SwappyStats: total=29695 late=[29460,196,12,10,2,15] offset=[168,14613,14585,304,5,19] latency=[0,1,220,3578,25735,161]
+08-03 08:00:52.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.917ms cpu_max=23.721ms gpu_avg=7.343ms gpu_max=9.958ms
+08-03 08:01:02.578  9096  9126 I Trussline/SwappyStats: total=29995 late=[29759,197,12,10,2,15] offset=[170,14762,14732,306,5,19] latency=[0,1,220,3580,26031,163]
+08-03 08:01:02.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.841ms cpu_max=24.643ms gpu_avg=7.308ms gpu_max=9.244ms
+08-03 08:01:12.578  9096  9126 I Trussline/SwappyStats: total=30295 late=[30059,197,12,10,2,15] offset=[171,14906,14887,306,5,19] latency=[0,1,220,3582,26329,163]
+08-03 08:01:12.599  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.513ms cpu_max=22.077ms gpu_avg=7.174ms gpu_max=8.994ms
+08-03 08:01:22.581  9096  9126 I Trussline/SwappyStats: total=30595 late=[30358,198,12,10,2,15] offset=[173,15052,15038,307,5,19] latency=[0,1,220,3585,26625,164]
+08-03 08:01:22.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.565ms cpu_max=23.781ms gpu_avg=7.477ms gpu_max=9.671ms
+08-03 08:01:32.578  9096  9126 I Trussline/SwappyStats: total=30895 late=[30658,198,12,10,2,15] offset=[174,15203,15184,309,5,19] latency=[0,1,220,3588,26922,164]
+08-03 08:01:32.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.462ms cpu_max=21.900ms gpu_avg=7.208ms gpu_max=15.365ms
+08-03 08:01:42.573  9096  9126 I Trussline/SwappyStats: total=31195 late=[30957,199,12,10,2,15] offset=[177,15349,15333,311,5,19] latency=[0,1,220,3590,27219,165]
+08-03 08:01:42.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.058ms cpu_max=24.365ms gpu_avg=7.352ms gpu_max=9.318ms
+08-03 08:01:52.578  9096  9126 I Trussline/SwappyStats: total=31495 late=[31257,199,12,10,2,15] offset=[179,15501,15479,311,5,19] latency=[0,1,220,3592,27517,165]
+08-03 08:01:52.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.247ms cpu_max=22.862ms gpu_avg=7.340ms gpu_max=9.161ms
+08-03 08:02:02.585  9096  9126 I Trussline/SwappyStats: total=31795 late=[31557,199,12,10,2,15] offset=[182,15648,15626,314,5,19] latency=[0,1,220,3595,27814,165]
+08-03 08:02:02.595  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.128ms cpu_max=23.033ms gpu_avg=7.252ms gpu_max=10.157ms
+08-03 08:02:12.577  9096  9126 I Trussline/SwappyStats: total=32095 late=[31856,200,12,10,2,15] offset=[184,15805,15765,316,5,19] latency=[0,1,220,3597,28110,167]
+08-03 08:02:12.595  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.335ms cpu_max=24.121ms gpu_avg=7.449ms gpu_max=9.486ms
+08-03 08:02:22.577  9096  9126 I Trussline/SwappyStats: total=32395 late=[32155,201,12,10,2,15] offset=[186,15954,15912,318,5,19] latency=[0,1,220,3599,28407,168]
+08-03 08:02:22.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.081ms cpu_max=18.386ms gpu_avg=7.249ms gpu_max=10.299ms
+08-03 08:02:32.572  9096  9126 I Trussline/SwappyStats: total=32695 late=[32452,204,12,10,2,15] offset=[190,16100,16059,321,5,19] latency=[0,1,220,3600,28703,171]
+08-03 08:02:32.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.115ms cpu_max=23.831ms gpu_avg=7.482ms gpu_max=9.361ms
+08-03 08:02:42.577  9096  9126 I Trussline/SwappyStats: total=32995 late=[32751,205,12,10,2,15] offset=[191,16247,16211,321,5,19] latency=[0,1,220,3602,29000,172]
+08-03 08:02:42.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.892ms cpu_max=22.341ms gpu_avg=7.287ms gpu_max=9.063ms
+08-03 08:02:52.572  9096  9126 I Trussline/SwappyStats: total=33295 late=[33050,206,12,10,2,15] offset=[192,16407,16349,322,5,19] latency=[0,1,220,3604,29296,174]
+08-03 08:02:52.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.584ms cpu_max=23.785ms gpu_avg=7.324ms gpu_max=8.726ms
+08-03 08:03:02.576  9096  9126 I Trussline/SwappyStats: total=33595 late=[33350,206,12,10,2,15] offset=[193,16548,16506,323,5,19] latency=[0,1,220,3606,29593,175]
+08-03 08:03:02.592  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.048ms cpu_max=25.568ms gpu_avg=7.356ms gpu_max=9.884ms
+08-03 08:03:12.580  9096  9126 I Trussline/SwappyStats: total=33895 late=[33649,207,12,10,2,15] offset=[195,16698,16652,325,5,19] latency=[0,1,220,3609,29889,176]
+08-03 08:03:12.592  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.806ms cpu_max=22.288ms gpu_avg=7.190ms gpu_max=9.596ms
+08-03 08:03:22.582  9096  9126 I Trussline/SwappyStats: total=34195 late=[33949,207,12,10,2,15] offset=[196,16848,16801,325,5,19] latency=[0,1,220,3611,30187,176]
+08-03 08:03:22.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.707ms cpu_max=24.290ms gpu_avg=7.455ms gpu_max=9.991ms
+08-03 08:03:32.577  9096  9126 I Trussline/SwappyStats: total=34495 late=[34247,209,12,10,2,15] offset=[198,17005,16939,328,5,19] latency=[0,1,220,3612,30484,178]
+08-03 08:03:32.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.024ms cpu_max=23.020ms gpu_avg=7.234ms gpu_max=9.563ms
+08-03 08:03:42.582  9096  9126 I Trussline/SwappyStats: total=34795 late=[34547,209,12,10,2,15] offset=[198,17155,17088,329,5,19] latency=[0,1,220,3615,30781,178]
+08-03 08:03:42.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.350ms cpu_max=24.001ms gpu_avg=7.412ms gpu_max=9.814ms
+08-03 08:03:52.577  9096  9126 I Trussline/SwappyStats: total=35095 late=[34845,211,12,10,2,15] offset=[200,17300,17240,330,5,19] latency=[0,1,220,3616,31078,180]
+08-03 08:03:52.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.111ms cpu_max=24.004ms gpu_avg=7.340ms gpu_max=9.647ms
+08-03 08:04:02.572  9096  9126 I Trussline/SwappyStats: total=35395 late=[35143,213,12,10,2,15] offset=[201,17445,17392,332,5,19] latency=[0,1,220,3621,31371,182]
+08-03 08:04:02.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.998ms cpu_max=23.471ms gpu_avg=7.381ms gpu_max=9.052ms
+08-03 08:04:12.577  9096  9126 I Trussline/SwappyStats: total=35695 late=[35441,215,12,10,2,15] offset=[202,17598,17537,333,5,19] latency=[0,1,220,3622,31667,185]
+08-03 08:04:12.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.155ms cpu_max=24.625ms gpu_avg=7.452ms gpu_max=10.517ms
+08-03 08:04:22.577  9096  9126 I Trussline/SwappyStats: total=35995 late=[35741,215,12,10,2,15] offset=[204,17749,17683,334,5,19] latency=[0,1,220,3625,31963,186]
+08-03 08:04:22.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.025ms cpu_max=19.062ms gpu_avg=7.280ms gpu_max=9.344ms
+08-03 08:04:32.581  9096  9126 I Trussline/SwappyStats: total=36295 late=[36040,216,12,10,2,15] offset=[206,17893,17835,336,5,19] latency=[0,1,220,3627,32260,187]
+08-03 08:04:32.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.895ms cpu_max=26.038ms gpu_avg=7.423ms gpu_max=9.918ms
+08-03 08:04:42.577  9096  9126 I Trussline/SwappyStats: total=36595 late=[36340,216,12,10,2,15] offset=[206,18042,17985,337,5,19] latency=[0,1,220,3629,32558,187]
+08-03 08:04:42.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.844ms cpu_max=22.484ms gpu_avg=7.338ms gpu_max=9.861ms
+08-03 08:04:52.583  9096  9126 I Trussline/SwappyStats: total=36895 late=[36635,219,13,11,2,15] offset=[210,18193,18127,339,5,20] latency=[0,1,220,3630,32852,192]
+08-03 08:04:52.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.361ms cpu_max=24.236ms gpu_avg=7.410ms gpu_max=10.086ms
+08-03 08:05:02.576  9096  9126 I Trussline/SwappyStats: total=37195 late=[36934,220,13,11,2,15] offset=[211,18343,18276,339,5,20] latency=[0,1,220,3632,33148,194]
+08-03 08:05:02.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.908ms cpu_max=25.651ms gpu_avg=7.396ms gpu_max=9.238ms
+08-03 08:05:12.581  9096  9126 I Trussline/SwappyStats: total=37495 late=[37232,222,13,11,2,15] offset=[212,18499,18416,342,5,20] latency=[0,1,220,3635,33443,196]
+08-03 08:05:12.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.518ms cpu_max=22.476ms gpu_avg=7.335ms gpu_max=9.184ms
+08-03 08:05:22.582  9096  9126 I Trussline/SwappyStats: total=37795 late=[37532,222,13,11,2,15] offset=[213,18655,18556,345,5,20] latency=[0,1,220,3638,33739,197]
+08-03 08:05:22.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.545ms cpu_max=23.563ms gpu_avg=7.430ms gpu_max=10.331ms
+08-03 08:05:32.577  9096  9126 I Trussline/SwappyStats: total=38095 late=[37828,224,14,12,2,15] offset=[214,18814,18695,345,5,21] latency=[0,1,220,3641,34032,201]
+08-03 08:05:32.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.950ms cpu_max=21.876ms gpu_avg=7.312ms gpu_max=9.469ms
+08-03 08:05:42.584  9096  9126 I Trussline/SwappyStats: total=38395 late=[38128,224,14,12,2,15] offset=[216,18970,18837,345,5,21] latency=[0,1,220,3643,34329,202]
+08-03 08:05:42.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.233ms cpu_max=24.816ms gpu_avg=7.384ms gpu_max=10.480ms
+08-03 08:05:52.578  9096  9126 I Trussline/SwappyStats: total=38695 late=[38428,224,14,12,2,15] offset=[216,19126,18981,345,5,21] latency=[0,1,220,3645,34627,202]
+08-03 08:05:52.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.291ms cpu_max=24.225ms gpu_avg=7.401ms gpu_max=8.970ms
+08-03 08:06:02.580  9096  9126 I Trussline/SwappyStats: total=38995 late=[38728,224,14,12,2,15] offset=[218,19272,19132,346,5,21] latency=[0,1,220,3648,34924,202]
+08-03 08:06:02.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.302ms cpu_max=23.818ms gpu_avg=7.329ms gpu_max=8.864ms
+08-03 08:06:12.577  9096  9126 I Trussline/SwappyStats: total=39295 late=[39024,226,15,13,2,15] offset=[223,19426,19271,347,5,22] latency=[0,1,220,3649,35219,206]
+08-03 08:06:12.591  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.333ms cpu_max=23.878ms gpu_avg=7.454ms gpu_max=9.865ms
+08-03 08:06:22.577  9096  9126 I Trussline/SwappyStats: total=39595 late=[39321,227,16,14,2,15] offset=[227,19567,19425,347,6,22] latency=[0,1,220,3651,35514,209]
+08-03 08:06:22.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.435ms cpu_max=20.037ms gpu_avg=7.326ms gpu_max=9.650ms
+08-03 08:06:32.582  9096  9126 I Trussline/SwappyStats: total=39895 late=[39621,227,16,14,2,15] offset=[229,19716,19573,348,6,22] latency=[0,1,220,3655,35810,209]
+08-03 08:06:32.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.293ms cpu_max=24.359ms gpu_avg=7.351ms gpu_max=9.454ms
+08-03 08:06:42.577  9096  9126 I Trussline/SwappyStats: total=40195 late=[39920,228,16,14,2,15] offset=[230,19869,19718,349,6,22] latency=[0,1,220,3657,36107,210]
+08-03 08:06:42.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.154ms cpu_max=22.373ms gpu_avg=7.383ms gpu_max=8.873ms
+08-03 08:06:52.583  9096  9126 I Trussline/SwappyStats: total=40495 late=[40219,229,16,14,2,15] offset=[231,20015,19870,350,6,22] latency=[0,1,220,3658,36405,211]
+08-03 08:06:52.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.329ms cpu_max=24.330ms gpu_avg=7.410ms gpu_max=9.109ms
+08-03 08:07:02.568  9096  9126 I Trussline/SwappyStats: total=40795 late=[40518,230,16,14,2,15] offset=[232,20174,20008,352,6,22] latency=[0,1,220,3663,36699,212]
+08-03 08:07:02.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.963ms cpu_max=25.391ms gpu_avg=7.215ms gpu_max=11.528ms
+08-03 08:07:12.581  9096  9126 I Trussline/SwappyStats: total=41095 late=[40818,230,16,14,2,15] offset=[232,20323,20157,354,6,22] latency=[0,1,220,3666,36996,212]
+08-03 08:07:12.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.161ms cpu_max=22.048ms gpu_avg=7.305ms gpu_max=12.435ms
+08-03 08:07:22.583  9096  9126 I Trussline/SwappyStats: total=41395 late=[41118,230,16,14,2,15] offset=[232,20476,20303,355,6,22] latency=[0,1,220,3668,37293,213]
+08-03 08:07:22.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.786ms cpu_max=24.593ms gpu_avg=7.376ms gpu_max=10.623ms
+08-03 08:07:32.568  9096  9126 I Trussline/SwappyStats: total=41695 late=[41415,233,16,14,2,15] offset=[233,20623,20454,356,6,22] latency=[0,1,220,3669,37589,216]
+08-03 08:07:32.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.695ms cpu_max=22.416ms gpu_avg=7.361ms gpu_max=10.184ms
+08-03 08:07:42.578  9096  9126 I Trussline/SwappyStats: total=41995 late=[41715,233,16,14,2,15] offset=[235,20780,20592,359,6,22] latency=[0,1,220,3672,37886,216]
+08-03 08:07:42.590  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.926ms cpu_max=27.977ms gpu_avg=7.364ms gpu_max=9.436ms
+08-03 08:07:52.580  9096  9126 I Trussline/SwappyStats: total=42295 late=[42014,234,16,14,2,15] offset=[237,20941,20727,361,6,22] latency=[0,1,220,3674,38183,217]
+08-03 08:07:52.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.167ms cpu_max=24.829ms gpu_avg=7.436ms gpu_max=9.254ms
+08-03 08:08:02.582  9096  9126 I Trussline/SwappyStats: total=42595 late=[42314,234,16,14,2,15] offset=[238,21093,20873,362,6,22] latency=[0,1,220,3676,38481,217]
+08-03 08:08:02.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.957ms cpu_max=24.851ms gpu_avg=7.404ms gpu_max=10.015ms
+08-03 08:08:12.577  9096  9126 I Trussline/SwappyStats: total=42895 late=[42611,237,16,14,2,15] offset=[241,21243,21017,365,6,22] latency=[0,1,220,3677,38777,220]
+08-03 08:08:12.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.032ms cpu_max=27.255ms gpu_avg=7.358ms gpu_max=9.567ms
+08-03 08:08:22.578  9096  9126 I Trussline/SwappyStats: total=43195 late=[42911,237,16,14,2,15] offset=[241,21387,21172,366,6,22] latency=[0,1,220,3679,39075,220]
+08-03 08:08:22.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.970ms cpu_max=18.211ms gpu_avg=7.371ms gpu_max=8.961ms
+08-03 08:08:32.585  9096  9126 I Trussline/SwappyStats: total=43495 late=[43209,239,16,14,2,15] offset=[243,21532,21324,367,6,22] latency=[0,1,220,3679,39373,222]
+08-03 08:08:32.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.451ms cpu_max=24.709ms gpu_avg=7.401ms gpu_max=9.972ms
+08-03 08:08:42.580  9096  9126 I Trussline/SwappyStats: total=43795 late=[43509,239,16,14,2,15] offset=[245,21682,21471,368,6,22] latency=[0,1,220,3682,39669,223]
+08-03 08:08:42.596  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.879ms cpu_max=23.681ms gpu_avg=7.386ms gpu_max=9.793ms
+08-03 08:08:52.571  9096  9126 I Trussline/SwappyStats: total=44095 late=[43807,241,16,14,2,15] offset=[245,21829,21624,368,6,22] latency=[0,1,220,3684,39964,226]
+08-03 08:08:52.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.824ms cpu_max=25.287ms gpu_avg=7.372ms gpu_max=9.278ms
+08-03 08:09:02.578  9096  9126 I Trussline/SwappyStats: total=44395 late=[44107,241,16,14,2,15] offset=[247,21978,21772,369,6,22] latency=[0,1,220,3686,40261,227]
+08-03 08:09:02.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.964ms cpu_max=24.501ms gpu_avg=7.364ms gpu_max=9.401ms
+08-03 08:09:12.581  9096  9126 I Trussline/SwappyStats: total=44695 late=[44406,242,16,14,2,15] offset=[248,22122,21926,370,6,22] latency=[0,1,220,3688,40558,228]
+08-03 08:09:12.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.270ms cpu_max=21.933ms gpu_avg=7.395ms gpu_max=10.273ms
+08-03 08:09:22.583  9096  9126 I Trussline/SwappyStats: total=44995 late=[44705,243,16,14,2,15] offset=[251,22264,22079,372,6,22] latency=[0,1,220,3690,40855,229]
+08-03 08:09:22.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=17.421ms cpu_max=24.339ms gpu_avg=7.345ms gpu_max=9.336ms
+08-03 08:09:32.577  9096  9126 I Trussline/SwappyStats: total=45295 late=[45004,244,16,14,2,15] offset=[253,22416,22222,375,6,22] latency=[0,1,220,3692,41152,230]
+08-03 08:09:32.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.542ms cpu_max=21.180ms gpu_avg=7.343ms gpu_max=9.626ms
+08-03 08:09:42.572  9096  9126 I Trussline/SwappyStats: total=45595 late=[45304,244,16,14,2,15] offset=[253,22562,22376,375,6,22] latency=[0,1,220,3694,41449,231]
+08-03 08:09:42.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.208ms cpu_max=23.697ms gpu_avg=7.344ms gpu_max=9.137ms
+08-03 08:09:52.580  9096  9126 I Trussline/SwappyStats: total=45895 late=[45600,246,17,15,2,15] offset=[256,22714,22518,377,6,23] latency=[0,1,220,3696,41743,235]
+08-03 08:09:52.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.143ms cpu_max=24.355ms gpu_avg=7.391ms gpu_max=9.076ms
+08-03 08:10:02.584  9096  9126 I Trussline/SwappyStats: total=46195 late=[45899,247,17,15,2,15] offset=[257,22857,22673,378,6,23] latency=[0,1,220,3698,42040,236]
+08-03 08:10:02.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.533ms cpu_max=23.391ms gpu_avg=7.369ms gpu_max=8.703ms
+08-03 08:10:12.578  9096  9126 I Trussline/SwappyStats: total=46495 late=[46198,248,17,15,2,15] offset=[258,23008,22819,380,6,23] latency=[0,1,220,3699,42338,237]
+08-03 08:10:12.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.594ms cpu_max=24.742ms gpu_avg=7.305ms gpu_max=8.911ms
+08-03 08:10:22.578  9096  9126 I Trussline/SwappyStats: total=46795 late=[46495,249,18,16,2,15] offset=[260,23168,22956,380,6,24] latency=[0,1,220,3701,42633,240]
+08-03 08:10:22.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.986ms cpu_max=19.017ms gpu_avg=7.406ms gpu_max=9.446ms
+08-03 08:10:32.571  9096  9126 I Trussline/SwappyStats: total=47095 late=[46794,250,18,16,2,15] offset=[261,23319,23103,381,6,24] latency=[0,1,220,3702,42931,241]
+08-03 08:10:32.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.363ms cpu_max=24.811ms gpu_avg=7.304ms gpu_max=10.177ms
+08-03 08:10:42.576  9096  9126 I Trussline/SwappyStats: total=47395 late=[47092,252,18,16,2,15] offset=[263,23475,23242,384,6,24] latency=[0,1,220,3703,43228,243]
+08-03 08:10:42.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.934ms cpu_max=24.313ms gpu_avg=7.436ms gpu_max=9.005ms
+08-03 08:10:52.572  9096  9126 I Trussline/SwappyStats: total=47695 late=[47392,252,18,16,2,15] offset=[263,23624,23393,384,6,24] latency=[0,1,220,3704,43527,243]
+08-03 08:10:52.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.283ms cpu_max=28.546ms gpu_avg=7.389ms gpu_max=12.183ms
+08-03 08:11:02.575  9096  9126 I Trussline/SwappyStats: total=47995 late=[47692,252,18,16,2,15] offset=[265,23774,23541,384,6,24] latency=[0,1,220,3706,43825,243]
+08-03 08:11:02.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.420ms cpu_max=24.602ms gpu_avg=7.326ms gpu_max=9.592ms
+08-03 08:11:12.587  9096  9126 I Trussline/SwappyStats: total=48295 late=[47992,252,18,16,2,15] offset=[266,23916,23697,385,6,24] latency=[0,1,220,3707,44123,244]
+08-03 08:11:12.596  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.562ms cpu_max=22.417ms gpu_avg=7.465ms gpu_max=10.277ms
+08-03 08:11:22.581  9096  9126 I Trussline/SwappyStats: total=48595 late=[48291,253,18,16,2,15] offset=[267,24079,23832,386,6,24] latency=[0,1,220,3708,44421,245]
+08-03 08:11:22.593  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.557ms cpu_max=24.782ms gpu_avg=7.314ms gpu_max=9.200ms
+08-03 08:11:32.579  9096  9126 I Trussline/SwappyStats: total=48895 late=[48591,253,18,16,2,15] offset=[269,24229,23979,387,6,24] latency=[0,1,220,3711,44718,245]
+08-03 08:11:32.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.064ms cpu_max=24.681ms gpu_avg=7.332ms gpu_max=9.826ms
+08-03 08:11:42.583  9096  9126 I Trussline/SwappyStats: total=49195 late=[48889,255,18,16,2,15] offset=[271,24373,24132,388,6,24] latency=[0,1,220,3712,45015,247]
+08-03 08:11:42.594  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.859ms cpu_max=24.618ms gpu_avg=7.314ms gpu_max=9.055ms
+08-03 08:11:52.593  9096  9126 I Trussline/SwappyStats: total=49495 late=[49187,257,18,16,2,15] offset=[273,24512,24288,391,6,24] latency=[0,1,220,3717,45307,250]
+08-03 08:11:52.609  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.197ms cpu_max=24.385ms gpu_avg=7.368ms gpu_max=9.226ms
+08-03 08:12:02.590  9096  9126 I Trussline/SwappyStats: total=49795 late=[49486,258,18,16,2,15] offset=[273,24667,24432,392,6,24] latency=[0,1,220,3719,45604,251]
+08-03 08:12:02.612  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.330ms cpu_max=23.627ms gpu_avg=7.393ms gpu_max=9.168ms
+08-03 08:12:12.594  9096  9126 I Trussline/SwappyStats: total=50095 late=[49785,259,18,16,2,15] offset=[274,24819,24578,393,6,24] latency=[0,1,220,3721,45901,252]
+08-03 08:12:12.610  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.062ms cpu_max=23.875ms gpu_avg=7.328ms gpu_max=9.014ms
+08-03 08:12:22.599  9096  9126 I Trussline/SwappyStats: total=50395 late=[50084,260,18,16,2,15] offset=[274,24976,24720,394,6,24] latency=[0,1,220,3722,46199,253]
+08-03 08:12:22.610  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.931ms cpu_max=20.565ms gpu_avg=7.361ms gpu_max=8.780ms
+08-03 08:12:32.604  9096  9126 I Trussline/SwappyStats: total=50695 late=[50384,260,18,16,2,15] offset=[274,25127,24868,395,6,24] latency=[0,1,220,3725,46496,253]
+08-03 08:12:32.614  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.679ms cpu_max=24.682ms gpu_avg=7.298ms gpu_max=8.900ms
+08-03 08:12:42.587  9096  9126 I Trussline/SwappyStats: total=50995 late=[50684,260,18,16,2,15] offset=[275,25273,25020,396,6,24] latency=[0,1,220,3727,46793,254]
+08-03 08:12:42.610  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.897ms cpu_max=23.621ms gpu_avg=7.391ms gpu_max=9.573ms
+08-03 08:12:52.598  9096  9126 I Trussline/SwappyStats: total=51295 late=[50983,261,18,16,2,15] offset=[278,25413,25176,397,6,24] latency=[0,1,220,3729,47090,255]
+08-03 08:12:52.611  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.381ms cpu_max=25.080ms gpu_avg=7.383ms gpu_max=9.456ms
+08-03 08:13:02.587  9096  9126 I Trussline/SwappyStats: total=51595 late=[51283,261,18,16,2,15] offset=[279,25562,25326,397,6,24] latency=[0,1,220,3731,47387,256]
+08-03 08:13:02.615  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.035ms cpu_max=24.391ms gpu_avg=7.337ms gpu_max=9.299ms
+08-03 08:13:12.601  9096  9126 I Trussline/SwappyStats: total=51895 late=[51582,262,18,16,2,15] offset=[280,25710,25476,398,6,24] latency=[0,1,220,3733,47684,257]
+08-03 08:13:12.611  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.652ms cpu_max=23.941ms gpu_avg=7.408ms gpu_max=9.423ms
+08-03 08:13:22.600  9096  9126 I Trussline/SwappyStats: total=52195 late=[51882,262,18,16,2,15] offset=[281,25869,25613,401,6,24] latency=[0,1,220,3736,47981,257]
+08-03 08:13:22.611  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.513ms cpu_max=24.603ms gpu_avg=7.213ms gpu_max=8.845ms
+08-03 08:13:32.585  9096  9126 I Trussline/SwappyStats: total=52495 late=[52181,263,18,16,2,15] offset=[282,26015,25765,402,6,24] latency=[0,1,220,3738,48278,258]
+08-03 08:13:32.610  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.256ms cpu_max=20.386ms gpu_avg=7.392ms gpu_max=9.231ms
+08-03 08:13:42.598  9096  9126 I Trussline/SwappyStats: total=52795 late=[52481,263,18,16,2,15] offset=[283,26169,25910,402,6,24] latency=[0,1,220,3740,48575,259]
+08-03 08:13:42.610  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.143ms cpu_max=23.453ms gpu_avg=7.345ms gpu_max=9.497ms
+08-03 08:13:52.592  9096  9126 I Trussline/SwappyStats: total=53095 late=[52778,266,18,16,2,15] offset=[285,26315,26059,405,6,24] latency=[0,1,220,3742,48869,263]
+08-03 08:13:52.609  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=15.655ms cpu_max=24.484ms gpu_avg=7.385ms gpu_max=10.083ms
+08-03 08:14:02.598  9096  9126 I Trussline/SwappyStats: total=53395 late=[53078,266,18,16,2,15] offset=[285,26460,26213,406,6,24] latency=[0,1,220,3744,49165,265]
+08-03 08:14:02.609  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=14.026ms cpu_max=23.600ms gpu_avg=7.372ms gpu_max=10.013ms
+08-03 08:14:12.597  9096  9126 I Trussline/SwappyStats: total=53695 late=[53377,267,18,16,2,15] offset=[287,26602,26368,407,6,24] latency=[0,1,220,3746,49462,266]
+08-03 08:14:12.611  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=16.112ms cpu_max=23.371ms gpu_avg=7.334ms gpu_max=10.024ms
+08-03 08:14:22.588  9096  9126 I Trussline/SwappyStats: total=53995 late=[53677,267,18,16,2,15] offset=[288,26757,26511,408,6,24] latency=[0,1,220,3747,49761,266]
+08-03 08:14:22.610  9096  9126 I Trussline/SwappyTiming: samples=300 cpu_avg=13.244ms cpu_max=25.731ms gpu_avg=7.296ms gpu_max=15.509ms

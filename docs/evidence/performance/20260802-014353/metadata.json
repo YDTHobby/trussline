@@ -1,0 +1,11 @@
+﻿{
+    "captured_at_local":  "2026-08-02T01:44:10.7312220-06:00",
+    "serial":  "XSPJKJYX9DR4MBYD",
+    "package":  "org.trussline.game",
+    "pid_at_start":  7737,
+    "duration_seconds":  15,
+    "trace_file":  "trussline-20260802-014353.perfetto-trace",
+    "trace_sha256":  "d0373d437a41da46e1298ecddd6dd5581e53ee9dce3d4a4ece7ce480dd1cb570",
+    "overlay_requested":  true,
+    "interpretation":  "Diagnostic capture only; human review and sustained thermal run remain required."
+}

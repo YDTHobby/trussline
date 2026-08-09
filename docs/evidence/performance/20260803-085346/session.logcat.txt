@@ -1,0 +1,3 @@
+﻿--------- beginning of main
+08-03 08:53:51.602 12903 12973 I Trussline/stdio: [RoR|Diag] Vehicle motion phase 1 at 15.01s: pos=(450.376, 0.760, 511.231), wheel_speed=9.679, wheel_rotation=135.681, steering=0.000
+08-03 08:54:06.627 12903 12973 I Trussline/stdio: [RoR|Diag] Vehicle motion phase 2 at 30.04s: pos=(436.181, 0.760, 508.910), wheel_speed=10.944, wheel_rotation=400.654, steering=0.350

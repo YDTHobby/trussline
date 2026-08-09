@@ -1,0 +1,1063 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; padding: 0; background: #05080A; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  a { color: #55B6E8; text-decoration: none; }
+  a:hover { color: #8ED2F2; }
+  .tl-scroll::-webkit-scrollbar { width: 0px; height: 0px; }
+</style>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#0A1215"/><rect x="60" y="60" width="80" height="80" rx="18" fill="#1A8ACC"/><circle cx="100" cy="100" r="22" fill="#0A1215"/><rect x="94" y="60" width="12" height="26" fill="#7FCBF0"/></svg></template>
+</helmet>
+
+<div style="min-height:100vh;background:#05080A;color:#EAF2F5;font-family:Archivo,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 24px 64px">
+
+  <div style="width:100%;max-width:1600px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+      <div style="font-size:22px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase">Trussline</div>
+      <div style="font-size:13px;color:#93A6AE;letter-spacing:0.06em">Mobile UI reference Â· 1600 Ã— 720 canvas Â· 13px base Ã— 2.2</div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <sc-for list="{{ screens }}" as="s" hint-placeholder-count="9">
+        <button onClick="{{ s.go }}" style="{{ s.tabStyle }}">
+          <span style="opacity:0.55;font-variant-numeric:tabular-nums">{{ s.n }}</span>
+          <span>{{ s.t }}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:12px 14px;background:#0B1417;border:1px solid rgba(255,255,255,0.08);border-radius:12px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:10px;letter-spacing:0.16em;color:#5B6E76;text-transform:uppercase">World</span>
+        <sc-for list="{{ backdrops }}" as="b" hint-placeholder-count="3">
+          <button onClick="{{ b.go }}" style="{{ b.style }}">{{ b.t }}</button>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:10px;letter-spacing:0.16em;color:#5B6E76;text-transform:uppercase">Steer</span>
+        <sc-for list="{{ steerOpts }}" as="b" hint-placeholder-count="3">
+          <button onClick="{{ b.go }}" style="{{ b.style }}">{{ b.t }}</button>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:10px;letter-spacing:0.16em;color:#5B6E76;text-transform:uppercase">Layout</span>
+        <button onClick="{{ toggleMirror }}" style="{{ mirrorStyle }}">Mirror for left-handers</button>
+        <button onClick="{{ toggleOs }}" style="{{ osStyle }}">OS chrome</button>
+        <button onClick="{{ toggleGuides }}" style="{{ guidesStyle }}">Safe-area guides</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+        <span style="font-size:10px;letter-spacing:0.16em;color:#5B6E76;text-transform:uppercase">Zoom</span>
+        <sc-for list="{{ zooms }}" as="z" hint-placeholder-count="3">
+          <button onClick="{{ z.go }}" style="{{ z.style }}">{{ z.t }}</button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div style="width:{{ frameW }};height:{{ frameH }};flex:none">
+    <div style="width:1600px;height:720px;transform:{{ frameScale }};transform-origin:top left;position:relative;overflow:hidden;background:#05080A;outline:1px solid rgba(255,255,255,0.16);font-family:Archivo,system-ui,sans-serif">
+
+      <div style="position:absolute;inset:0;background:{{ worldSky }}"></div>
+      <div style="position:absolute;left:0;right:0;top:{{ worldHorizon }};bottom:0;background:{{ worldGround }}"></div>
+      <div style="position:absolute;left:0;right:0;top:{{ worldHorizon }};height:2px;background:{{ worldRim }}"></div>
+      <div style="position:absolute;left:-40px;top:{{ hillTop }};width:760px;height:120px;background:{{ hillColor }};clip-path:polygon(0% 100%,18% 34%,34% 62%,58% 8%,78% 54%,100% 22%,100% 100%)"></div>
+      <div style="position:absolute;right:-60px;top:{{ hillTop }};width:640px;height:96px;background:{{ hillColor2 }};clip-path:polygon(0% 100%,14% 46%,40% 12%,62% 58%,86% 28%,100% 76%,100% 100%)"></div>
+
+      <sc-if value="{{ showVehicle }}" hint-placeholder-val="{{ true }}">
+        <div style="position:absolute;left:744px;top:242px;width:112px;height:104px;opacity:{{ vehicleOpacity }}">
+          <div style="position:absolute;left:8px;top:0;width:96px;height:52px;background:#123E5E;border-radius:6px 6px 2px 2px"></div>
+          <div style="position:absolute;left:18px;top:8px;width:76px;height:24px;background:#0A2436;border-radius:4px"></div>
+          <div style="position:absolute;left:0;top:50px;width:112px;height:34px;background:#0D2A3E;border-radius:4px"></div>
+          <div style="position:absolute;left:2px;top:80px;width:26px;height:22px;background:#0A1418;border-radius:5px"></div>
+          <div style="position:absolute;right:2px;top:80px;width:26px;height:22px;background:#0A1418;border-radius:5px"></div>
+          <div style="position:absolute;left:6px;top:56px;width:16px;height:10px;background:#B8352C;border-radius:2px"></div>
+          <div style="position:absolute;right:6px;top:56px;width:16px;height:10px;background:#B8352C;border-radius:2px"></div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isDim }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;inset:0;background:rgba(4,9,11,0.72)"></div>
+      </sc-if>
+
+      <sc-if value="{{ isFlat }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;inset:0;background:radial-gradient(120% 100% at 18% 12%, #0C1A20 0%, #060C0F 62%, #04080A 100%)"></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:420px;opacity:0.5;background:repeating-linear-gradient(72deg, rgba(26,138,204,0.10) 0 1px, rgba(0,0,0,0) 1px 74px), repeating-linear-gradient(-72deg, rgba(26,138,204,0.10) 0 1px, rgba(0,0,0,0) 1px 74px)"></div>
+        <div style="position:absolute;left:0;right:0;bottom:418px;height:1px;background:rgba(26,138,204,0.18)"></div>
+      </sc-if>
+
+      <sc-if value="{{ isHud }}" hint-placeholder-val="{{ true }}">
+        <div data-screen-label="01 Driving HUD" style="position:absolute;inset:0">
+
+          <button onClick="{{ openMenubar }}" style="position:absolute;left:40px;top:52px;width:96px;height:96px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:28px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 2px 0 0 rgba(255,255,255,0.16);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">
+            <div style="width:40px;height:4px;border-radius:2px;background:#EAF2F5"></div>
+            <div style="width:40px;height:4px;border-radius:2px;background:#EAF2F5"></div>
+            <div style="width:40px;height:4px;border-radius:2px;background:#EAF2F5"></div>
+          </button>
+
+          <div style="position:absolute;left:152px;top:68px;width:300px;height:64px;background:rgba(10,18,21,0.86);border-radius:20px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.10);display:flex;align-items:center;padding:0 20px;gap:14px">
+            <div style="width:8px;height:32px;border-radius:4px;background:#1A8ACC"></div>
+            <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+              <div style="font-size:26px;font-weight:700;letter-spacing:0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Hauler 6Ã—6</div>
+              <div style="font-size:18px;font-weight:600;letter-spacing:0.14em;color:#93A6AE;text-transform:uppercase">Vehicle 1 / 3</div>
+            </div>
+          </div>
+
+          <div style="position:absolute;left:840px;top:52px;width:560px;height:96px;background:rgba(10,18,21,0.86);border-radius:24px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.10), inset 0 3px 0 0 rgba(255,255,255,0.12);display:flex;align-items:center;padding:0 20px;gap:18px">
+            <div style="position:relative;width:60px;height:60px;border-radius:30px;background:rgba(4,9,11,0.55);box-shadow:inset 0 0 0 3px rgba(255,255,255,0.10);flex:none">
+              <div style="position:absolute;left:50%;top:6px;width:4px;height:10px;margin-left:-2px;border-radius:2px;background:#5B6E76"></div>
+              <div style="position:absolute;left:50%;top:50%;width:6px;height:24px;margin-left:-3px;margin-top:-20px;border-radius:3px;background:#1A8ACC;transform:rotate({{ headingDeg }});transform-origin:50% 100%"></div>
+              <div style="position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:4px;background:#EAF2F5"></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0;flex:none;width:74px">
+              <div style="font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1">342Â°</div>
+              <div style="font-size:16px;font-weight:700;letter-spacing:0.14em;color:#5B6E76">NNW</div>
+            </div>
+            <div style="width:2px;height:52px;background:rgba(255,255,255,0.10);flex:none"></div>
+            <div style="display:flex;flex-direction:column;gap:8px;flex:none;width:112px">
+              <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <span style="font-size:18px;font-weight:700;letter-spacing:0.12em;color:#93A6AE">FUEL</span>
+                <span style="font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1">68%</span>
+              </div>
+              <div style="height:12px;border-radius:6px;background:#16252B;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.08);overflow:hidden">
+                <div style="width:68%;height:100%;background:#1A8ACC"></div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;flex:none;width:112px">
+              <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <span style="font-size:18px;font-weight:700;letter-spacing:0.12em;color:#93A6AE">TEMP</span>
+                <span style="font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1">84Â°</span>
+              </div>
+              <div style="height:12px;border-radius:6px;background:#16252B;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.08);overflow:hidden">
+                <div style="width:62%;height:100%;background:#35C083"></div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;flex:none;margin-left:auto">
+              <div style="width:48px;height:26px;border-radius:8px;background:rgba(233,165,33,0.18);box-shadow:inset 0 0 0 2px #E9A521;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;letter-spacing:0.08em;color:#E9A521">HB</div>
+              <div style="width:48px;height:26px;border-radius:8px;background:rgba(91,110,118,0.14);box-shadow:inset 0 0 0 2px rgba(91,110,118,0.5);display:flex;align-items:center;justify-content:center;gap:3px">
+                <div style="width:12px;height:12px;border-radius:6px;background:#5B6E76"></div>
+                <div style="width:4px;height:3px;border-radius:1px;background:#5B6E76"></div>
+                <div style="width:4px;height:3px;border-radius:1px;background:#5B6E76"></div>
+              </div>
+            </div>
+          </div>
+
+          <button onClick="{{ openDrawer }}" style="position:absolute;left:1420px;top:52px;width:96px;height:96px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:28px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 2px 0 0 rgba(255,255,255,0.16);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">
+            <div style="display:grid;grid-template-columns:repeat(3,10px);grid-template-rows:repeat(3,10px);gap:5px">
+              <div style="background:#EAF2F5;border-radius:2px"></div>
+              <div style="background:#EAF2F5;border-radius:2px"></div>
+              <div style="background:#EAF2F5;border-radius:2px"></div>
+              <div style="background:#EAF2F5;border-radius:2px"></div>
+              <div style="background:#EAF2F5;border-radius:2px"></div>
+              <div style="background:#EAF2F5;border-radius:2px"></div>
+              <div style="background:#1A8ACC;border-radius:2px"></div>
+              <div style="background:#1A8ACC;border-radius:2px"></div>
+              <div style="background:#1A8ACC;border-radius:2px"></div>
+            </div>
+            <div style="font-size:15px;font-weight:700;letter-spacing:0.12em;color:#93A6AE">CMDS</div>
+          </button>
+
+          <div style="position:absolute;left:{{ steerLeft }};top:372px;width:336px;height:320px">
+            <sc-if value="{{ isDial }}" hint-placeholder-val="{{ true }}">
+              <div onPointerDown="{{ steerDown }}" style="position:absolute;left:16px;top:8px;width:304px;height:304px;border-radius:152px;background:rgba(12,21,25,0.82);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);touch-action:none;cursor:grab">
+                <div style="position:absolute;left:30px;top:30px;width:244px;height:244px;border-radius:122px;background:rgba(4,9,11,0.5);box-shadow:inset 0 0 0 3px rgba(255,255,255,0.08)"></div>
+                <div style="position:absolute;left:50%;top:14px;width:10px;height:24px;margin-left:-5px;border-radius:5px;background:rgba(255,255,255,0.3)"></div>
+                <div style="position:absolute;left:14px;top:50%;width:24px;height:10px;margin-top:-5px;border-radius:5px;background:rgba(255,255,255,0.16)"></div>
+                <div style="position:absolute;right:14px;top:50%;width:24px;height:10px;margin-top:-5px;border-radius:5px;background:rgba(255,255,255,0.16)"></div>
+                <div style="position:absolute;left:0;top:0;width:304px;height:304px;transform:rotate({{ angleDeg }})">
+                  <div style="position:absolute;left:50%;top:12px;width:88px;height:88px;margin-left:-44px;border-radius:44px;background:#1A8ACC;box-shadow:inset 0 0 0 4px #7FCBF0"></div>
+                </div>
+                <div style="position:absolute;left:100px;top:100px;width:104px;height:104px;border-radius:52px;background:rgba(10,18,21,0.96);box-shadow:inset 0 0 0 3px rgba(255,255,255,0.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0">
+                  <div style="font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1">{{ angleText }}</div>
+                  <div style="font-size:16px;font-weight:700;letter-spacing:0.16em;color:#5B6E76">STEER</div>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isSlider }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;left:16px;top:96px;width:304px;height:44px;display:flex;align-items:center;justify-content:space-between">
+                <span style="font-size:20px;font-weight:700;letter-spacing:0.16em;color:#93A6AE">STEER</span>
+                <span style="font-size:30px;font-weight:700;font-variant-numeric:tabular-nums">{{ angleText }}</span>
+              </div>
+              <div onPointerDown="{{ steerDown }}" style="position:absolute;left:16px;top:152px;width:304px;height:160px;border-radius:80px;background:rgba(12,21,25,0.82);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);touch-action:none">
+                <div style="position:absolute;left:24px;top:44px;right:24px;height:72px;border-radius:36px;background:rgba(4,9,11,0.5);box-shadow:inset 0 0 0 3px rgba(255,255,255,0.08)"></div>
+                <div style="position:absolute;left:50%;top:58px;width:6px;height:44px;margin-left:-3px;border-radius:3px;background:rgba(255,255,255,0.28)"></div>
+                <div style="position:absolute;left:{{ slidePct }};top:24px;width:112px;height:112px;margin-left:-56px;border-radius:56px;background:#1A8ACC;box-shadow:inset 0 0 0 4px #7FCBF0;display:flex;align-items:center;justify-content:center;gap:7px">
+                  <div style="width:4px;height:32px;border-radius:2px;background:rgba(255,255,255,0.5)"></div>
+                  <div style="width:4px;height:44px;border-radius:2px;background:rgba(255,255,255,0.5)"></div>
+                  <div style="width:4px;height:32px;border-radius:2px;background:rgba(255,255,255,0.5)"></div>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isWheel }}" hint-placeholder-val="{{ false }}">
+              <div onPointerDown="{{ steerDown }}" style="position:absolute;left:16px;top:8px;width:304px;height:304px;border-radius:152px;touch-action:none;transform:rotate({{ angleDeg }})">
+                <div style="position:absolute;inset:0;border-radius:152px;background:rgba(12,21,25,0.86);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16)"></div>
+                <div style="position:absolute;left:62px;top:62px;width:180px;height:180px;border-radius:90px;background:rgba(4,9,11,0.45);box-shadow:inset 0 0 0 3px rgba(255,255,255,0.08)"></div>
+                <div style="position:absolute;left:8px;top:50%;width:36px;height:20px;margin-top:-10px;border-radius:8px;background:rgba(255,255,255,0.14)"></div>
+                <div style="position:absolute;right:8px;top:50%;width:36px;height:20px;margin-top:-10px;border-radius:8px;background:rgba(255,255,255,0.14)"></div>
+                <div style="position:absolute;left:50%;top:14px;width:64px;height:36px;margin-left:-32px;border-radius:10px;background:#1A8ACC"></div>
+                <div style="position:absolute;left:50%;top:152px;width:20px;height:92px;margin-left:-10px;border-radius:10px;background:rgba(234,242,245,0.86);transform-origin:50% 0"></div>
+                <div style="position:absolute;left:50%;top:152px;width:20px;height:92px;margin-left:-10px;border-radius:10px;background:rgba(234,242,245,0.86);transform:rotate(120deg);transform-origin:50% 0"></div>
+                <div style="position:absolute;left:50%;top:152px;width:20px;height:92px;margin-left:-10px;border-radius:10px;background:rgba(234,242,245,0.86);transform:rotate(240deg);transform-origin:50% 0"></div>
+                <div style="position:absolute;left:100px;top:100px;width:104px;height:104px;border-radius:52px;background:rgba(10,18,21,0.96);box-shadow:inset 0 0 0 5px #1A8ACC"></div>
+              </div>
+              <div style="position:absolute;left:116px;top:108px;width:104px;height:104px;border-radius:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:none">
+                <div style="font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;color:#EAF2F5">{{ angleText }}</div>
+                <div style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:#5B6E76">STEER</div>
+              </div>
+            </sc-if>
+          </div>
+
+          <div style="position:absolute;left:{{ pillLeft }};top:544px;width:316px;height:132px;background:rgba(10,18,21,0.86);border-radius:32px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.14)">
+            <div style="position:absolute;left:20px;top:16px;width:112px;text-align:center;font-size:18px;font-weight:700;letter-spacing:0.16em;color:#5B6E76">GEAR</div>
+            <div style="position:absolute;left:20px;top:34px;width:112px;height:74px;display:flex;align-items:center;justify-content:center;font-size:70px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums">{{ gearText }}</div>
+            <div style="position:absolute;left:144px;top:26px;width:2px;height:72px;background:rgba(255,255,255,0.12)"></div>
+            <div style="position:absolute;left:162px;top:22px;right:22px;height:92px;display:flex;align-items:baseline;justify-content:flex-end;gap:8px">
+              <span style="font-size:88px;font-weight:700;line-height:0.82;font-variant-numeric:tabular-nums;letter-spacing:-0.02em">{{ speedText }}</span>
+              <span style="font-size:22px;font-weight:600;letter-spacing:0.1em;color:#93A6AE">km/h</span>
+            </div>
+            <div style="position:absolute;left:20px;right:20px;bottom:16px;height:10px;border-radius:5px;background:#16252B;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08);overflow:hidden;display:flex">
+              <div style="width:{{ rpmPct }};height:100%;background:{{ rpmColor }}"></div>
+            </div>
+            <div style="position:absolute;right:20px;bottom:16px;width:52px;height:10px;border-radius:0 5px 5px 0;background:rgba(224,82,74,0.28)"></div>
+          </div>
+
+          <div style="position:absolute;left:{{ pedalLeft }};top:272px;width:444px;height:412px">
+            <button onClick="{{ gearDown }}" style="position:absolute;left:{{ gmL }};top:0;width:96px;height:96px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:48px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);color:#EAF2F5;font-family:Archivo;font-size:34px;font-weight:700;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">Gâˆ’</button>
+            <button onClick="{{ gearUp }}" style="position:absolute;left:{{ gpL }};top:0;width:96px;height:96px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:48px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);color:#EAF2F5;font-family:Archivo;font-size:34px;font-weight:700;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">G+</button>
+
+            <button onClick="{{ cycleMode }}" style="position:absolute;left:{{ auxL }};top:180px;width:96px;height:96px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:48px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">
+              <span style="font-size:34px;font-weight:800;line-height:1;color:#EAF2F5;font-family:Archivo">{{ modeLetter }}</span>
+              <span style="font-size:15px;font-weight:700;letter-spacing:0.1em;color:#93A6AE;font-family:Archivo">{{ modeLabel }}</span>
+            </button>
+
+            <div onPointerDown="{{ clutchDown }}" onPointerUp="{{ clutchUp }}" onPointerLeave="{{ clutchUp }}" style="position:absolute;left:{{ auxL }};top:316px;width:96px;height:96px;background:rgba(12,21,25,0.78);border-radius:48px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);display:flex;align-items:center;justify-content:center;touch-action:none;cursor:pointer">
+              <div style="position:absolute;inset:0;border-radius:48px;background:#1A8ACC;box-shadow:inset 0 0 0 3px #7FCBF0;opacity:{{ clutchOn }}"></div>
+              <span style="position:relative;font-size:30px;font-weight:800;letter-spacing:0.04em">CL</span>
+            </div>
+
+            <div onPointerDown="{{ brakeDown }}" onPointerUp="{{ brakeUp }}" onPointerLeave="{{ brakeUp }}" style="position:absolute;left:{{ brakeL }};top:124px;width:136px;height:288px;background:rgba(12,21,25,0.78);border-radius:68px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);touch-action:none;cursor:pointer;overflow:hidden">
+              <div style="position:absolute;inset:0;background:#1A8ACC;box-shadow:inset 0 0 0 3px #7FCBF0;opacity:{{ brakeOn }}"></div>
+              <div style="position:absolute;left:0;right:0;bottom:0;height:{{ brakeFill }};background:rgba(224,82,74,0.22)"></div>
+              <div style="position:absolute;left:50%;top:96px;width:44px;height:44px;margin-left:-22px;border-radius:22px;box-shadow:inset 0 0 0 5px rgba(234,242,245,0.9)"></div>
+              <div style="position:absolute;left:0;right:0;bottom:34px;text-align:center;font-size:26px;font-weight:800;letter-spacing:0.1em">BRAKE</div>
+            </div>
+
+            <div onPointerDown="{{ throttleDown }}" onPointerUp="{{ throttleUp }}" onPointerLeave="{{ throttleUp }}" style="position:absolute;left:{{ goL }};top:124px;width:136px;height:288px;background:rgba(12,21,25,0.78);border-radius:68px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);touch-action:none;cursor:pointer;overflow:hidden">
+              <div style="position:absolute;inset:0;background:#1A8ACC;box-shadow:inset 0 0 0 3px #7FCBF0;opacity:{{ throttleOn }}"></div>
+              <div style="position:absolute;left:0;right:0;bottom:0;height:{{ throttleFill }};background:rgba(26,138,204,0.26)"></div>
+              <div style="position:absolute;left:50%;top:88px;width:0;height:0;margin-left:-24px;border-left:24px solid transparent;border-right:24px solid transparent;border-bottom:32px solid rgba(234,242,245,0.9)"></div>
+              <div style="position:absolute;left:0;right:0;bottom:34px;text-align:center;font-size:26px;font-weight:800;letter-spacing:0.1em">GO</div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isDrawer }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="02 Command drawer" style="position:absolute;inset:0">
+          <div style="position:absolute;left:56px;top:56px;width:264px;height:72px;border-radius:20px;background:rgba(10,18,21,0.86);box-shadow:inset 0 0 0 2px rgba(233,165,33,0.5);display:flex;align-items:center;justify-content:center;gap:14px">
+            <div style="display:flex;gap:6px">
+              <div style="width:12px;height:30px;border-radius:3px;background:#E9A521"></div>
+              <div style="width:12px;height:30px;border-radius:3px;background:#E9A521"></div>
+            </div>
+            <span style="font-size:28px;font-weight:800;letter-spacing:0.18em;color:#E9A521">PAUSED</span>
+          </div>
+
+          <div style="position:absolute;left:520px;top:0;width:1080px;height:720px;background:rgba(8,15,18,0.94);border-radius:40px 0 0 40px;box-shadow:inset 2px 0 0 0 rgba(255,255,255,0.10)">
+            <div style="position:absolute;left:40px;top:52px;width:900px;height:96px;display:flex;flex-direction:column;justify-content:center;gap:2px">
+              <div style="font-size:40px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase">Commands</div>
+              <div style="font-size:22px;font-weight:600;letter-spacing:0.1em;color:#93A6AE">Hauler 6Ã—6 Â· 5 of 12 defined</div>
+            </div>
+            <button onClick="{{ closeDrawer }}" style="position:absolute;left:904px;top:52px;width:96px;height:96px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:28px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">
+              <div style="position:relative;width:36px;height:36px">
+                <div style="position:absolute;left:0;top:16px;width:36px;height:4px;border-radius:2px;background:#EAF2F5;transform:rotate(45deg)"></div>
+                <div style="position:absolute;left:0;top:16px;width:36px;height:4px;border-radius:2px;background:#EAF2F5;transform:rotate(-45deg)"></div>
+              </div>
+            </button>
+
+            <div style="position:absolute;left:40px;top:164px;width:940px;display:grid;grid-template-columns:repeat(4,220px);gap:16px">
+              <sc-for list="{{ commands }}" as="c" hint-placeholder-count="12">
+                <div style="{{ c.style }}">
+                  <span style="font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums">{{ c.id }}</span>
+                  <span style="font-size:18px;font-weight:700;letter-spacing:0.14em">{{ c.hint }}</span>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="position:absolute;left:40px;top:556px;width:940px;display:grid;grid-template-columns:repeat(7,124px);gap:12px">
+              <sc-for list="{{ actions }}" as="a" hint-placeholder-count="7">
+                <div style="{{ a.style }}">
+                  <div style="{{ a.iconStyle }}">{{ a.glyph }}</div>
+                  <span style="font-size:17px;font-weight:700;letter-spacing:0.08em">{{ a.t }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isMenubar }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="03 Menubar and dropdown" style="position:absolute;inset:0">
+          <div style="position:absolute;left:40px;top:52px;width:1332px;height:88px;background:rgba(10,18,21,0.90);border-radius:28px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.14);display:flex;align-items:center;padding:0 12px;gap:4px">
+            <sc-for list="{{ menuItems }}" as="m" hint-placeholder-count="7">
+              <button onClick="{{ m.go }}" style="{{ m.style }}">{{ m.t }}</button>
+            </sc-for>
+          </div>
+          <button onClick="{{ closeMenubar }}" style="position:absolute;left:1420px;top:52px;width:96px;height:96px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:28px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">
+            <div style="position:relative;width:36px;height:36px">
+              <div style="position:absolute;left:0;top:16px;width:36px;height:4px;border-radius:2px;background:#EAF2F5;transform:rotate(45deg)"></div>
+              <div style="position:absolute;left:0;top:16px;width:36px;height:4px;border-radius:2px;background:#EAF2F5;transform:rotate(-45deg)"></div>
+            </div>
+          </button>
+
+          <div style="position:absolute;left:{{ dropLeft }};top:152px;width:460px;background:rgba(8,15,18,0.94);border-radius:28px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12);padding:16px 0 20px">
+            <div style="height:44px;display:flex;align-items:center;padding:0 24px;font-size:18px;font-weight:700;letter-spacing:0.18em;color:#5B6E76;text-transform:uppercase">{{ dropTitle }}</div>
+            <sc-for list="{{ dropItems }}" as="d" hint-placeholder-count="5">
+              <div style="{{ d.style }}">
+                <span style="{{ d.labelStyle }}">{{ d.t }}</span>
+                <span style="{{ d.metaStyle }}">{{ d.meta }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isInfo }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="04 Vehicle info Stats" style="position:absolute;inset:0">
+          <div style="position:absolute;left:200px;top:44px;width:1200px;height:648px;background:rgba(8,15,18,0.94);border-radius:32px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.12)">
+            <div style="position:absolute;left:32px;top:24px;width:1136px;height:80px;display:flex;align-items:center;gap:18px">
+              <div style="width:8px;height:44px;border-radius:4px;background:#1A8ACC"></div>
+              <div style="display:flex;flex-direction:column;gap:2px;flex:1">
+                <div style="font-size:40px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;line-height:1.05">Vehicle info</div>
+                <div style="font-size:20px;font-weight:600;letter-spacing:0.1em;color:#93A6AE">Hauler 6Ã—6 Â· agri_hauler_6x6.truck</div>
+              </div>
+              <button onClick="{{ closeInfo }}" style="width:80px;height:80px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:24px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">
+                <div style="position:relative;width:32px;height:32px">
+                  <div style="position:absolute;left:0;top:14px;width:32px;height:4px;border-radius:2px;background:#EAF2F5;transform:rotate(45deg)"></div>
+                  <div style="position:absolute;left:0;top:14px;width:32px;height:4px;border-radius:2px;background:#EAF2F5;transform:rotate(-45deg)"></div>
+                </div>
+              </button>
+            </div>
+
+            <div style="position:absolute;left:32px;top:112px;width:1136px;height:68px;display:flex;gap:8px;border-bottom:2px solid rgba(255,255,255,0.08)">
+              <sc-for list="{{ infoTabs }}" as="t" hint-placeholder-count="4">
+                <button onClick="{{ t.go }}" style="{{ t.style }}">
+                  <span>{{ t.t }}</span>
+                  <span style="{{ t.barStyle }}"></span>
+                </button>
+              </sc-for>
+            </div>
+
+            <div style="position:absolute;left:32px;top:196px;width:1136px;height:376px;display:flex;gap:32px">
+              <div style="width:552px;flex:none;display:flex;flex-direction:column">
+                <div style="height:34px;flex:none;display:flex;align-items:center;font-size:18px;font-weight:700;letter-spacing:0.18em;color:#55B6E8;text-transform:uppercase">Structure</div>
+                <sc-for list="{{ statsA }}" as="r" hint-placeholder-count="9">
+                  <div style="{{ r.rowStyle }}">
+                    <span style="{{ r.keyStyle }}">{{ r.k }}</span>
+                    <span style="display:flex;align-items:baseline;gap:8px">
+                      <span style="{{ r.valStyle }}">{{ r.v }}</span>
+                      <span style="font-size:22px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo;font-variant-numeric:tabular-nums">{{ r.sub }}</span>
+                    </span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="width:2px;flex:none;background:rgba(255,255,255,0.08)"></div>
+              <div style="width:550px;flex:none;display:flex;flex-direction:column">
+                <div style="height:34px;flex:none;display:flex;align-items:center;font-size:18px;font-weight:700;letter-spacing:0.18em;color:#55B6E8;text-transform:uppercase">Drivetrain</div>
+                <sc-for list="{{ statsB }}" as="r" hint-placeholder-count="9">
+                  <div style="{{ r.rowStyle }}">
+                    <span style="{{ r.keyStyle }}">{{ r.k }}</span>
+                    <span style="display:flex;align-items:baseline;gap:8px">
+                      <span style="{{ r.valStyle }}">{{ r.v }}</span>
+                      <span style="font-size:22px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo;font-variant-numeric:tabular-nums">{{ r.sub }}</span>
+                    </span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <div style="position:absolute;left:32px;top:576px;width:1136px;height:60px;border-radius:20px;background:rgba(255,255,255,0.04);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.07);display:flex;align-items:center;padding:0 24px;gap:24px">
+              <span style="font-size:18px;font-weight:700;letter-spacing:0.18em;color:#55B6E8;text-transform:uppercase;flex:none">G-forces</span>
+              <sc-for list="{{ gforces }}" as="g" hint-placeholder-count="3">
+                <span style="flex:1;display:flex;align-items:baseline;gap:10px">
+                  <span style="font-size:24px;font-weight:500;color:#93A6AE;font-family:'Archivo Narrow',Archivo">{{ g.k }}</span>
+                  <span style="font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;color:#EAF2F5">{{ g.v }}</span>
+                  <span style="font-size:22px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo;font-variant-numeric:tabular-nums">{{ g.sub }}</span>
+                </span>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="05 Settings Mobile" style="position:absolute;inset:0">
+          <div style="position:absolute;left:200px;top:44px;width:1200px;height:648px;background:rgba(8,15,18,0.94);border-radius:32px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.12)">
+            <div style="position:absolute;left:32px;top:24px;width:1136px;height:72px;display:flex;align-items:center;gap:18px">
+              <div style="width:8px;height:40px;border-radius:4px;background:#1A8ACC"></div>
+              <div style="font-size:40px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;flex:1">Settings</div>
+              <button onClick="{{ closeInfo }}" style="width:80px;height:80px;border:0;padding:0;background:rgba(12,21,25,0.78);border-radius:24px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;cursor:pointer" style-active="background:#1A8ACC;box-shadow:inset 0 0 0 2px #7FCBF0">
+                <div style="position:relative;width:32px;height:32px">
+                  <div style="position:absolute;left:0;top:14px;width:32px;height:4px;border-radius:2px;background:#EAF2F5;transform:rotate(45deg)"></div>
+                  <div style="position:absolute;left:0;top:14px;width:32px;height:4px;border-radius:2px;background:#EAF2F5;transform:rotate(-45deg)"></div>
+                </div>
+              </button>
+            </div>
+
+            <div style="position:absolute;left:32px;top:112px;width:300px;height:508px;display:flex;flex-direction:column;gap:8px">
+              <sc-for list="{{ setTabs }}" as="t" hint-placeholder-count="6">
+                <button onClick="{{ t.go }}" style="{{ t.style }}">
+                  <span style="{{ t.dotStyle }}"></span>
+                  <span>{{ t.t }}</span>
+                </button>
+              </sc-for>
+            </div>
+
+            <div style="position:absolute;left:364px;top:112px;width:804px;height:512px">
+              <div style="height:40px;display:flex;align-items:baseline;justify-content:space-between">
+                <span style="font-size:18px;font-weight:700;letter-spacing:0.18em;color:#55B6E8;text-transform:uppercase">Touch controls</span>
+                <span style="font-size:18px;font-weight:600;letter-spacing:0.1em;color:#5B6E76">1 / 3</span>
+              </div>
+              <sc-for list="{{ setRows }}" as="r" hint-placeholder-count="6">
+                <div style="{{ r.rowStyle }}">
+                  <span style="display:flex;flex-direction:column;gap:2px;width:344px">
+                    <span style="{{ r.labelStyle }}">{{ r.t }}</span>
+                    <span style="font-size:19px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo">{{ r.sub }}</span>
+                  </span>
+                  <span style="{{ r.ctrlStyle }}">
+                    <span style="{{ r.fillStyle }}"></span>
+                    <span style="{{ r.knobStyle }}"></span>
+                    <span style="{{ r.textStyle }}">{{ r.val }}</span>
+                  </span>
+                </div>
+              </sc-for>
+              <div style="position:absolute;right:-16px;top:60px;width:8px;height:280px;border-radius:4px;background:rgba(255,255,255,0.06)">
+                <div style="width:8px;height:150px;border-radius:4px;background:rgba(255,255,255,0.24)"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isMenu }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="06 Main menu" style="position:absolute;inset:0">
+          <div style="position:absolute;left:80px;top:76px;width:440px">
+            <div style="display:flex;align-items:center;gap:14px">
+              <div style="position:relative;width:56px;height:56px">
+                <div style="position:absolute;left:0;bottom:0;width:56px;height:4px;background:#1A8ACC"></div>
+                <div style="position:absolute;left:0;bottom:0;width:4px;height:52px;background:#1A8ACC;transform:skewX(-27deg);transform-origin:bottom left"></div>
+                <div style="position:absolute;right:0;bottom:0;width:4px;height:52px;background:#1A8ACC;transform:skewX(27deg);transform-origin:bottom right"></div>
+                <div style="position:absolute;left:6px;bottom:26px;width:44px;height:4px;background:#55B6E8"></div>
+              </div>
+              <div style="font-size:88px;font-weight:800;letter-spacing:0.02em;line-height:0.9">Trussline</div>
+            </div>
+            <div style="margin-top:10px;font-size:21px;font-weight:600;letter-spacing:0.1em;color:#5B6E76;white-space:nowrap">0.9.3 Â· GPLv3 Â· Rigs of Rods fork</div>
+          </div>
+
+          <div style="position:absolute;left:80px;top:226px;width:440px;display:flex;flex-direction:column;gap:10px">
+            <sc-for list="{{ menuNav }}" as="n" hint-placeholder-count="5">
+              <button onClick="{{ n.go }}" style="{{ n.style }}">
+                <span style="{{ n.barStyle }}"></span>
+                <span style="flex:1;text-align:left">{{ n.t }}</span>
+                <span style="{{ n.metaStyle }}">{{ n.meta }}</span>
+              </button>
+            </sc-for>
+          </div>
+
+          <div style="position:absolute;left:592px;top:76px;width:908px;height:40px;display:flex;align-items:baseline;justify-content:space-between">
+            <span style="font-size:26px;font-weight:700;letter-spacing:0.18em;color:#EAF2F5;text-transform:uppercase">Select terrain</span>
+            <span style="font-size:20px;font-weight:600;letter-spacing:0.12em;color:#5B6E76">8 installed</span>
+          </div>
+          <div style="position:absolute;left:592px;top:136px;width:908px;display:grid;grid-template-columns:repeat(4,212px);gap:20px">
+            <sc-for list="{{ terrains }}" as="t" hint-placeholder-count="8">
+              <div onClick="{{ t.go }}" style="{{ t.style }}">
+                <span style="{{ t.thumbStyle }}">
+                  <span style="{{ t.hillStyle }}"></span>
+                  <span style="{{ t.badgeStyle }}">{{ t.badge }}</span>
+                </span>
+                <span style="display:flex;flex-direction:column;gap:2px;padding:10px 14px 0">
+                  <span style="font-size:24px;font-weight:700;letter-spacing:0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.t }}</span>
+                  <span style="font-size:18px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo">{{ t.meta }}</span>
+                </span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="07 Loading" style="position:absolute;inset:0">
+          <div style="position:absolute;left:80px;top:60px;display:flex;align-items:center;gap:12px">
+            <div style="position:relative;width:36px;height:36px">
+              <div style="position:absolute;left:0;bottom:0;width:36px;height:3px;background:#1A8ACC"></div>
+              <div style="position:absolute;left:0;bottom:0;width:3px;height:34px;background:#1A8ACC;transform:skewX(-27deg);transform-origin:bottom left"></div>
+              <div style="position:absolute;right:0;bottom:0;width:3px;height:34px;background:#1A8ACC;transform:skewX(27deg);transform-origin:bottom right"></div>
+            </div>
+            <span style="font-size:30px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase">Trussline</span>
+          </div>
+
+          <div style="position:absolute;left:300px;top:266px;width:1000px">
+            <div style="font-size:20px;font-weight:700;letter-spacing:0.2em;color:#55B6E8;text-transform:uppercase">Loading terrain</div>
+            <div style="margin-top:8px;font-size:64px;font-weight:800;letter-spacing:0.01em;line-height:1.05">Dry Basin Quarry</div>
+            <div style="margin-top:40px;height:16px;border-radius:8px;background:#16252B;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.08);overflow:hidden">
+              <div style="width:{{ loadPct }};height:100%;background:#1A8ACC"></div>
+            </div>
+            <div style="margin-top:18px;display:flex;align-items:baseline;justify-content:space-between">
+              <span style="font-size:28px;font-weight:500;color:#93A6AE;font-family:'Archivo Narrow',Archivo">{{ loadStage }}</span>
+              <span style="font-size:34px;font-weight:700;font-variant-numeric:tabular-nums">{{ loadPct }}</span>
+            </div>
+            <div style="margin-top:56px;display:flex;gap:10px">
+              <sc-for list="{{ loadSteps }}" as="s" hint-placeholder-count="5">
+                <span style="{{ s.style }}">{{ s.t }}</span>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="position:absolute;left:300px;bottom:56px;width:1000px;padding-top:20px;border-top:2px solid rgba(255,255,255,0.08);font-size:22px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo">Tip Â· Hold CL while shifting in manual mode. Drag any control to reposition it; the layout is saved per vehicle class.</div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isAlt }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="08 Aircraft boat rams" style="position:absolute;inset:0">
+          <div style="position:absolute;left:40px;top:52px;height:88px;display:flex;gap:8px;padding:10px;background:rgba(10,18,21,0.90);border-radius:28px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12)">
+            <sc-for list="{{ altTabs }}" as="t" hint-placeholder-count="3">
+              <button onClick="{{ t.go }}" style="{{ t.style }}">{{ t.t }}</button>
+            </sc-for>
+          </div>
+
+          <div style="position:absolute;left:{{ steerLeft }};top:372px;width:336px;height:320px">
+            <div onPointerDown="{{ steerDown }}" style="position:absolute;left:16px;top:8px;width:304px;height:304px;border-radius:152px;background:rgba(12,21,25,0.82);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.16);touch-action:none;cursor:grab">
+              <div style="position:absolute;left:30px;top:30px;width:244px;height:244px;border-radius:122px;background:rgba(4,9,11,0.5);box-shadow:inset 0 0 0 3px rgba(255,255,255,0.08)"></div>
+              <div style="position:absolute;left:50%;top:44px;width:10px;height:22px;margin-left:-5px;border-radius:5px;background:rgba(255,255,255,0.22)"></div>
+              <div style="position:absolute;left:50%;bottom:44px;width:10px;height:22px;margin-left:-5px;border-radius:5px;background:rgba(255,255,255,0.22)"></div>
+              <div style="position:absolute;left:44px;top:50%;width:22px;height:10px;margin-top:-5px;border-radius:5px;background:rgba(255,255,255,0.22)"></div>
+              <div style="position:absolute;right:44px;top:50%;width:22px;height:10px;margin-top:-5px;border-radius:5px;background:rgba(255,255,255,0.22)"></div>
+              <div style="position:absolute;left:{{ yokeX }};top:{{ yokeY }};width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:48px;background:#1A8ACC;box-shadow:inset 0 0 0 4px #7FCBF0"></div>
+              <div style="position:absolute;left:0;right:0;bottom:22px;text-align:center;font-size:20px;font-weight:700;letter-spacing:0.16em;color:#93A6AE">{{ altLeftLabel }}</div>
+            </div>
+          </div>
+
+          <sc-if value="{{ isRams }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:604px;top:308px;width:896px;height:376px;display:grid;grid-template-columns:repeat(8,96px);gap:18px">
+              <sc-for list="{{ rams }}" as="r" hint-placeholder-count="8">
+                <div onPointerDown="{{ r.down }}" style="position:relative;height:376px;border-radius:48px;background:rgba(12,21,25,0.78);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.14);overflow:hidden;touch-action:none;cursor:pointer">
+                  <span style="{{ r.fillStyle }}"></span>
+                  <span style="{{ r.lineStyle }}"></span>
+                  <span style="position:absolute;left:0;right:0;top:18px;text-align:center;font-size:19px;font-weight:700;letter-spacing:0.08em;color:#EAF2F5">{{ r.t }}</span>
+                  <span style="position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:#EAF2F5">{{ r.v }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ isAir }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:640px;top:588px;width:440px;height:96px;border-radius:48px;background:rgba(12,21,25,0.78);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.14)">
+              <div style="position:absolute;left:28px;right:28px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:#16252B"></div>
+              <div style="position:absolute;left:50%;top:22px;width:2px;height:52px;margin-left:-1px;background:rgba(255,255,255,0.24)"></div>
+              <div style="position:absolute;left:56%;top:6px;width:84px;height:84px;margin-left:-42px;border-radius:42px;background:#1A8ACC;box-shadow:inset 0 0 0 3px #7FCBF0"></div>
+              <div style="position:absolute;left:-4px;top:-34px;font-size:19px;font-weight:700;letter-spacing:0.16em;color:#93A6AE">RUDDER</div>
+            </div>
+            <div style="position:absolute;left:1232px;top:300px;width:116px;height:384px;border-radius:32px;background:rgba(12,21,25,0.78);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12);padding:8px;display:flex;flex-direction:column-reverse;gap:6px">
+              <sc-for list="{{ flapSteps }}" as="f" hint-placeholder-count="5">
+                <div onClick="{{ f.go }}" style="{{ f.style }}">{{ f.t }}</div>
+              </sc-for>
+              <div style="position:absolute;left:0;top:-34px;font-size:19px;font-weight:700;letter-spacing:0.16em;color:#93A6AE">FLAPS</div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ hasThr }}" hint-placeholder-val="{{ true }}">
+            <div onPointerDown="{{ thrDown }}" style="position:absolute;left:1404px;top:300px;width:116px;height:384px;border-radius:58px;background:rgba(12,21,25,0.78);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.12), inset 0 3px 0 0 rgba(255,255,255,0.14);overflow:hidden;touch-action:none;cursor:pointer">
+              <div style="position:absolute;left:0;right:0;bottom:0;height:{{ thrPct }};background:rgba(26,138,204,0.30)"></div>
+              <div style="position:absolute;left:0;right:0;bottom:{{ thrPct }};height:5px;background:#55B6E8"></div>
+              <div style="position:absolute;left:0;right:0;top:20px;text-align:center;font-size:20px;font-weight:700;letter-spacing:0.12em;color:#EAF2F5">THR</div>
+              <div style="position:absolute;left:0;right:0;bottom:20px;text-align:center;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:#EAF2F5">{{ thrText }}</div>
+            </div>
+          </sc-if>
+
+          <div style="position:absolute;left:1000px;top:52px;width:400px;height:96px;background:rgba(10,18,21,0.86);border-radius:24px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.10), inset 0 3px 0 0 rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:space-around;padding:0 24px">
+            <sc-for list="{{ altReadouts }}" as="r" hint-placeholder-count="3">
+              <span style="display:flex;flex-direction:column;gap:0">
+                <span style="font-size:18px;font-weight:700;letter-spacing:0.12em;color:#93A6AE">{{ r.k }}</span>
+                <span style="font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1">{{ r.v }}</span>
+              </span>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isStates }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="09 States and tokens" style="position:absolute;inset:0;padding:52px 60px 32px;display:flex;gap:36px">
+          <div style="width:900px;flex:none;display:flex;flex-direction:column">
+            <div style="display:flex;align-items:baseline;gap:14px;height:44px">
+              <span style="font-size:32px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase">Control states</span>
+              <span style="font-size:19px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo">Pressed = accent fill + brighter rim</span>
+            </div>
+            <div style="margin-top:10px;display:grid;grid-template-columns:214px repeat(3,218px);gap:6px 8px;align-items:center">
+              <span></span>
+              <span style="font-size:17px;font-weight:700;letter-spacing:0.16em;color:#93A6AE;text-transform:uppercase">Normal</span>
+              <span style="font-size:17px;font-weight:700;letter-spacing:0.16em;color:#55B6E8;text-transform:uppercase">Pressed</span>
+              <span style="font-size:17px;font-weight:700;letter-spacing:0.16em;color:#3E4E55;text-transform:uppercase">Disabled</span>
+              <sc-for list="{{ stateRows }}" as="s" hint-placeholder-count="7">
+                <span style="display:flex;flex-direction:column;gap:1px">
+                  <span style="font-size:23px;font-weight:700;letter-spacing:0.02em">{{ s.t }}</span>
+                  <span style="font-size:17px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo">{{ s.geom }}</span>
+                </span>
+                <span style="display:flex;align-items:center;height:72px"><span style="{{ s.normal }}">{{ s.label }}</span></span>
+                <span style="display:flex;align-items:center;height:72px"><span style="{{ s.pressed }}">{{ s.label }}</span></span>
+                <span style="display:flex;align-items:center;height:72px"><span style="{{ s.disabled }}">{{ s.label }}</span></span>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="width:484px;flex:none;display:flex;flex-direction:column;gap:14px">
+            <div>
+              <div style="height:44px;display:flex;align-items:baseline;font-size:22px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#EAF2F5">Palette</div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+                <sc-for list="{{ swatches }}" as="w" hint-placeholder-count="14">
+                  <span style="height:72px;border-radius:14px;background:rgba(12,21,25,0.6);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.08);padding:7px;display:flex;flex-direction:column;gap:4px">
+                    <span style="{{ w.chip }}"></span>
+                    <span style="font-size:15px;font-weight:700;letter-spacing:0.04em;line-height:1.1">{{ w.t }}</span>
+                    <span style="font-size:13px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo;line-height:1.1">{{ w.v }}</span>
+                  </span>
+                </sc-for>
+              </div>
+            </div>
+            <div>
+              <div style="height:36px;display:flex;align-items:baseline;font-size:22px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#EAF2F5">Type Â· 1x â†’ Ã—2.2</div>
+              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0 20px">
+                <sc-for list="{{ typeScale }}" as="t" hint-placeholder-count="8">
+                  <div style="height:38px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(255,255,255,0.06)">
+                    <span style="{{ t.sampleStyle }}">{{ t.t }}</span>
+                    <span style="font-size:16px;font-weight:500;color:#5B6E76;font-family:'Archivo Narrow',Archivo;font-variant-numeric:tabular-nums;white-space:nowrap">{{ t.v }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ showGuides }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;left:0;right:0;top:0;height:40px;background:rgba(224,82,74,0.16);box-shadow:inset 0 -2px 0 0 rgba(224,82,74,0.6)"></div>
+        <div style="position:absolute;right:0;top:0;bottom:0;width:60px;background:rgba(224,82,74,0.16);box-shadow:inset 2px 0 0 0 rgba(224,82,74,0.6)"></div>
+        <div style="position:absolute;left:40px;top:44px;font-size:16px;font-weight:700;letter-spacing:0.14em;color:#E0524A">SAFE 40 TOP Â· 60 RIGHT</div>
+      </sc-if>
+
+      <sc-if value="{{ showOs }}" hint-placeholder-val="{{ true }}">
+        <div style="position:absolute;left:0;right:0;top:0;height:40px;background:rgba(0,0,0,0.62);display:flex;align-items:center;justify-content:space-between;padding:0 20px 0 24px">
+          <span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:#EAF2F5">19:18</span>
+          <span style="display:flex;align-items:center;gap:10px">
+            <span style="width:16px;height:16px;border-radius:8px;box-shadow:inset 0 0 0 2px #93A6AE"></span>
+            <span style="display:flex;align-items:flex-end;gap:2px">
+              <span style="width:4px;height:6px;background:#93A6AE"></span>
+              <span style="width:4px;height:10px;background:#93A6AE"></span>
+              <span style="width:4px;height:14px;background:#93A6AE"></span>
+              <span style="width:4px;height:18px;background:#EAF2F5"></span>
+            </span>
+            <span style="width:30px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 2px #93A6AE;padding:2px;display:flex"><span style="width:80%;background:#35C083;border-radius:1px"></span></span>
+          </span>
+        </div>
+        <div style="position:absolute;right:0;top:0;bottom:0;width:60px;background:rgba(0,0,0,0.62);display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:64px 0 24px">
+          <span style="width:0;height:0;border-top:11px solid transparent;border-bottom:11px solid transparent;border-right:16px solid #93A6AE"></span>
+          <span style="width:24px;height:24px;border-radius:12px;box-shadow:inset 0 0 0 3px #93A6AE"></span>
+          <span style="width:20px;height:20px;border-radius:3px;background:#93A6AE"></span>
+        </div>
+      </sc-if>
+
+    </div>
+  </div>
+
+  <div style="width:100%;max-width:1600px;font-size:13px;line-height:1.6;color:#5B6E76;font-family:'Archivo Narrow',Archivo">
+    Type: Archivo + Archivo Narrow (SIL OFL 1.1, bundleable). Backdrop terrain, hills and the vehicle block are mockup-only stand-ins for the live 3D world, not UI. Drag the steer zone, hold GO / BRAKE / CL, tap G+ / Gâˆ’ and the mode button; drag THR and the RAM sliders on frame 8.
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1680,&quot;height&quot;:1040}}">
+class Component extends DCLogic {
+  state = {
+    screen: 'hud', backdrop: 'day', steer: 'dial', mirrored: false, os: true, guides: false, zoom: 1,
+    angle: -18, throttle: false, brake: false, clutch: false, speed: 42, rpm: 1180, gear: 3, mode: 2,
+    drop: 'Simulation', infoTab: 'Stats', setTab: 'Mobile', terrain: 2, alt: 'aircraft',
+    thr: 0.68, flaps: 2, rams: [0.2, 0.55, 0.8, 0.35, 0.65, 0.1, 0.45, 0.9],
+    yoke: { x: 0.12, y: -0.3 }
+  };
+
+  componentDidMount() {
+    this._tick = () => {
+      const s = this.state;
+      if (s.screen === 'hud') {
+        let sp = s.speed, rp = s.rpm;
+        if (s.throttle && !s.clutch) { sp = Math.min(96, sp + 0.55); rp = Math.min(2100, rp + 34); }
+        else if (s.brake) { sp = Math.max(0, sp - 1.3); rp = Math.max(620, rp - 46); }
+        if (Math.abs(sp - s.speed) > 0.01 || Math.abs(rp - s.rpm) > 0.5) this.setState({ speed: sp, rpm: rp });
+      }
+      if (!this._drag && Math.abs(this.state.angle) > 0.4) {
+        this.setState(p => ({ angle: p.angle * 0.82 }));
+      }
+      this._raf = requestAnimationFrame(this._tick);
+    };
+    this._raf = requestAnimationFrame(this._tick);
+    this._up = () => { this._drag = null; };
+    window.addEventListener('pointerup', this._up);
+  }
+  componentWillUnmount() { cancelAnimationFrame(this._raf); window.removeEventListener('pointerup', this._up); }
+
+  set(k, v) { return () => this.setState({ [k]: v }); }
+  tgl(k) { return () => this.setState(p => ({ [k]: !p[k] })); }
+
+  drag(el, handler) {
+    const r = el.getBoundingClientRect();
+    const z = this.state.zoom;
+    const move = e => handler(e, r, z);
+    this._drag = true;
+    const stop = () => { this._drag = null; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    return move;
+  }
+
+  steerDown = e => {
+    const el = e.currentTarget;
+    const mv = this.drag(el, (ev, r) => {
+      if (this.state.steer === 'slider') {
+        const p = (ev.clientX - r.left) / r.width;
+        this.setState({ angle: Math.max(-1, Math.min(1, (p - 0.5) * 2)) * 135 });
+      } else if (this.state.screen === 'alt') {
+        const nx = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width - 0.5) * 2.4));
+        const ny = this.state.alt === 'aircraft' ? Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height - 0.5) * 2.4)) : 0;
+        this.setState({ yoke: { x: nx, y: ny } });
+      } else {
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        let a = Math.atan2(ev.clientX - cx, cy - ev.clientY) * 180 / Math.PI;
+        this.setState({ angle: Math.max(-135, Math.min(135, a)) });
+      }
+    });
+    mv(e);
+  };
+
+  thrDown = e => {
+    const el = e.currentTarget;
+    const mv = this.drag(el, (ev, r) => {
+      this.setState({ thr: Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height)) });
+    });
+    mv(e);
+  };
+
+  ramDown(i) {
+    return e => {
+      const el = e.currentTarget;
+      const mv = this.drag(el, (ev, r) => {
+        const v = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+        this.setState(p => { const rams = p.rams.slice(); rams[i] = v; return { rams }; });
+      });
+      mv(e);
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const AC = '#1A8ACC', ACB = '#7FCBF0', TXT = '#EAF2F5', MID = '#93A6AE', LO = '#5B6E76', DIS = '#3E4E55';
+    const glass = 'rgba(12,21,25,0.78)', panel = 'rgba(10,18,21,0.86)', rim = 'inset 0 0 0 2px rgba(255,255,255,0.12)';
+    const nar = "'Archivo Narrow',Archivo";
+
+    const chip = (on, extra) => 'appearance:none;border:0;cursor:pointer;font-family:Archivo;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:8px 12px;border-radius:8px;background:' + (on ? AC : 'rgba(255,255,255,0.05)') + ';color:' + (on ? '#fff' : MID) + ';box-shadow:inset 0 0 0 1px ' + (on ? ACB : 'rgba(255,255,255,0.08)') + ';' + (extra || '');
+
+    const screens = [
+      ['hud', '01', 'Driving HUD'], ['drawer', '02', 'Command drawer'], ['menubar', '03', 'Menubar + dropdown'],
+      ['info', '04', 'Vehicle info Â· Stats'], ['settings', '05', 'Settings Â· Mobile'], ['menu', '06', 'Main menu'],
+      ['loading', '07', 'Loading'], ['alt', '08', 'Aircraft / Boat / Rams'], ['states', '09', 'States & tokens']
+    ].map(([id, n, t]) => ({
+      n, t, go: this.set('screen', id),
+      tabStyle: 'appearance:none;border:0;cursor:pointer;font-family:Archivo;font-size:13px;font-weight:700;letter-spacing:0.04em;padding:10px 14px;border-radius:10px;display:flex;gap:8px;align-items:center;background:' + (s.screen === id ? AC : '#0B1417') + ';color:' + (s.screen === id ? '#fff' : MID) + ';box-shadow:inset 0 0 0 1px ' + (s.screen === id ? ACB : 'rgba(255,255,255,0.08)')
+    }));
+
+    const backdrops = [['day', 'Desert day'], ['dusk', 'Dusk'], ['night', 'Night']].map(([id, t]) => ({ t, go: this.set('backdrop', id), style: chip(s.backdrop === id) }));
+    const steerOpts = [['dial', 'Radial dial'], ['slider', 'Slider'], ['wheel', 'Wheel']].map(([id, t]) => ({ t, go: this.set('steer', id), style: chip(s.steer === id) }));
+    const zooms = [[0.55, '55%'], [0.75, '75%'], [1, '100%']].map(([z, t]) => ({ t, go: this.set('zoom', z), style: chip(s.zoom === z) }));
+
+    const sky = { day: 'linear-gradient(#8FBEDC 0%, #BFD8E4 52%, #D8D3C2 100%)', dusk: 'linear-gradient(#2A3448 0%, #6B5568 48%, #B27A56 100%)', night: 'linear-gradient(#080C14 0%, #0D1420 60%, #17202A 100%)' }[s.backdrop];
+    const ground = { day: 'linear-gradient(#A08A6C 0%, #8E7857 100%)', dusk: 'linear-gradient(#4A3A34 0%, #2E2622 100%)', night: 'linear-gradient(#131A1E 0%, #0A0F12 100%)' }[s.backdrop];
+    const hill = { day: '#8D9C9A', dusk: '#463A46', night: '#101820' }[s.backdrop];
+    const hill2 = { day: '#7E8D8C', dusk: '#3C3240', night: '#0D141B' }[s.backdrop];
+    const wrim = { day: 'rgba(255,255,255,0.18)', dusk: 'rgba(255,190,140,0.16)', night: 'rgba(120,160,190,0.10)' }[s.backdrop];
+
+    const cmdCount = 5;
+    const commands = Array.from({ length: 12 }, (_, i) => {
+      const on = i < cmdCount, active = i === 2;
+      return {
+        id: 'C' + (i + 1), hint: on ? (active ? 'ACTIVE' : 'HOLD') : 'UNUSED',
+        style: 'height:112px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:' + (on ? 'pointer' : 'default') +
+          ';background:' + (active ? AC : on ? glass : 'rgba(12,21,25,0.40)') +
+          ';box-shadow:' + (active ? 'inset 0 0 0 3px ' + ACB : on ? rim + ', inset 0 3px 0 0 rgba(255,255,255,0.14)' : 'inset 0 0 0 2px rgba(255,255,255,0.05)') +
+          ';color:' + (on ? TXT : DIS)
+      };
+    });
+
+    const actions = [['REPAIR', 'âŒ‚'], ['RESET', 'â†º'], ['LIGHTS', 'â˜€'], ['HORN', 'â—‰'], ['CAMERA', 'â–£'], ['MAP', 'â¬Ÿ'], ['PAUSE', 'âšâš']].map(([t, glyph], i) => ({
+      t, glyph,
+      style: 'height:128px;border-radius:24px;background:' + (i === 6 ? 'rgba(233,165,33,0.14)' : glass) + ';box-shadow:' + (i === 6 ? 'inset 0 0 0 2px rgba(233,165,33,0.55)' : rim + ', inset 0 3px 0 0 rgba(255,255,255,0.14)') + ';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:' + (i === 6 ? '#E9A521' : TXT),
+      iconStyle: 'font-size:34px;line-height:1;font-weight:700;color:' + (i === 6 ? '#E9A521' : i === 2 ? '#55B6E8' : TXT)
+    }));
+
+    const menuItems = ['Simulation', 'Tuning', 'Vehicle AI', 'Vehicles (1)', 'Saves', 'Settings', 'Tools'].map(t => ({
+      t, go: this.set('drop', t),
+      style: 'appearance:none;border:0;cursor:pointer;font-family:Archivo;height:64px;padding:0 22px;border-radius:20px;font-size:30px;font-weight:600;letter-spacing:0.01em;background:' + (s.drop === t ? AC : 'transparent') + ';color:' + (s.drop === t ? '#fff' : MID) + ';box-shadow:' + (s.drop === t ? 'inset 0 0 0 2px ' + ACB : 'none')
+    }));
+
+    const dropSets = {
+      'Simulation': [['Reload vehicle', 'R', 0], ['Reset to spawn', 'â‡§R', 0], ['Remove vehicle', '', 0], ['Physics', 'ON', 1], ['Quit to menu', '', 2]],
+      'Tuning': [['Suspension', '', 0], ['Tyre pressure', '2.4 bar', 0], ['Engine map', 'STOCK', 0], ['Save preset', '', 0], ['Reset tuning', '', 2]],
+      'Vehicle AI': [['Add AI vehicle', '', 0], ['Waypoint editor', '', 0], ['AI speed', '45 km/h', 0], ['Follow player', 'OFF', 1], ['Clear all AI', '', 2]],
+      'Vehicles (1)': [['Hauler 6Ã—6', 'ACTIVE', 1], ['Spawn vehicle', '', 0], ['Next vehicle', 'â‡¥', 0], ['Enter / exit', 'E', 0], ['Remove all', '', 2]],
+      'Saves': [['Quick save', 'F5', 0], ['Quick load', 'F9', 0], ['Save slot 1', '19:04', 0], ['Save slot 2', 'empty', 3], ['Manage saves', '', 0]],
+      'Settings': [['Mobile', '', 0], ['Graphics', '', 0], ['Audio', '', 0], ['Controls', '', 0], ['Restore defaults', '', 2]],
+      'Tools': [['Node inspector', '', 0], ['Beam stress view', 'OFF', 1], ['Console', '~', 0], ['Frame profiler', '', 3], ['Export log', '', 0]]
+    };
+    const dropItems = (dropSets[s.drop] || dropSets['Simulation']).map(([t, meta, kind]) => ({
+      t, meta,
+      style: 'height:84px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;margin:0 12px;border-radius:20px;cursor:' + (kind === 3 ? 'default' : 'pointer') + ';background:' + (kind === 1 ? 'rgba(26,138,204,0.16)' : 'transparent') + ';box-shadow:' + (kind === 1 ? 'inset 0 0 0 2px rgba(26,138,204,0.5)' : 'none'),
+      labelStyle: 'font-size:30px;font-weight:600;color:' + (kind === 3 ? DIS : kind === 2 ? '#E0524A' : TXT),
+      metaStyle: 'font-size:22px;font-weight:700;letter-spacing:0.1em;font-family:' + nar + ';color:' + (kind === 3 ? DIS : kind === 1 ? '#55B6E8' : LO)
+    }));
+
+    const infoTabs = ['Basics', 'Stats', 'Commands', 'Diag'].map(t => ({
+      t, go: this.set('infoTab', t),
+      style: 'appearance:none;border:0;background:transparent;cursor:pointer;font-family:Archivo;position:relative;height:68px;padding:0 26px;font-size:30px;font-weight:700;letter-spacing:0.02em;color:' + (s.infoTab === t ? TXT : MID),
+      barStyle: 'position:absolute;left:14px;right:14px;bottom:0;height:4px;border-radius:2px;background:' + (s.infoTab === t ? AC : 'transparent')
+    }));
+
+    const rowBase = 'height:38px;flex:none;display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.06);';
+    const keyS = 'font-size:26px;font-weight:500;color:' + MID + ';font-family:' + nar + ';';
+    const valS = 'font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;color:' + TXT + ';';
+    const mk = (k, v, sub, opt) => ({
+      k, v, sub: sub || '',
+      rowStyle: rowBase + (opt && opt.group ? 'height:48px;align-items:flex-end;border-bottom:0;' : ''),
+      keyStyle: keyS + (opt && opt.bullet ? 'padding-left:22px;' : '') + (opt && opt.group ? 'font-size:18px;font-weight:700;letter-spacing:0.18em;color:#55B6E8;text-transform:uppercase;' : ''),
+      valStyle: valS + (opt && opt.warn ? 'color:#E0524A;' : '') + (opt && opt.good ? 'color:#35C083;' : '')
+    });
+
+    const statsA = [
+      mk('Vehicle health', '2.30%', '', { warn: true }),
+      mk('Beam count', '724'),
+      mk('Broken beams count', '3', '(0%)'),
+      mk('Deformed beams count', '12', '(2%)'),
+      mk('Average deformation', '0.32'),
+      mk('Average stress', '+0000000'),
+      mk('Node count', '241', '(wheels: 80)'),
+      mk('Total mass', '7595.90 kg'),
+      mk('', '16749.00 lb', 'Â· 7.60 tons')
+    ].map(r => ({ ...r, keyStyle: keyS }));
+
+    const statsB = [
+      mk('Engine RPM', '741.62', '/ 2100.00'),
+      mk('Input shaft RPM', '742'),
+      mk('Current torque', '1962 Nm'),
+      mk('Current power', '152 Kw', '(204 hp)'),
+      mk('Current gear', '1'),
+      mk('Drive ratio', '3.42:1'),
+      mk('Wheel speed', '23 km/h', '(14 mph)'),
+      mk('Vehicle speed', '22 km/h', '(14 mph)'),
+      mk('Top speed', '62 km/h', '(39 mph)')
+    ];
+
+    const gforces = [
+      { k: 'Vertical', v: '1.00g', sub: '(1.42g)' },
+      { k: 'Sagittal', v: '0.05g', sub: '(0.86g)' },
+      { k: 'Lateral', v: 'âˆ’0.02g', sub: '(0.53g)' }
+    ];
+
+    const setTabs = ['Mobile', 'General', 'Gameplay', 'UI', 'Graphics', 'Audio'].map(t => ({
+      t, go: this.set('setTab', t),
+      style: 'appearance:none;border:0;cursor:pointer;font-family:Archivo;height:78px;padding:0 22px;border-radius:24px;display:flex;align-items:center;gap:14px;font-size:30px;font-weight:600;text-align:left;background:' + (s.setTab === t ? 'rgba(26,138,204,0.16)' : 'rgba(255,255,255,0.03)') + ';color:' + (s.setTab === t ? TXT : MID) + ';box-shadow:' + (s.setTab === t ? 'inset 0 0 0 2px ' + AC : 'inset 0 0 0 2px rgba(255,255,255,0.06)'),
+      dotStyle: 'width:10px;height:32px;border-radius:5px;flex:none;background:' + (s.setTab === t ? AC : 'rgba(255,255,255,0.10)')
+    }));
+
+    const slider = (pct, dis) => ({
+      ctrlStyle: 'position:relative;width:360px;height:56px;display:flex;align-items:center',
+      fillStyle: 'position:absolute;left:0;right:0;top:50%;height:10px;margin-top:-5px;border-radius:5px;background:linear-gradient(to right, ' + (dis ? '#26343A' : AC) + ' ' + pct + ', #16252B ' + pct + ');box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08)',
+      knobStyle: 'position:absolute;left:' + pct + ';top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:28px;background:' + (dis ? '#1A2429' : AC) + ';box-shadow:inset 0 0 0 3px ' + (dis ? 'rgba(255,255,255,0.10)' : ACB),
+      textStyle: 'position:absolute;right:-84px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:' + (dis ? DIS : TXT)
+    });
+    const check = on => ({
+      ctrlStyle: 'position:relative;width:360px;height:56px;display:flex;align-items:center;justify-content:flex-end',
+      fillStyle: 'width:64px;height:64px;border-radius:20px;background:' + (on ? AC : 'rgba(12,21,25,0.78)') + ';box-shadow:' + (on ? 'inset 0 0 0 3px ' + ACB : rim),
+      knobStyle: on ? 'position:absolute;right:20px;top:24px;width:26px;height:14px;border-left:5px solid #fff;border-bottom:5px solid #fff;transform:rotate(-45deg)' : 'display:none',
+      textStyle: 'display:none'
+    });
+    const combo = (val, dis) => ({
+      ctrlStyle: 'position:relative;width:360px;height:64px;border-radius:20px;display:flex;align-items:center;padding:0 20px;background:' + (dis ? 'rgba(12,21,25,0.4)' : 'rgba(4,9,11,0.6)') + ';box-shadow:' + rim,
+      fillStyle: 'display:none',
+      knobStyle: 'position:absolute;right:20px;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:11px solid ' + (dis ? DIS : MID),
+      textStyle: 'font-size:26px;font-weight:600;color:' + (dis ? DIS : TXT)
+    });
+
+    const setRowsSrc = [
+      ['Control layout', 'Mirrors both thumb groups', combo(s.mirrored ? 'Left-hand' : 'Right-hand'), s.mirrored ? 'Left-hand' : 'Right-hand', 0],
+      ['Steering input', 'Radial dial Â· Slider Â· Wheel', combo(s.steer === 'dial' ? 'Radial dial' : s.steer === 'slider' ? 'Slider' : 'Wheel'), s.steer === 'dial' ? 'Radial dial' : s.steer === 'slider' ? 'Slider' : 'Wheel', 0],
+      ['Steering sensitivity', 'Return-to-centre 0.40', slider('72%'), '0.72', 0],
+      ['Control opacity', 'Applies to all touch surfaces', slider('82%'), '0.82', 0],
+      ['Haptics on press', '', check(true), '', 0],
+      ['Auto-clutch', 'Manual mode only', check(false), '', 1]
+    ];
+    const setRows = setRowsSrc.map(([t, sub, ctrl, val, dis]) => ({
+      t, sub, val, ...ctrl,
+      rowStyle: 'height:78px;flex:none;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.06)',
+      labelStyle: 'font-size:30px;font-weight:600;color:' + (dis ? DIS : TXT)
+    }));
+
+    const menuNav = [['Continue', 'Dry Basin Quarry'], ['Single Player', ''], ['Settings', ''], ['About', ''], ['Exit', '']].map(([t, meta], i) => ({
+      t, meta, go: this.set('screen', i === 0 ? 'loading' : i === 2 ? 'settings' : 'menu'),
+      style: 'appearance:none;border:0;cursor:pointer;font-family:Archivo;height:88px;padding:0 24px;border-radius:28px;display:flex;align-items:center;gap:18px;font-size:34px;font-weight:700;letter-spacing:0.02em;background:' + (i === 0 ? AC : panel) + ';color:' + (i === 4 ? '#E0524A' : TXT) + ';box-shadow:' + (i === 0 ? 'inset 0 0 0 3px ' + ACB : rim + ', inset 0 3px 0 0 rgba(255,255,255,0.12)'),
+      barStyle: 'width:8px;height:40px;border-radius:4px;flex:none;background:' + (i === 0 ? '#fff' : i === 4 ? 'rgba(224,82,74,0.7)' : 'rgba(255,255,255,0.14)'),
+      metaStyle: 'font-size:20px;font-weight:600;letter-spacing:0.1em;font-family:' + nar + ';color:' + (i === 0 ? 'rgba(255,255,255,0.8)' : LO)
+    }));
+
+    const terrainSrc = [
+      ['Dry Basin Quarry', '4 kmÂ² Â· 12 spawns', '#B8894A', '#8A5F2E', 'DESERT'],
+      ['North Ridge', '9 kmÂ² Â· 6 spawns', '#4E7A6B', '#2C4A42', 'ALPINE'],
+      ['Harbour Flats', '6 kmÂ² Â· 20 spawns', '#3F6E8C', '#22475C', 'COAST'],
+      ['Timber Cut', '7 kmÂ² Â· 9 spawns', '#5E6B39', '#39421F', 'FOREST'],
+      ['Simple Test', '1 kmÂ² Â· 4 spawns', '#5A6068', '#33383D', 'FLAT'],
+      ['Mine Haul Road', '11 kmÂ² Â· 14 spawns', '#8A6350', '#54382C', 'INDUSTRY'],
+      ['Salt Pan', '5 kmÂ² Â· 8 spawns', '#9AA0A4', '#6B7175', 'SPEED'],
+      ['Night Yard', '2 kmÂ² Â· 10 spawns', '#3A4A63', '#1F293A', 'URBAN']
+    ];
+    const terrains = terrainSrc.map(([t, meta, c1, c2, badge], i) => ({
+      t, meta, badge, go: this.set('terrain', i),
+      style: 'height:244px;border-radius:24px;overflow:hidden;cursor:pointer;background:' + (s.terrain === i ? 'rgba(26,138,204,0.14)' : 'rgba(10,18,21,0.86)') + ';box-shadow:' + (s.terrain === i ? 'inset 0 0 0 3px ' + AC : rim),
+      thumbStyle: 'position:relative;display:block;height:150px;background:linear-gradient(' + c1 + ' 0%, ' + c1 + ' 54%, ' + c2 + ' 54%, ' + c2 + ' 100%)',
+      hillStyle: 'position:absolute;left:0;right:0;top:38%;height:26%;background:rgba(0,0,0,0.22);clip-path:polygon(0% 100%,16% 42%,38% 74%,58% 16%,80% 62%,100% 34%,100% 100%)',
+      badgeStyle: 'position:absolute;left:12px;bottom:12px;padding:4px 10px;border-radius:8px;background:rgba(4,9,11,0.66);font-size:16px;font-weight:700;letter-spacing:0.14em;color:#EAF2F5'
+    }));
+
+    const loadPct = 62;
+    const loadSteps = ['Terrain', 'Objects', 'Physics', 'Vehicle', 'Ready'].map((t, i) => ({
+      t, style: 'padding:8px 16px;border-radius:10px;font-size:20px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;background:' + (i < 2 ? 'rgba(26,138,204,0.16)' : 'rgba(255,255,255,0.04)') + ';color:' + (i < 2 ? '#55B6E8' : i === 2 ? TXT : DIS) + ';box-shadow:inset 0 0 0 2px ' + (i === 2 ? AC : i < 2 ? 'rgba(26,138,204,0.4)' : 'rgba(255,255,255,0.06)')
+    }));
+
+    const altTabs = [['aircraft', 'Aircraft'], ['boat', 'Boat'], ['rams', 'Machinery']].map(([id, t]) => ({
+      t, go: this.set('alt', id),
+      style: 'appearance:none;border:0;cursor:pointer;font-family:Archivo;height:68px;padding:0 28px;border-radius:20px;font-size:28px;font-weight:700;background:' + (s.alt === id ? AC : 'transparent') + ';color:' + (s.alt === id ? '#fff' : MID) + ';box-shadow:' + (s.alt === id ? 'inset 0 0 0 2px ' + ACB : 'none')
+    }));
+    const flapSteps = ['0', '1', '2', '3', 'F'].map((t, i) => ({
+      t, go: this.set('flaps', i),
+      style: 'flex:1;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;cursor:pointer;background:' + (s.flaps === i ? AC : 'rgba(4,9,11,0.5)') + ';color:' + (s.flaps === i ? '#fff' : MID) + ';box-shadow:' + (s.flaps === i ? 'inset 0 0 0 3px ' + ACB : 'inset 0 0 0 2px rgba(255,255,255,0.07)')
+    }));
+    const rams = s.rams.map((v, i) => ({
+      t: 'RAM' + (i + 1), v: Math.round(v * 100) + '%', down: this.ramDown(i),
+      fillStyle: 'position:absolute;left:0;right:0;bottom:0;height:' + (v * 100).toFixed(1) + '%;background:rgba(26,138,204,0.30)',
+      lineStyle: 'position:absolute;left:0;right:0;bottom:' + (v * 100).toFixed(1) + '%;height:5px;background:#55B6E8'
+    }));
+    const altReadouts = s.alt === 'aircraft'
+      ? [{ k: 'ALT', v: '1 240 m' }, { k: 'IAS', v: '148 kt' }, { k: 'VSI', v: '+320' }]
+      : s.alt === 'boat' ? [{ k: 'SOG', v: '18 kn' }, { k: 'HDG', v: '072Â°' }, { k: 'DEPTH', v: '14 m' }]
+        : [{ k: 'RPM', v: '1 420' }, { k: 'HYD', v: '186 bar' }, { k: 'LOAD', v: '62%' }];
+
+    const stateRows = [
+      { t: 'Round button', geom: '96Ã—96 Â· r48', label: 'G+', base: 'width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;' },
+      { t: 'Pedal pill', geom: '136Ã—288 Â· r68', label: 'GO', base: 'width:112px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;letter-spacing:0.1em;' },
+      { t: 'Command tile', geom: '220Ã—112 Â· r24', label: 'C3', base: 'width:150px;height:72px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;' },
+      { t: 'Dropdown row', geom: 'fullÃ—84 Â· r20', label: 'Reset to spawn', base: 'width:200px;height:68px;border-radius:20px;display:flex;align-items:center;padding:0 16px;font-size:22px;font-weight:600;white-space:nowrap;overflow:hidden;' },
+      { t: 'Window tab', geom: 'autoÃ—72 Â· bar 4', label: 'Stats', base: 'width:130px;height:68px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;' },
+      { t: 'Checkbox', geom: '64Ã—64 Â· r20', label: '', base: 'width:60px;height:60px;border-radius:20px;display:block;' },
+      { t: 'Combo row', geom: '360Ã—64 Â· r20', label: 'Radial dial', base: 'width:200px;height:64px;border-radius:20px;display:flex;align-items:center;padding:0 16px;font-size:22px;font-weight:600;white-space:nowrap;' }
+    ].map(r => ({
+      t: r.t, geom: r.geom, label: r.label,
+      normal: r.base + 'background:' + glass + ';box-shadow:' + rim + ', inset 0 3px 0 0 rgba(255,255,255,0.14);color:' + TXT,
+      pressed: r.base + 'background:' + AC + ';box-shadow:inset 0 0 0 3px ' + ACB + ';color:#fff',
+      disabled: r.base + 'background:rgba(12,21,25,0.40);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.05);color:' + DIS
+    }));
+
+    const typeScale = [
+      ['Speed 42', '44 â†’ 97'], ['Gear 3', '32 â†’ 70'], ['Window title', '18 â†’ 40'],
+      ['Row label', '15 â†’ 33'], ['Table row', '13 â†’ 29'], ['Chip label', '11 â†’ 24'], ['Micro caps', '9 â†’ 20']
+    ].map(([t, v], i) => ({
+      t, v,
+      sampleStyle: 'font-weight:' + (i < 3 ? 800 : 600) + ';font-size:' + [26, 24, 22, 20, 19, 18, 16][i] + 'px;letter-spacing:' + (i > 4 ? '0.14em' : '0.01em') + ';color:' + (i < 3 ? TXT : MID) + ';white-space:nowrap;' + (i > 4 ? 'text-transform:uppercase;' : '')
+    }));
+
+    const swatches = [
+      ['Accent', '#1A8ACC', '#1A8ACC'], ['Accent rim', '#7FCBF0', '#7FCBF0'], ['Accent text', '#55B6E8', '#55B6E8'],
+      ['Panel', 'rgba(10,18,21,.86)', 'rgba(10,18,21,0.86)'], ['Control', 'rgba(12,21,25,.78)', 'rgba(12,21,25,0.78)'],
+      ['Scrim', 'rgba(4,9,11,.88)', 'rgba(4,9,11,0.88)'], ['Track', '#16252B', '#16252B'],
+      ['Text hi', '#EAF2F5', '#EAF2F5'], ['Text mid', '#93A6AE', '#93A6AE'], ['Text lo', '#5B6E76', '#5B6E76'],
+      ['Disabled', '#3E4E55', '#3E4E55'], ['Good', '#35C083', '#35C083'], ['Warn', '#E9A521', '#E9A521'], ['Danger', '#E0524A', '#E0524A']
+    ].map(([t, v, c]) => ({ t, v, chip: 'display:block;height:22px;border-radius:6px;background:' + c + ';box-shadow:inset 0 0 0 1px rgba(255,255,255,0.14)' }));
+
+    const modeNames = [['A', 'AUTO'], ['S', 'SEMI'], ['M', 'MAN']];
+    const rpmRatio = Math.max(0, Math.min(1, (s.rpm - 600) / 1500));
+
+    return {
+      screens, backdrops, steerOpts, zooms,
+      mirrorStyle: chip(s.mirrored), osStyle: chip(s.os), guidesStyle: chip(s.guides),
+      toggleMirror: this.tgl('mirrored'), toggleOs: this.tgl('os'), toggleGuides: this.tgl('guides'),
+      frameW: (1600 * s.zoom) + 'px', frameH: (720 * s.zoom) + 'px', frameScale: 'scale(' + s.zoom + ')',
+      worldSky: sky, worldGround: ground, worldRim: wrim, hillColor: hill, hillColor2: hill2,
+      worldHorizon: s.screen === 'menu' || s.screen === 'loading' || s.screen === 'states' ? '400px' : '286px',
+      hillTop: '190px',
+      showVehicle: ['hud', 'drawer', 'menubar', 'info', 'settings'].includes(s.screen) || (s.screen === 'alt' && s.alt === 'rams'),
+      vehicleOpacity: s.screen === 'hud' || s.screen === 'alt' ? 1 : 0.85,
+      isDim: ['drawer', 'menubar', 'info', 'settings'].includes(s.screen),
+      isFlat: ['menu', 'loading', 'states'].includes(s.screen),
+      isHud: s.screen === 'hud', isDrawer: s.screen === 'drawer', isMenubar: s.screen === 'menubar',
+      isInfo: s.screen === 'info', isSettings: s.screen === 'settings', isMenu: s.screen === 'menu',
+      isLoading: s.screen === 'loading', isAlt: s.screen === 'alt', isStates: s.screen === 'states',
+      showOs: s.os, showGuides: s.guides,
+      isDial: s.steer === 'dial', isSlider: s.steer === 'slider', isWheel: s.steer === 'wheel',
+      steerLeft: s.mirrored && s.screen !== 'alt' ? '1204px' : '40px',
+      pedalLeft: s.mirrored ? '40px' : '1096px',
+      pillLeft: s.mirrored ? '580px' : '704px',
+      gmL: s.mirrored ? '196px' : '152px', gpL: s.mirrored ? '44px' : '304px',
+      auxL: s.mirrored ? '348px' : '0px',
+      brakeL: s.mirrored ? '176px' : '132px', goL: s.mirrored ? '24px' : '284px',
+      angleDeg: s.angle.toFixed(1) + 'deg',
+      angleText: (s.angle >= 0 ? '+' : 'âˆ’') + Math.abs(Math.round(s.angle)) + 'Â°',
+      slidePct: (50 + (s.angle / 135) * 42).toFixed(1) + '%',
+      headingDeg: '342deg',
+      gearText: s.gear === 0 ? 'N' : s.gear < 0 ? 'R' : String(s.gear),
+      speedText: String(Math.round(s.speed)),
+      rpmPct: (rpmRatio * 100).toFixed(1) + '%',
+      rpmColor: rpmRatio > 0.86 ? '#E0524A' : AC,
+      modeLetter: modeNames[s.mode][0], modeLabel: modeNames[s.mode][1],
+      throttleOn: s.throttle ? 1 : 0, brakeOn: s.brake ? 1 : 0, clutchOn: s.clutch ? 1 : 0,
+      throttleFill: s.throttle ? '100%' : '0%', brakeFill: s.brake ? '100%' : '0%',
+      throttleDown: () => this.setState({ throttle: true }), throttleUp: () => this.setState({ throttle: false }),
+      brakeDown: () => this.setState({ brake: true }), brakeUp: () => this.setState({ brake: false }),
+      clutchDown: () => this.setState({ clutch: true }), clutchUp: () => this.setState({ clutch: false }),
+      gearUp: () => this.setState(p => ({ gear: Math.min(12, p.gear + 1) })),
+      gearDown: () => this.setState(p => ({ gear: Math.max(-1, p.gear - 1) })),
+      cycleMode: () => this.setState(p => ({ mode: (p.mode + 1) % 3 })),
+      steerDown: this.steerDown,
+      openDrawer: this.set('screen', 'drawer'), closeDrawer: this.set('screen', 'hud'),
+      openMenubar: this.set('screen', 'menubar'), closeMenubar: this.set('screen', 'hud'),
+      closeInfo: this.set('screen', 'hud'),
+      commands, actions, menuItems, dropItems, dropTitle: s.drop,
+      dropLeft: (52 + ['Simulation', 'Tuning', 'Vehicle AI', 'Vehicles (1)', 'Saves', 'Settings', 'Tools'].indexOf(s.drop) * 26) + 'px',
+      infoTabs, statsA, statsB, gforces, setTabs, setRows, menuNav, terrains,
+      loadPct: loadPct + '%', loadStage: 'Building physics islands Â· 3 of 5', loadSteps,
+      altTabs, flapSteps, rams, altReadouts,
+      isAir: s.alt === 'aircraft', isRams: s.alt === 'rams', hasThr: s.alt !== 'rams',
+      altLeftLabel: s.alt === 'aircraft' ? 'YOKE' : s.alt === 'boat' ? 'RUDDER' : 'STEER',
+      yokeX: (50 + s.yoke.x * 34).toFixed(1) + '%', yokeY: (50 + s.yoke.y * 34).toFixed(1) + '%',
+      thrPct: (s.thr * 100).toFixed(1) + '%', thrText: Math.round(s.thr * 100) + '%',
+      thrDown: this.thrDown,
+      stateRows, swatches, typeScale
+    };
+  }
+}
+
+</script>
+</body>
+</html>
+

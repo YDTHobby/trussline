@@ -1,0 +1,16 @@
+﻿{
+    "captured_at_local":  "2026-08-08T22:34:22.3870145-06:00",
+    "serial":  "XSPJKJYX9DR4MBYD",
+    "package":  "org.trussline.game",
+    "pid_at_start":  24757,
+    "pid_at_end":  "24757",
+    "same_pid_survived":  true,
+    "surfaceflinger_pid_at_start":  1033,
+    "surfaceflinger_pid_at_end":  "1033",
+    "same_surfaceflinger_pid_survived":  true,
+    "duration_seconds":  8,
+    "trace_file":  "trussline-20260808-223412.perfetto-trace",
+    "trace_sha256":  "d172f03a2536673796d58528b4de9fb3f0d00cba0153da6d8bc3f89ca9d335c7",
+    "overlay_requested":  false,
+    "interpretation":  "Capture artifact only; classify it with the scenario-specific workload and human observations."
+}

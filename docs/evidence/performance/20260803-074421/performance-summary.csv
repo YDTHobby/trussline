@@ -1,0 +1,17 @@
+section,name,samples,p50_ms,p95_ms,p99_ms,max_ms,value,unit
+atrace_marker,Trussline.Frame,1235,33.251,34.707,35.703,38.030,,
+atrace_marker,Trussline.PhysicsLaunch,1235,0.465,0.590,0.743,1.022,,
+atrace_marker,Trussline.PhysicsSync,1235,0.008,0.010,0.014,0.162,,
+atrace_marker,Trussline.RenderOneFrame,1234,27.027,31.234,32.178,33.169,,
+atrace_marker,Trussline.SceneAndGui,1235,3.777,5.966,6.371,7.685,,
+atrace_marker,Trussline.SimSnapshot,1235,0.395,0.494,0.657,1.074,,
+physics_cpu_residency,CPU6,,,,,,7829.244,ms
+physics_cpu_residency,CPU7,,,,,,11324.769,ms
+surface_frame_timeline,effective rate,1245,,,,,30.170,fps
+surface_frame_timeline,frames,1246,,,,,,
+surface_frame_timeline,mean interval,1245,,,,,33.146,ms
+surface_jank_type,Display HAL,2,,,,,,
+surface_jank_type,None,1213,,,,,,
+surface_jank_type,Prediction Error,31,,,,,,
+surface_layer_inventory,<name lost> pid=14013 | TX - StatusBar#249,13,,,,,,
+surface_layer_inventory,<name lost> pid=991 | <null>,1246,,,,,,

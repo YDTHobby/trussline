@@ -1,0 +1,16 @@
+section,name,samples,p50_ms,p95_ms,p99_ms,max_ms,value,unit
+atrace_marker,Trussline.Frame,445,42.746,53.875,56.067,106.891,,
+atrace_marker,Trussline.PhysicsLaunch,445,0.291,0.498,0.614,0.896,,
+atrace_marker,Trussline.PhysicsSync,445,0.009,0.011,0.021,0.194,,
+atrace_marker,Trussline.RenderOneFrame,445,38.947,45.511,46.481,48.482,,
+atrace_marker,Trussline.SceneAndGui,445,2.397,5.927,6.67,70.859,,
+atrace_marker,Trussline.SimSnapshot,445,0.147,0.5,0.592,0.835,,
+physics_cpu_residency,CPU6,,,,,,7089.769,ms
+physics_cpu_residency,CPU7,,,,,,1621.901,ms
+surface_frame_timeline,effective rate,446,,,,,22.337,fps
+surface_frame_timeline,frames,447,,,,,,
+surface_frame_timeline,mean interval,446,,,,,44.768,ms
+surface_jank_type,Display HAL,164,,,,,,
+surface_jank_type,None,265,,,,,,
+surface_jank_type,Prediction Error,18,,,,,,
+surface_layer_inventory,/system/bin/surfaceflinger | <null>,447,,,,,,

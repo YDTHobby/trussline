@@ -1,0 +1,29 @@
+// Synthetic stand-in for a typical forum mod material: names a Cg vertex and
+// fragment program that this build cannot supply, over ordinary texture state.
+vertex_program ModTest/CgVS cg
+{
+    source ModTest.cg
+    entry_point main_vp
+    profiles vs_2_0 arbvp1
+}
+fragment_program ModTest/CgFS cg
+{
+    source ModTest.cg
+    entry_point main_fp
+    profiles ps_2_0 arbfp1
+}
+material ModTest/Bodywork
+{
+    technique
+    {
+        pass
+        {
+            vertex_program_ref ModTest/CgVS {}
+            fragment_program_ref ModTest/CgFS {}
+            texture_unit
+            {
+                texture tracks.dds
+            }
+        }
+    }
+}

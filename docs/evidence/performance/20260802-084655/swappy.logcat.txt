@@ -1,0 +1,13 @@
+﻿--------- beginning of main
+08-02 08:46:59.562 20316 20379 I Trussline/SwappyStats: total=2695 late=[2558,113,2,5,0,17] offset=[13,1597,956,110,1,17] latency=[0,1,213,1535,922,24]
+08-02 08:46:59.563 20316 20379 I Trussline/SwappyTiming: samples=300 cpu_avg=31.508ms cpu_max=43.249ms gpu_avg=20.549ms gpu_max=25.177ms
+08-02 08:47:11.075 20316 20379 I Trussline/SwappyStats: total=2995 late=[2820,150,2,6,0,17] offset=[15,1737,1097,126,2,17] latency=[0,1,279,1763,927,25]
+08-02 08:47:11.075 20316 20379 I Trussline/SwappyTiming: samples=300 cpu_avg=34.530ms cpu_max=50.147ms gpu_avg=22.240ms gpu_max=43.921ms
+08-02 08:47:22.587 20316 20379 I Trussline/SwappyStats: total=3295 late=[3090,176,3,9,0,17] offset=[18,1885,1226,143,3,19] latency=[0,1,320,2012,934,28]
+08-02 08:47:22.589 20316 20379 I Trussline/SwappyTiming: samples=300 cpu_avg=33.964ms cpu_max=61.749ms gpu_avg=21.720ms gpu_max=49.750ms
+08-02 08:47:34.273 20316 20379 I Trussline/SwappyStats: total=3595 late=[3344,219,5,9,1,17] offset=[20,2024,1368,159,3,20] latency=[0,1,354,2270,941,29]
+08-02 08:47:34.273 20316 20379 I Trussline/SwappyTiming: samples=300 cpu_avg=34.938ms cpu_max=51.481ms gpu_avg=21.835ms gpu_max=46.617ms
+08-02 08:47:45.285 20316 20379 I Trussline/SwappyStats: total=3895 late=[3639,224,5,9,1,17] offset=[20,2191,1489,171,3,20] latency=[0,1,406,2514,945,29]
+08-02 08:47:45.292 20316 20379 I Trussline/SwappyTiming: samples=300 cpu_avg=32.636ms cpu_max=41.870ms gpu_avg=20.791ms gpu_max=23.290ms
+08-02 08:47:55.523 20316 20379 I Trussline/SwappyStats: total=4195 late=[3923,234,9,9,3,17] offset=[24,2395,1575,177,3,20] latency=[0,1,417,2648,1095,34]
+08-02 08:47:55.548 20316 20379 I Trussline/SwappyTiming: samples=300 cpu_avg=21.185ms cpu_max=73.982ms gpu_avg=19.096ms gpu_max=50.266ms

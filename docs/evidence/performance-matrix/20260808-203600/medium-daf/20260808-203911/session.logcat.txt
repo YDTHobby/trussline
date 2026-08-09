@@ -1,0 +1,2 @@
+﻿--------- beginning of main
+08-08 20:39:14.547 10029 10068 I Trussline/stdio: [RoR|Diag] Bounded route sample 10.03s: pos=(502.769, 0.758, 503.635), displacement=12.022 m, max_displacement=12.022 m, steering=0.514, wheel_speed=3.306

@@ -1,0 +1,8 @@
+﻿--------- beginning of main
+08-08 18:40:50.913 28433 28472 I Trussline/stdio: [RoR|Diag] Bounded route sample 80.02s: pos=(508.302, 0.758, 488.899), displacement=22.747 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.397
+08-08 18:41:00.904 28433 28472 I Trussline/stdio: [RoR|Diag] Bounded route sample 90.01s: pos=(507.271, 0.758, 510.267), displacement=4.845 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.407
+08-08 18:41:10.921 28433 28472 I Trussline/stdio: [RoR|Diag] Bounded route sample 100.03s: pos=(526.223, 0.758, 500.415), displacement=17.941 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.407
+08-08 18:41:20.918 28433 28472 I Trussline/stdio: [RoR|Diag] Bounded route sample 110.03s: pos=(508.118, 0.758, 488.975), displacement=22.703 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.396
+08-08 18:41:30.921 28433 28472 I Trussline/stdio: [RoR|Diag] Bounded route sample 120.03s: pos=(507.327, 0.758, 510.336), displacement=4.775 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.392
+08-08 18:41:40.921 28433 28472 I Trussline/stdio: [RoR|Diag] Bounded route sample 130.03s: pos=(526.199, 0.758, 500.224), displacement=18.040 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.385
+08-08 18:41:50.929 28433 28472 I Trussline/stdio: [RoR|Diag] Bounded route sample 140.04s: pos=(508.014, 0.758, 489.018), displacement=22.679 m, max_displacement=24.041 m, steering=0.514, wheel_speed=5.386

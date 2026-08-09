@@ -1,0 +1,9 @@
+﻿{
+    "scenario":  "medium-heavy-relief",
+    "prepared_at_local":  "2026-08-08T22:22:41.4973847-06:00",
+    "duration_seconds":  8,
+    "settle_seconds":  20,
+    "base_config":  "quality-medium-RoR.cfg",
+    "config_sha256":  "aa7f11ff49eb359d6158fb1257c014bab612f794a9fea09780a5870d79206e66",
+    "description":  "MEDIUM, 16-bit heavy relief with two blended layers, one Daf semi and one PSSM cascade"
+}

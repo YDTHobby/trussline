@@ -1,0 +1,17 @@
+section,name,samples,p50_ms,p95_ms,p99_ms,max_ms,value,unit
+atrace_marker,Trussline.Frame,598,33.201,34.270,37.203,106.113,,
+atrace_marker,Trussline.PhysicsLaunch,598,0.275,0.327,0.366,2.970,,
+atrace_marker,Trussline.PhysicsSync,598,0.008,0.010,0.011,0.049,,
+atrace_marker,Trussline.RenderOneFrame,598,29.669,30.783,32.145,41.216,,
+atrace_marker,Trussline.SceneAndGui,598,2.281,2.624,2.957,81.442,,
+atrace_marker,Trussline.SimSnapshot,598,0.148,0.193,0.213,0.431,,
+physics_cpu_residency,CPU6,,,,,,4741.598,ms
+physics_cpu_residency,CPU7,,,,,,4019.769,ms
+surface_frame_timeline,effective rate,600,,,,,29.961,fps
+surface_frame_timeline,frames,601,,,,,,
+surface_frame_timeline,mean interval,600,,,,,33.377,ms
+surface_jank_type,Display HAL,2,,,,,,
+surface_jank_type,None,577,,,,,,
+surface_jank_type,Prediction Error,22,,,,,,
+surface_layer_inventory,/system/bin/surfaceflinger | <null>,601,,,,,,
+surface_layer_inventory,com.android.systemui | TX - StatusBar#249,3,,,,,,

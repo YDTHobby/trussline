@@ -1,0 +1,24 @@
+[General]
+Name = Trussline Mod Terrain Test
+GeometryConfig = simple2.otc
+Water=1
+WaterLine=12
+AmbientColor = 1, 1, 1
+; Names systems this build no longer has. A real forum terrain from the Caelum
+; era carries exactly these lines; they must be ignored, not fatal.
+CaelumConfigFile = simple2.os
+CaelumFogStart = 100
+CaelumFogEnd = 1000
+HydraxConfigFile = HydraxDemo.hdx
+StartPosition = 512 20 512
+SandStormCubeMap = tracks/skyboxcol
+Gravity = -9.81
+CategoryID = 129
+Version = 2
+GUID = aaaabbbb-cccc-dddd-eeee-ffff00001111
+
+[Authors]
+terrain = Trussline mod-compat test
+
+[Objects]
+simple2.tobj=
