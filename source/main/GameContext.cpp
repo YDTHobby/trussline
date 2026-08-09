@@ -214,6 +214,32 @@ ActorPtr GameContext::SpawnActor(ActorSpawnRequest& rq)
                 float h = m_player_actor->getMaxHeight(true);
                 rq.asr_rotation = Ogre::Quaternion(Ogre::Degree(270) - Ogre::Radian(m_player_actor->getRotation()), Ogre::Vector3::UNIT_Y);
                 rq.asr_position = m_player_actor->getRotationCenter();
+
+                // Park it alongside rather than on top of the current vehicle.
+                //
+                // Upstream spawns at exactly `getRotationCenter()` because it
+                // assumes you are about to take control of the new actor, so
+                // sharing a position is momentary. Trussline's mobile flow keeps
+                // the camera on the actor you were already driving (V-187), and
+                // the result was two vehicles interpenetrating with the camera
+                // inside one of them - a frame that reads as a total render
+                // failure while the renderer is working perfectly.
+                //
+                // Offset along the existing actor's right vector by its own
+                // width plus a margin. The new actor's width is not knowable
+                // here - it has not been spawned yet - so this clears the
+                // vehicle we *can* measure and leaves room for a typical one.
+                const RoR::SimAxisAlignedBox& aab = m_player_actor->ar_bounding_box;
+                float clearance = 6.f;
+                if (!aab.isNull())
+                {
+                    const float span_x = aab.getMaximum().x - aab.getMinimum().x;
+                    const float span_z = aab.getMaximum().z - aab.getMinimum().z;
+                    const float span = std::max(span_x, span_z);
+                    if (span > 0.f && span < 100.f) // guard a degenerate box
+                        clearance = span + 3.f;
+                }
+                rq.asr_position += rq.asr_rotation * Ogre::Vector3::UNIT_X * clearance;
                 rq.asr_position.y = m_terrain->GetCollisions()->getSurfaceHeightBelow(rq.asr_position.x, rq.asr_position.z, h);
                 rq.asr_position.y += m_player_actor->getHeightAboveGroundBelow(h, true); // retain height above ground
             }
