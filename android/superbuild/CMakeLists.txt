@@ -247,51 +247,72 @@ if(TL_BUILD_FREETYPE)
 endif()
 
 
-# OPEN DECISION - curl's TLS backend on Android. Do not let this default silently.
+# DECIDED (D-110, 2026-08-09) - Android does not build curl or a native TLS
+# stack. HTTP/HTTPS comes from a Java-side transport called over JNI.
 #
-# The scaffold's original comment ("use the NDK's system TLS") was wrong: the NDK
+# History, kept because the reasoning is worth more than the conclusion. The
+# scaffold's original comment ("use the NDK's system TLS") was wrong: the NDK
 # ships no TLS library for native code, and curl's CMake defaults to OpenSSL, so
-# it fails with "Could NOT find OpenSSL". curl is not optional either - RoR uses
-# it for the mod repository and the multiplayer server list, both HTTPS.
-#
-# Three ways out, none free:
+# it failed with "Could NOT find OpenSSL". Three ways out were recorded and left
+# uncosted for a week:
 #   1. Build OpenSSL for Android and match the desktop reference (openssl/3.6.3).
-#      Consistent with the match-the-reference rule the pins follow, but OpenSSL
-#      uses its own Perl-driven build and cross-compiling it from a Windows host
-#      is the fiddliest option here.
-#   2. mbedTLS. Cross-compiles cleanly with plain CMake and is a normal choice on
-#      mobile, but it diverges from the desktop reference on a security-relevant
-#      component, which is exactly where divergence is least welcome.
-#   3. Java-side HTTP via JNI, dropping curl on Android entirely. Cleanest for
-#      Play policy and TLS maintenance, and it deletes a native dependency - but
-#      it means a second network implementation to keep in step with the first.
+#   2. mbedTLS - clean CMake cross-compile, but diverges from the desktop
+#      reference on a security-relevant component.
+#   3. Java-side HTTP over JNI, dropping curl on Android entirely.
 #
-# Recorded rather than decided. Set TL_ANDROID_TLS to pick a backend.
-set(TL_ANDROID_TLS "undecided" CACHE STRING "curl TLS backend: openssl | mbedtls | none")
+# Costing them against the actual call sites made it one-sided. The whole surface
+# is three operations - GET->string, GET->file with progress, POST JSON->string -
+# with no curl_multi, no CURLOPT_RESUME_FROM, no cookies, proxy or auth anywhere
+# in the tree. And the call sites already set CURLSSLOPT_NATIVE_CA, i.e. "use the
+# OS trust store": the JNI transport IS that on Android, with trust updates
+# arriving via OS security patches, while OpenSSL would mean shipping a CA bundle
+# in the APK and owning its freshness forever. Option 1 fights the code's stated
+# intent; option 3 satisfies it for free and removes a TLS CVE stream from the
+# shipped binary. Full reasoning and costs in DECISIONS.md D-110.
+#
+# Desktop is unaffected and keeps curl.
+set(TL_ANDROID_TLS "none" CACHE STRING
+    "Android TLS/HTTP backend. 'none' = JNI transport, no native TLS (D-110). \
+'openssl' is the recorded fallback if resumable downloads force it.")
 
-# While the decision is open, curl is skipped rather than left to fail.
-#
-# The earlier arrangement kept it ON so the breakage stayed visible. That reads
-# well and worked badly: it makes every Android build fail on an unrelated
-# open question, and the only way out - -DTL_BUILD_CURL=OFF - is discoverable
-# only by reading this file. What actually happened is that the flag got set by
-# hand in one ABI's cache and not the other, so arm64 built and x86_64 died on
-# curl, which looks like an x86_64 problem and is not one. Divergence between
-# ABIs is the same failure class the ABI-scoped build directories exist to stop.
-#
-# Skipping is safe for now because nothing before Phase 7 makes an HTTPS
-# request. It is NOT safe to ship: without curl there is no mod repository and
-# no server list. The warning stays loud, and RISKS.md tracks it.
+# Migrate pre-D-110 caches. A `set(... CACHE ...)` default does not overwrite an
+# existing cache entry, so every build directory configured before 2026-08-09
+# still holds "undecided" and would otherwise fall through to the unrecognised
+# -value error below. Rewrite it instead of failing: the value it names no longer
+# exists, and the decision it was waiting for has been made.
 if(TL_ANDROID_TLS STREQUAL "undecided")
+  message(STATUS
+    "TL_ANDROID_TLS was 'undecided' in this cache (pre-D-110). Updating to "
+    "'none' - the open decision it referred to is closed; see DECISIONS.md D-110.")
+  set(TL_ANDROID_TLS "none" CACHE STRING "" FORCE)
+endif()
+
+if(TL_ANDROID_TLS STREQUAL "none")
+  # Not a workaround and not a warning case: this is the decided configuration.
+  # curl is absent by design, and the C++ side compiles without USE_CURL.
   if(TL_BUILD_CURL)
-    message(WARNING
-      "curl is DISABLED: no TLS backend has been chosen (TL_ANDROID_TLS=undecided).\n"
-      "The build continues without it. HTTPS-dependent features - the mod "
-      "repository and the multiplayer server list - will not work, so this is a "
-      "development configuration and not a shippable one.\n"
-      "Resolve the open decision above, then set -DTL_ANDROID_TLS=openssl|mbedtls.")
+    message(STATUS
+      "curl: not built for Android by design (D-110). HTTP/HTTPS is provided by "
+      "the JNI transport; no native TLS stack ships in the APK.")
   endif()
   set(TL_BUILD_CURL OFF)
+elseif(TL_ANDROID_TLS STREQUAL "openssl")
+  # The recorded fallback. Not implemented - implementing it means adding an
+  # OpenSSL ExternalProject and a CA-bundle story, per D-110's revisit trigger.
+  message(FATAL_ERROR
+    "TL_ANDROID_TLS=openssl is the recorded fallback in D-110 but is not "
+    "implemented. Implementing it requires an OpenSSL ExternalProject plus a "
+    "shipped CA bundle and a policy for keeping it current. Revisit D-110 "
+    "before enabling this.")
+elseif(TL_ANDROID_TLS STREQUAL "mbedtls")
+  message(FATAL_ERROR
+    "TL_ANDROID_TLS=mbedtls was rejected by D-110: it diverges from the desktop "
+    "reference on a security-relevant component while solving nothing that the "
+    "openssl fallback does not. Use 'none' (JNI transport) or revisit D-110.")
+else()
+  message(FATAL_ERROR
+    "TL_ANDROID_TLS='${TL_ANDROID_TLS}' is not a recognised value. "
+    "Use 'none' (decided, D-110) or 'openssl' (recorded fallback).")
 endif()
 
 if(TL_BUILD_CURL)

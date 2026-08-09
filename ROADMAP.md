@@ -19,7 +19,7 @@
 | 5.5 Mobile UI sweep | 9/13 | Settings captures complete; long-tail screenshots and human QA open |
 | 6 Visual modernization | 21/25 | LOW/MEDIUM/HIGH ship; open items are hardware breadth and deferred DRS |
 | 7 Mobile multiplayer | 0/13 | **Gated** — blocked entirely by the V-180 two-GPU-family policy |
-| 8 Mod support | 0/10 | **Next.** Not hardware-gated. Opens with the curl/TLS decision inherited from Phase 2 |
+| 8 Mod support | 0/15 | **In progress.** TLS decided (D-110); 8.0 transport is the first task and blocks 8.3 |
 | 9 Distribution | 0/9 | Not started |
 
 **Two things are genuinely open in Phases 1–6; everything else is stale
@@ -29,8 +29,9 @@ compiles"* for a deleted library and *"device testing is blocked, wireless ADB
 has expired"* after 160+ physical captures on that phone. What survived the
 sweep:
 
-1. **curl has no TLS backend**, so the Android build ships no HTTPS and 8.3's
-   mod downloader cannot be built. Re-sequenced into Phase 8's opening.
+1. ~~**curl has no TLS backend**~~ — **decided 2026-08-09 (D-110)**: Java-side
+   HTTP over JNI, no native TLS in the APK. Now an implementation task, ROADMAP
+   8.0. Android still has no HTTPS until that lands.
 2. **mofilereader is absent from the Android dependency set**, so error dialogs
    are untranslated there (`ErrorUtils.cpp:40-48`). The in-source TODO says
    Phase 5; Phase 5 has passed, so it is an outstanding i18n gap, not a
@@ -287,7 +288,7 @@ RoR's Conan setup targets desktop; Android cross-compiles are not provided upstr
 - [x] `[AI]` Leaf libraries. ✅ **zlib, libpng, freetype, fmt, AngelScript, OpenAL Soft** all cross-compile and install as verified AArch64 static libs.
   - [x] **zziplib deleted from the plan — it was never needed.** OGRE 14 bundles its own zip reader (`kuba--/zip` over miniz) at `OgreMain/src/zip/`; the zziplib mentions left in `OgreZip.cpp` are stale comments. RoR references it nowhere. Keeping it cost two Windows-host-only failures (`find_package(UnixCommands)` wanting cp/gzip/mv/rm, then a symlink install needing Developer Mode) that had nothing to do with cross-compiling.
   - [ ] `[HUMAN]` **curl — OPEN DECISION, blocking.** The scaffold assumed "the NDK's system TLS"; there is no such thing for native code, and curl defaults to OpenSSL. curl is not droppable — the mod repository and server list are both HTTPS. Options, with costs, are written into `android/superbuild/CMakeLists.txt`: build OpenSSL for Android (matches the reference; fiddliest from a Windows host), mbedTLS (clean cross-compile; diverges from the reference on a security-relevant component), or Java-side HTTP over JNI (best for Play policy; a second network implementation to maintain). `TL_ANDROID_TLS` defaults to `undecided` and warns, so it cannot be settled by accident.
-    **RE-SEQUENCED 2026-08-09 → decide as the opening move of Phase 8, not before it.** The deferral rested on a sequencing assumption now written into the superbuild: *"skipping is safe for now because nothing before Phase 7 makes an HTTPS request."* Events overtook it. Phase 7 is blocked entirely on a second physical GPU family, so the project reaches **Phase 8 first** — and 8.3's in-app mod browser/downloader is an HTTPS feature. Phase 8 explicitly may interleave with Phase 7, so the order is legitimate; only the assumption about which phase arrives first was wrong.
+    **✅ DECIDED 2026-08-09 — D-110: Java-side HTTP over JNI; curl and native TLS are not built for Android. Implementation is ROADMAP 8.0.** Original re-sequencing note follows. **RE-SEQUENCED 2026-08-09 → decide as the opening move of Phase 8, not before it.** The deferral rested on a sequencing assumption now written into the superbuild: *"skipping is safe for now because nothing before Phase 7 makes an HTTPS request."* Events overtook it. Phase 7 is blocked entirely on a second physical GPU family, so the project reaches **Phase 8 first** — and 8.3's in-app mod browser/downloader is an HTTPS feature. Phase 8 explicitly may interleave with Phase 7, so the order is legitimate; only the assumption about which phase arrives first was wrong.
     Deciding it *inside* Phase 8 rather than ahead of it is the better move, because option 3 (Java-side HTTP over JNI) is entangled with 8.2's Play-policy review — the same argument covers both, and choosing a native TLS stack first would foreclose that option before its main benefit is assessed. **Recommendation: evaluate option 3 first.** It deletes a native dependency, removes an entire CVE surface from the shipped binary, and is the easiest sign-off under Play policy; its stated cost — a second network implementation — is smaller than it sounds, since Android needs one anyway if the mod browser ends up going through SAF. Fall back to OpenSSL (option 1) if a JNI transport proves awkward for curl's streaming/resume behaviour on large mod downloads.
     **Until it is decided, the Android build is a development configuration and not shippable** — the superbuild says exactly that, loudly, and skips curl rather than failing the build on an unrelated open question.
   - [ ] `[AI]` ~~RapidJSON~~, UTFCpp, mofilereader. **PARTIAL — RapidJSON done, mofilereader genuinely missing.** RapidJSON is pinned in `conanfile.py` and installed by the superbuild (`TL_BUILD_RAPIDJSON`), which matters because `GUI_MultiplayerSelector` parses the server list with it. **mofilereader is still absent**, and it is not cosmetic: `pch.h` includes `moFileReader.hpp`, so `ErrorUtils.cpp:40-48` defines `_L` away on Android instead of including `Language.h`, leaving error dialogs untranslated there. The in-source TODO says Phase 5; Phase 5 has passed, so this is now an outstanding i18n gap rather than a scheduled one.
@@ -708,22 +709,27 @@ Keep the RoRnet *message model*; replace the *transport*. The 2026-07-31 protoco
 
 **Prerequisites:** Phase 6 complete (can interleave with Phase 7).
 
-> **⚠️ Open the phase with the TLS decision (added 2026-08-09).** Android
-> currently builds **without curl** — `TL_ANDROID_TLS` is `undecided`, so the
-> superbuild skips it and warns. There is no HTTPS from native code, which means
-> **8.3's in-app mod browser/downloader cannot be built until this is settled.**
+> **✅ TLS decided 2026-08-09 — D-110: Java-side HTTP over JNI, no native TLS in
+> the APK.** Costing the three options against the actual call sites made it
+> one-sided rather than close. The whole surface is three operations — GET→string,
+> GET→file with progress, POST JSON→string — with no `curl_multi`, no
+> `CURLOPT_RESUME_FROM`, no cookies, proxy or auth anywhere in the tree. And the
+> call sites already set `CURLSSLOPT_NATIVE_CA`: they want the OS trust store,
+> which the JNI transport *is* on Android, while OpenSSL would mean shipping a CA
+> bundle in the APK and owning its freshness forever.
 >
-> This was deferred out of Phase 2 on the reasoning that "nothing before Phase 7
-> makes an HTTPS request". Phase 7 is now blocked on a second physical GPU
-> family, so Phase 8 arrives first and inherits the decision.
->
-> Take it first, and take it *with* 8.2 rather than before it: option 3
-> (Java-side HTTP over JNI) is the same argument as 8.2's Play-policy review, and
-> committing to a native TLS stack early would foreclose it. Recommended order —
-> evaluate JNI transport, fall back to building OpenSSL for Android if curl's
-> streaming/resume behaviour on large downloads proves awkward over JNI. Full
-> options and costs are in `android/superbuild/CMakeLists.txt` and the Phase 2.1
-> item that carries the open decision.
+> **What remains is implementation, and 8.0 below is now the phase's first task.**
+> Android still has no HTTPS until it lands, so 8.3's mod browser/downloader is
+> still blocked — by work now, not by a question.
+
+### 8.0 Android HTTP transport (D-110) — do this first
+
+- [ ] `[AI]` Replace `CURLcode` in the shared API with a backend-neutral status type. It leaks through `CurlHelpers.h:46`, `Network.h:49` and two `ScriptEvents.h` enumerators. **Keep the numeric values of `ASTHREADSTATUS_CURLSTRING_*` stable** — AngelScript mods receive the code as arg#3 and comparisons against it are existing behaviour.
+- [ ] `[AI]` Java transport implementing exactly the three operations, plus the JNI bridge. Blocking calls are correct here: downloads already run on a detached `std::thread` with a blocking `perform`, so the existing threading model accepts them unchanged.
+- [ ] `[AI]` Wire the progress callback through to `MSG_NET_DOWNLOAD_REPOFILE_PROGRESS` so the download UI behaves as it does on desktop.
+- [ ] `[AI]` Make the download host configurable. `DownloadResourceFile` hardcodes `https://forum.rigsofrods.org/resources/...` independently of `remote_query_url`, so re-pointing the API at our own endpoint would still pull *files* from upstream's servers. The in-code comment already flags this as Phase 8's job; it is a legal/hosting issue (R-21) as much as a technical one.
+- [ ] `[HUMAN]` Behavioural parity check against desktop curl: redirects, timeouts, TLS versions, gzip. Divergence here surfaces as "works on desktop, fails on phone", which is D-110's stated cost and the thing to watch.
+
 
 ### 8.1 Format compatibility
 

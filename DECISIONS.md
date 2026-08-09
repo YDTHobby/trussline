@@ -249,6 +249,42 @@ about driver behaviour on Adreno or Xclipse.
 - Rationale: Phase 5.3 made the front-end menus touch-first and gave in-sim panels basic hit-target/scroll adaptation (V-125), but most of the ~26 `GUI_*` panels remain PC-era designs assuming mouse precision, hover, keyboard focus, and monitor-scale density. The owner's 2026-08-03 review directed a systematic screen-by-screen conversion after Phase 5 rather than relying on incidental adaptation. Sequenced before Phase 6 because visual modernization under unusable UI is wasted polish. Stays inside D-108's single Dear ImGui stack.
 - Revisit trigger: if the 5.5.1 audit finds only a handful of surfaces need work, collapse the phase into a Phase 5 workstream and record that here; if a conversion requirement exceeds what ImGui's Android adaptation layer can deliver, D-108's own revisit trigger fires.
 
+## D-110: Android HTTPS via a JNI transport — curl is not shipped on Android
+- Status: LOCKED (2026-08-09, opening Phase 8)
+- Phase: 8 (inherited from the 2.1 open decision)
+- Decision: Android gets its HTTP/HTTPS from a **Java-side transport called over JNI**. curl and a native TLS stack are **not** built for Android. `TL_ANDROID_TLS` retires as a three-way choice; the superbuild stops treating a missing curl as an unresolved question. Desktop keeps curl unchanged.
+
+### Why this rather than OpenSSL or mbedTLS
+
+The decision was deferred in Phase 2 with three options recorded and none costed. Costing them against the actual code changed the answer from "hard to say" to "not close".
+
+**The surface is three operations, not a general HTTP client.** Every call site in the tree is the same shape — `curl_easy_init` → a handful of `setopt` → blocking `curl_easy_perform` → `getinfo(CURLINFO_RESPONSE_CODE)` → `cleanup`:
+
+1. GET → string (server list, repo list, script `GetUrlAsString`)
+2. GET → file, with a progress callback (`DownloadResourceFile`)
+3. POST JSON → string (`GameScript`)
+
+A repository-wide search finds **no `curl_multi`, no `CURLOPT_RESUME_FROM`, no cookies, no proxy, no auth**. The options actually used are URL, IPRESOLVE, SSL_OPTIONS, ACCEPT_ENCODING, USERAGENT, WRITEFUNCTION/WRITEDATA, HEADERDATA, HTTPHEADER, POSTFIELDS and the progress trio. `HttpURLConnection` covers every one of them, and gzip transparently.
+
+**The decisive argument is the CA store, and the code already states the intent.** Call sites set `CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA` — "use the operating system's trust store". On Android the JNI transport *is* that, natively, including trust-store updates delivered by OS security patches. Choosing OpenSSL would mean shipping a CA bundle inside the APK and owning its freshness forever, or hand-bridging OpenSSL to the Android trust store. **Option 1 fights the code's existing intent; option 3 satisfies it for free.**
+
+Security surface follows from the same point: a TLS implementation in the shipped binary is a CVE stream that forces re-releases on someone else's schedule. Deleting it removes that obligation, which matters for a solo-maintained project more than for a team.
+
+**The threading model already fits.** Downloads run on a detached `std::thread` with a blocking `perform`. A blocking JNI call drops into that unchanged — no redesign, no event loop, no callback inversion.
+
+### What this costs, honestly
+
+- **Two network implementations.** Desktop curl and Android JNI must stay behaviourally aligned on redirects, timeouts and TLS versions, or bugs appear as "works on desktop, fails on phone". Mitigated by keeping the seam at exactly the three operations above and testing both; not eliminated.
+- **`CURLcode` leaks into the shared API** — `CurlHelpers.h:46`, `Network.h:49` and two `ScriptEvents.h` enumerators carry it. A backend-neutral status type is required before the JNI backend can compile, touching ~4 files. This is real work and it is the reason this decision belongs at the *start* of Phase 8 rather than mid-phase.
+- **AngelScript compatibility.** `ASTHREADSTATUS_CURLSTRING_*` passes a CURLcode to scripts as arg#3. The neutral status must keep those numeric values stable or existing mod scripts that compare against them break.
+
+### Interaction with Phase 8.2
+
+Option 3 is also the easiest Play-policy sign-off: no bundled crypto, no native network stack, all traffic through platform APIs. Committing to OpenSSL first would have foreclosed that before 8.2 assessed it — which is exactly why this was re-sequenced out of Phase 2 and into Phase 8's opening.
+
+- Rationale summary: the call-site surface is three operations; `CURLSSLOPT_NATIVE_CA` shows the code already wants the platform trust store; the existing threading model accepts a blocking call; and not shipping a TLS stack removes a permanent maintenance obligation.
+- Revisit trigger: if curl's streaming or resume behaviour on large mod downloads proves impractical over JNI — specifically if 8.3 needs resumable transfers that `HttpURLConnection`/OkHttp cannot express cleanly — fall back to **option 1, OpenSSL for Android**, and accept the CA-bundle obligation. mbedTLS stays rejected either way: it diverges from the desktop reference on a security-relevant component while solving nothing option 1 does not.
+
 ---
 
 # Verification ledger (facts the plan flags as unconfirmed — fill in as checked)
