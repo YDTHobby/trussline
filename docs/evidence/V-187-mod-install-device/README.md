@@ -103,7 +103,20 @@ of the car has no visual. Much of what "black screen" looked like is a car that
 is not there. This is a genuine mod-compatibility defect and belongs to Phase
 8.1 import validation, not to the camera.
 
-**The camera does skip its re-frame, and that is real.** `CameraManager::
+**The camera is not it, and that is now measured rather than argued.** The probe
+prints the camera position, the player actor's position and bounding box, and a
+containment test, so the question stopped being a matter of reading screenshots:
+
+```
+14:06:24: [RoR|Camera] probe: behavior=2 cam=(519.11, 7.40, 475.70)
+  actor='XBcoupe.truck' pos=(522.47, 0.33, 487.30) dist=14.00 inside=0
+  aabb=(520.76, -0.05, 484.32)-(523.97, 1.44, 489.66)
+```
+
+Fourteen metres out, seven metres up, `inside=0` — and the frame is still black.
+Every camera reading in this file before this line was wrong.
+
+**The camera does skip its re-frame, and that is real (but separate).** `CameraManager::
 SwitchBehaviorOnVehicleChange` passes `reset = new_behavior != m_current_behavior`,
 so changing from one vehicle to another — both `CAMERA_BEHAVIOR_VEHICLE` —
 resets nothing. The log shows it plainly:
@@ -119,6 +132,37 @@ distance and pitch stay tuned to the *previous* vehicle's radius. Tapping `CAM`
 forces the missing reset and the log confirms it re-frames to the Falcon
 (`radius=3.537 distance=10.000`). Worth fixing on its own; not proven to be the
 black frame.
+
+## What the black frame is not
+
+Each line below is a ruled-out cause, not a suspicion. Recorded so the next
+attempt does not spend a device cycle re-running them.
+
+| Ruled out | How |
+|---|---|
+| The mod itself | Falcon alone as `Preselected Truck` renders the world correctly |
+| Camera inside geometry | `inside=0` at `dist=14.00`, frame still black |
+| Camera never re-framed | fixed and verified `reset=true`; frame still black |
+| The shadow pass | `Shadow technique=None`, restart, same black frame |
+| Material salvage stripping base materials | `SalvageUnsupportedMaterials` recovered **0** at the spawn (2 at startup, both `Ogre/*ShadowVolumes`) |
+| Culling / a camera outside the world | 116,450 tris / 197 batches rendered |
+| A loading or fade overlay left up | no `PleaseWaitUI` activity at the spawn |
+
+The reproduction is now exact and cheap: load `simple2` with the Daf, then
+spawn the Falcon from the mobile vehicle selector. One actor never fails; two
+always do. The sky stays visible while everything else goes black, and the sky
+is the one surface built from a material created in code rather than parsed
+from a script.
+
+The one thing measurably different about the mid-session path, not yet shown to
+be the cause: loading a vehicle bundle adds the base `TEXTURES`, `MATERIALS`
+and `MESHES` packs to the *mod's* resource group (`CacheSystem.cpp`, the vehicle
+branch of `LoadResource`), so `initialiseResourceGroup` re-parses the entire
+base material and program library - `ror.material`, `managed_mats.material`,
+`trussline_pbr.program` and the rest - into a second group while the scene is
+live. That is upstream RoR's design and is presumably fine on desktop. Whether
+it is fine against RTSS-on-Vulkan with a scheme-resolver listener is the open
+question, and the next thing to test.
 
 ## The fps drop is physics, not triangles
 
