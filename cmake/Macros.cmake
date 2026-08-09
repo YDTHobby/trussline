@@ -19,28 +19,50 @@ function(recursive_zip_folder in_dir out_dir)
         if ("${ZIP_DIR}" STREQUAL ".git")
             continue()
         endif ()
+        if (ANDROID AND ("${ZIP_DIR}" STREQUAL "mygui" OR "${ZIP_DIR}" STREQUAL "dashboards"))
+            continue()
+        endif ()
 
-        file(GLOB_RECURSE ZIP_FILES LIST_DIRECTORIES TRUE "${in_dir}/${ZIP_DIR}/*")
+        # List files only. Passing a directory makes `cmake -E tar` recurse,
+        # store its contents without normal zip compression, and duplicate any
+        # descendants that are also listed. Runtime code derives directories
+        # from each file path, so explicit directory entries are unnecessary.
+        file(GLOB_RECURSE ZIP_FILES LIST_DIRECTORIES FALSE "${in_dir}/${ZIP_DIR}/*")
 
         set(ZIP_FILES_TXT "")
         set(ZIP_FILES_DEP "")
         foreach (ZIP_FILE ${ZIP_FILES})
             file(RELATIVE_PATH REL_PATH "${in_dir}/${ZIP_DIR}" "${ZIP_FILE}")
             set(ZIP_FILES_TXT "${ZIP_FILES_TXT}${REL_PATH}\n")
-            if (NOT IS_DIRECTORY ${ZIP_FILE})
-                list(APPEND ZIP_FILES_DEP ${ZIP_FILE})
-            endif ()
+            list(APPEND ZIP_FILES_DEP ${ZIP_FILE})
         endforeach ()
         file(WRITE "${TMP_FILE_DIR}/${ZIP_DIR}-filelist.txt" ${ZIP_FILES_TXT})
 
         set(ZIP_NAME "${out_dir}/${ZIP_DIR}.zip")
         add_custom_command(
                 OUTPUT ${ZIP_NAME}
-                DEPENDS ${ZIP_FILES_DEP}
+                # The generated list is also an input. A removed source file no
+                # longer exists to invalidate its old archive, but reconfigure
+                # rewrites this list and must force the ZIP to be recreated.
+                DEPENDS ${ZIP_FILES_DEP} "${TMP_FILE_DIR}/${ZIP_DIR}-filelist.txt"
+                # cmake -E tar updates an existing zip instead of replacing it.
+                # Always remove the old archive first, otherwise changed files
+                # accumulate duplicate entries and deleted files can survive.
+                COMMAND ${CMAKE_COMMAND} -E rm -f ${ZIP_NAME}
                 COMMAND ${CMAKE_COMMAND} -E tar c ${ZIP_NAME} --format=zip --files-from="${TMP_FILE_DIR}/${ZIP_DIR}-filelist.txt"
                 WORKING_DIRECTORY "${in_dir}/${ZIP_DIR}"
         )
         list(APPEND ALL_ZIPS ${ZIP_NAME})
+    endforeach ()
+
+    # GLOB_RECURSE notices file changes inside an existing resource directory,
+    # but removing an entire top-level directory removes its build rule too.
+    # Prune the corresponding orphan archive during configure.
+    file(GLOB EXISTING_ZIPS "${out_dir}/*.zip")
+    foreach (EXISTING_ZIP ${EXISTING_ZIPS})
+        if (NOT EXISTING_ZIP IN_LIST ALL_ZIPS)
+            file(REMOVE "${EXISTING_ZIP}")
+        endif ()
     endforeach ()
 
     add_custom_target(
@@ -72,6 +94,31 @@ function(fast_copy FROM_DIR TO_DIR)
             DEPENDS ${ALL_FILES}
     )
     set_property(TARGET fast_copy_${FROM_DIR_NAME} PROPERTY FOLDER "Scripts")
+endfunction()
+
+# Copy a directory as an exact mirror. Unlike fast_copy(), this deliberately
+# removes files that disappeared from the source tree. Use it for runtime trees
+# where stale scripts are semantically active (managed materials in particular).
+function(mirror_copy FROM_DIR TO_DIR)
+    file(GLOB_RECURSE files CONFIGURE_DEPENDS "${FROM_DIR}/*")
+    get_filename_component(FROM_DIR_NAME ${FROM_DIR} NAME)
+    set(stamp "${CMAKE_BINARY_DIR}/tmp/mirror-${FROM_DIR_NAME}.stamp")
+
+    add_custom_command(
+            COMMENT "Mirroring ${FROM_DIR_NAME}"
+            OUTPUT ${stamp}
+            DEPENDS ${files}
+            COMMAND ${CMAKE_COMMAND} -E rm -rf ${TO_DIR}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${TO_DIR}
+            COMMAND ${CMAKE_COMMAND} -E copy_directory ${FROM_DIR} ${TO_DIR}
+            COMMAND ${CMAKE_COMMAND} -E touch ${stamp}
+    )
+
+    add_custom_target(
+            mirror_copy_${FROM_DIR_NAME} ALL
+            DEPENDS ${stamp}
+    )
+    set_property(TARGET mirror_copy_${FROM_DIR_NAME} PROPERTY FOLDER "Scripts")
 endfunction()
 
 function(extract_pot source_files_list)

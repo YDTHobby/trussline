@@ -134,13 +134,10 @@ option(TL_BUILD_RAPIDJSON   "Install RapidJSON (header-only)" ON)
 option(TL_BUILD_OIS_HEADERS "Install OIS headers only (no impl - see D-006)" ON)
 option(TL_BUILD_OGRE        "Build OGRE 14.x (Vulkan)"        ON)
 option(TL_BUILD_PAGEDGEO    "Build PagedGeometry fork"        ON)
-# ON despite being replacement-bound in Phase 5. The stub-first policy said not
-# to over-invest in porting MyGUI - but it turned out to need no porting at all:
-# 3.4.3 cross-compiles for arm64 out of the box once built static. Excising
-# RoR's GUI instead would have been far more work than keeping it, and it would
-# have thrown away the desktop/Android parity that makes the reference build
-# useful. The Phase 5 touch-UI replacement is unaffected by this.
-option(TL_BUILD_MYGUI       "Build MyGUI (replaced in Phase 5, but it builds today)" ON)
+# Phase 5 retired MyGUI from Android. Keep the option as a bisect aid for old
+# dependency trees, but clean superbuilds no longer fetch, patch or build it.
+# Desktop retains MyGUI until the upstream-facing desktop UI is migrated.
+option(TL_BUILD_MYGUI       "Build legacy MyGUI (Android default: off)" OFF)
 option(TL_BUILD_CAELUM      "Build Caelum fork (replaced in Phase 6)" OFF)
 
 # ExternalProject_Add's DEPENDS takes plain target names and is evaluated at
@@ -269,16 +266,32 @@ endif()
 #      Play policy and TLS maintenance, and it deletes a native dependency - but
 #      it means a second network implementation to keep in step with the first.
 #
-# Recorded rather than decided. TL_BUILD_CURL is left ON so the failure stays
-# visible; set TL_ANDROID_TLS to pick a backend once the decision is made.
+# Recorded rather than decided. Set TL_ANDROID_TLS to pick a backend.
 set(TL_ANDROID_TLS "undecided" CACHE STRING "curl TLS backend: openssl | mbedtls | none")
 
-if(TL_BUILD_CURL AND TL_ANDROID_TLS STREQUAL "undecided")
-  message(WARNING
-    "curl has no TLS backend chosen (TL_ANDROID_TLS=undecided) and will fail to "
-    "configure. RoR needs HTTPS for the mod repository and server list. See the "
-    "open decision above; set -DTL_ANDROID_TLS=openssl|mbedtls, or "
-    "-DTL_BUILD_CURL=OFF to build the rest of the tree meanwhile.")
+# While the decision is open, curl is skipped rather than left to fail.
+#
+# The earlier arrangement kept it ON so the breakage stayed visible. That reads
+# well and worked badly: it makes every Android build fail on an unrelated
+# open question, and the only way out - -DTL_BUILD_CURL=OFF - is discoverable
+# only by reading this file. What actually happened is that the flag got set by
+# hand in one ABI's cache and not the other, so arm64 built and x86_64 died on
+# curl, which looks like an x86_64 problem and is not one. Divergence between
+# ABIs is the same failure class the ABI-scoped build directories exist to stop.
+#
+# Skipping is safe for now because nothing before Phase 7 makes an HTTPS
+# request. It is NOT safe to ship: without curl there is no mod repository and
+# no server list. The warning stays loud, and RISKS.md tracks it.
+if(TL_ANDROID_TLS STREQUAL "undecided")
+  if(TL_BUILD_CURL)
+    message(WARNING
+      "curl is DISABLED: no TLS backend has been chosen (TL_ANDROID_TLS=undecided).\n"
+      "The build continues without it. HTTPS-dependent features - the mod "
+      "repository and the multiplayer server list - will not work, so this is a "
+      "development configuration and not a shippable one.\n"
+      "Resolve the open decision above, then set -DTL_ANDROID_TLS=openssl|mbedtls.")
+  endif()
+  set(TL_BUILD_CURL OFF)
 endif()
 
 if(TL_BUILD_CURL)
@@ -294,13 +307,32 @@ if(TL_BUILD_CURL)
 endif()
 
 if(TL_BUILD_OPENAL)
-  # Mixing/3D-audio logic stays; the OpenSL output backend is the problem child.
-  # An Oboe/AAudio sink is wired in Phase 4.2 (D-005) — not here.
+  # Keep OpenAL Soft's mixing and 3D-audio logic, but route its Android device
+  # backend through Oboe. Oboe selects AAudio on supported Android versions and
+  # retains its own OpenSL compatibility fallback for older systems; OpenAL
+  # Soft's direct OpenSL backend must not be compiled into the app (D-005).
+  ExternalProject_Add(oboe-source
+    GIT_REPOSITORY    https://github.com/google/oboe.git
+    GIT_TAG           1.10.0
+    GIT_SHALLOW       TRUE
+    UPDATE_COMMAND    ""
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND     ""
+    INSTALL_COMMAND   ""
+  )
+  ExternalProject_Get_Property(oboe-source SOURCE_DIR)
+  set(TL_OBOE_SOURCE_DIR "${SOURCE_DIR}")
+
   ExternalProject_Add(openal-soft
     GIT_REPOSITORY https://github.com/kcat/openal-soft.git
     GIT_TAG        1.24.3   # matches conanfile.py openal-soft/1.24.3
     GIT_SHALLOW    TRUE
+    DEPENDS        oboe-source
     CMAKE_ARGS     ${TL_COMMON_ARGS}
+                   -DOBOE_SOURCE:PATH=${TL_OBOE_SOURCE_DIR}
+                   -DALSOFT_BACKEND_OBOE:BOOL=ON
+                   -DALSOFT_REQUIRE_OBOE:BOOL=ON
+                   -DALSOFT_BACKEND_OPENSL:BOOL=OFF
                    -DALSOFT_EXAMPLES:BOOL=OFF
                    -DALSOFT_UTILS:BOOL=OFF
                    -DALSOFT_TESTS:BOOL=OFF
@@ -314,6 +346,11 @@ if(TL_BUILD_ANGELSCRIPT)
     URL            https://www.angelcode.com/angelscript/sdk/files/angelscript_2.35.1.zip
     # matches conanfile.py angelscript/2.35.1
     SOURCE_SUBDIR  angelscript/projects/cmake
+    # Upstream has no Android x86_64 configuration and degrades to
+    # AS_MAX_PORTABILITY, where every native calling convention is rejected.
+    # Emulator-only: arm64-v8a is unaffected. See the script.
+    PATCH_COMMAND  ${CMAKE_COMMAND} -DAS_SRC=<SOURCE_DIR>
+                   -P ${CMAKE_CURRENT_LIST_DIR}/angelscript-android-x64-patch.cmake
     CMAKE_ARGS     ${TL_COMMON_ARGS}
   )
 endif()
@@ -458,8 +495,55 @@ if(TL_BUILD_SHADERC)
   #      library rather than a stale-state problem.
   #
   # A private per-ABI copy makes each configuration independent.
-  set(TL_SHADERC_OBJ  "${CMAKE_BINARY_DIR}/shaderc-obj")
-  set(TL_SHADERC_WORK "${CMAKE_BINARY_DIR}/shaderc-src")
+  #
+  # ...but that copy has to land somewhere GNU make can address. ndk-build is a
+  # make wrapper, and make cannot represent a path containing a space in a
+  # target or prerequisite. The resulting error is a riddle:
+  #
+  #     Android NDK: Your APP_BUILD_SCRIPT points to an unknown file:
+  #     C:/Users/.../Rigs Port/.../shaderc-src/Android.mk
+  #
+  # naming a file that is demonstrably present. Nothing mentions spaces. Worse,
+  # copying out of the NDK is exactly what exposes it - the NDK's own install
+  # path has no space, so the in-source build this replaced could never hit it.
+  #
+  # Prefer the volume's 8.3 short name: space-free by construction, and it keeps
+  # the staging tree inside the build directory. If 8.3 names are disabled on
+  # the volume, fall back to TEMP. If that also contains a space, stop with an
+  # explanation instead of handing the developer the unknown-file riddle.
+  set(TL_SHADERC_ROOT "${CMAKE_BINARY_DIR}")
+
+  if(TL_SHADERC_ROOT MATCHES " ")
+    file(TO_NATIVE_PATH "${CMAKE_BINARY_DIR}" _tl_native)
+    execute_process(
+      COMMAND cmd /c "for %I in (\"${_tl_native}\") do @echo %~sI"
+      OUTPUT_VARIABLE _tl_short
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET)
+    string(REPLACE "\\" "/" _tl_short "${_tl_short}")
+
+    if(_tl_short AND NOT _tl_short MATCHES " ")
+      set(TL_SHADERC_ROOT "${_tl_short}")
+      message(STATUS "  shaderc: staging via 8.3 short path (build dir has a space)")
+    else()
+      file(TO_CMAKE_PATH "$ENV{TEMP}" _tl_temp)
+      if(_tl_temp AND NOT _tl_temp MATCHES " ")
+        set(TL_SHADERC_ROOT "${_tl_temp}/trussline-shaderc-${TL_ANDROID_ABI}")
+        message(STATUS "  shaderc: staging under TEMP (build dir has a space, no 8.3 names)")
+      else()
+        message(FATAL_ERROR
+          "The build directory contains a space:\n  ${CMAKE_BINARY_DIR}\n"
+          "shaderc is built by ndk-build, which is GNU make, which cannot handle "
+          "spaces in paths. 8.3 short names appear to be disabled on this volume "
+          "and TEMP is unusable too.\n"
+          "Build from a path without spaces, or pass -DTL_BUILD_SHADERC=OFF and "
+          "supply shaderc yourself.")
+      endif()
+    endif()
+  endif()
+
+  set(TL_SHADERC_OBJ  "${TL_SHADERC_ROOT}/shaderc-obj")
+  set(TL_SHADERC_WORK "${TL_SHADERC_ROOT}/shaderc-src")
 
   ExternalProject_Add(shaderc
     DOWNLOAD_COMMAND  ${CMAKE_COMMAND} -E copy_directory
@@ -473,7 +557,12 @@ if(TL_BUILD_SHADERC)
                       APP_STL=c++_shared
                       APP_ABI=${TL_ANDROID_ABI}
                       APP_PLATFORM=android-${TL_ANDROID_API}
-                      NDK_LIBS_OUT=${TL_SUPERBUILD_OUT}/shaderc/libs
+                      # Both output paths must stay under the space-free root -
+                      # every path handed to ndk-build ends up in a make rule.
+                      # Nothing reads NDK_LIBS_OUT (it collects *shared*
+                      # libraries and every shaderc module here is static); the
+                      # install step below takes the archives from NDK_OUT.
+                      NDK_LIBS_OUT=${TL_SHADERC_ROOT}/shaderc-libs
                       NDK_OUT=${TL_SHADERC_OBJ}
                       # ndk-build builds by LOCAL_MODULE name, and every module
                       # is named explicitly here for two reasons.
@@ -522,7 +611,29 @@ if(TL_BUILD_OGRE)
     GIT_TAG        v14.5.2   # SETTLED by § 2.0 - the version the desktop reference runs on
     GIT_SHALLOW    TRUE
     DEPENDS        ${TL_DEP_ZZIPLIB} ${TL_DEP_FREETYPE} ${TL_DEP_SHADERC}
-    CMAKE_ARGS     ${TL_COMMON_ARGS}
+    # OGRE has Android pre-rotation support written but disabled. Leaving it
+    # disabled makes SurfaceFlinger rotate every frame; enabling it verbatim
+    # mismatches the swapchain, depth attachment and logical camera aspect.
+    # Keep the fix pinned and reproducible with the dependency (R-25).
+    PATCH_COMMAND  ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                   -P ${CMAKE_CURRENT_LIST_DIR}/ogre-vulkan-prerotation-patch.cmake
+      COMMAND        ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                     -P ${CMAKE_CURRENT_LIST_DIR}/ogre-vulkan-lifecycle-patch.cmake
+      COMMAND        ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                     -P ${CMAKE_CURRENT_LIST_DIR}/ogre-vulkan-swappy-patch.cmake
+      COMMAND        ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                     -P ${CMAKE_CURRENT_LIST_DIR}/ogre-vulkan-image-fence-patch.cmake
+      COMMAND        ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                     -P ${CMAKE_CURRENT_LIST_DIR}/ogre-shadow-projector-lifetime-patch.cmake
+      COMMAND        ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                     -P ${CMAKE_CURRENT_LIST_DIR}/ogre-prefer-compressed-texture-patch.cmake
+      COMMAND        ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                     -P ${CMAKE_CURRENT_LIST_DIR}/ogre-compressed-texture-owner-group-patch.cmake
+      COMMAND        ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                     -P ${CMAKE_CURRENT_LIST_DIR}/ogre-solids-organisation-patch.cmake
+      COMMAND        ${CMAKE_COMMAND} -DOGRE_SRC=<SOURCE_DIR>
+                     -P ${CMAKE_CURRENT_LIST_DIR}/ogre-vulkan-blit-bounds-patch.cmake
+      CMAKE_ARGS     ${TL_COMMON_ARGS}
                    -DOGRE_BUILD_RENDERSYSTEM_VULKAN:BOOL=ON
                    -DOGRE_BUILD_RENDERSYSTEM_GLES2:BOOL=OFF
                    -DOGRE_BUILD_RENDERSYSTEM_GL:BOOL=OFF
@@ -642,6 +753,13 @@ if(TL_BUILD_MYGUI)
     GIT_TAG        MyGUI3.4.3   # matches conanfile.py mygui/3.4.3 - 3.4.0 does NOT build against OGRE 14
     GIT_SHALLOW    TRUE
     DEPENDS        ogre
+    # MyGUI does not know OGRE's Vulkan shader language and throws during
+    # GUIManager construction without it. See the script for the full reasoning;
+    # the visible symptom is a bare SIGABRT with no message.
+    PATCH_COMMAND  ${CMAKE_COMMAND} -DMYGUI_SRC=<SOURCE_DIR>
+                   -P ${CMAKE_CURRENT_LIST_DIR}/mygui-glslang-patch.cmake
+    COMMAND        ${CMAKE_COMMAND} -DMYGUI_SRC=<SOURCE_DIR>
+                   -P ${CMAKE_CURRENT_LIST_DIR}/mygui-ogre-texture-lock-patch.cmake
     CMAKE_ARGS     ${TL_OGRE_CONSUMER_ARGS}
                    -DMYGUI_RENDERSYSTEM:STRING=3   # Ogre platform
                    # MyGUI does not honour BUILD_SHARED_LIBS - it has its own
